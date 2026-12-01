@@ -98,6 +98,9 @@ export const ChangePasswordCard = () => {
     setOldPassword("");
     setNewPassword("");
     setConfirmNewPassword("");
+    setShowOldPassword(false);
+    setShowNewPassword(false);
+    setShowConfirmNewPassword(false);
   };
 
   const handleSubmit = async () => {
