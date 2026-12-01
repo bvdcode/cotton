@@ -230,7 +230,7 @@ namespace Cotton.Server.Jobs
                 return;
             }
 
-            item.PreviewGenerationError = error;
+            item.PreviewGenerationError = error.Replace("\0", "\\0", StringComparison.Ordinal);
             item.PreviewGeneratorId = null;
             item.PreviewGeneratorVersion = PreviewGeneratorProvider.FailedAttemptVersion;
             try
