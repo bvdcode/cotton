@@ -11,6 +11,7 @@ namespace Cotton.Server.Models.Dto
         public SharedLinkKind Kind { get; init; }
         public required string Token { get; init; }
         public required string Name { get; init; }
+        public DateTime? ExpiresAt { get; init; }
         public string? ContentType { get; init; }
         public Dictionary<string, string>? Metadata { get; init; }
     }

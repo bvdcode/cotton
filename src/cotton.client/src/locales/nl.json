@@ -3728,7 +3728,14 @@
     "revoke": "Intrekken",
     "revokeTitle": "Link intrekken?",
     "revokeConfirm": "De link naar ‘{{name}}’ vervalt direct.",
-    "revokeError": "De link kon niet worden ingetrokken."
+    "revokeError": "De link kon niet worden ingetrokken.",
+    "expiresIn": "Verloopt {{time}}",
+    "expiredAgo": "{{time}} verlopen",
+    "neverExpires": "Verloopt nooit",
+    "showExpired": "Verlopen links tonen",
+    "hideExpired": "Verlopen links verbergen",
+    "history": "Verlopen links",
+    "emptyHistory": "Geen verlopen links"
   },
   "routes": {
     "login": "Inloggen",

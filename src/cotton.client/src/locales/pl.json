@@ -3771,7 +3771,14 @@
     "revoke": "Unieważnij",
     "revokeTitle": "Unieważnić link?",
     "revokeConfirm": "Link do „{{name}}” wygaśnie natychmiast.",
-    "revokeError": "Nie udało się unieważnić linku."
+    "revokeError": "Nie udało się unieważnić linku.",
+    "expiresIn": "Wygaśnie {{time}}",
+    "expiredAgo": "Wygasł {{time}}",
+    "neverExpires": "Bez terminu ważności",
+    "showExpired": "Pokaż wygasłe linki",
+    "hideExpired": "Ukryj wygasłe linki",
+    "history": "Wygasłe linki",
+    "emptyHistory": "Brak wygasłych linków"
   },
   "routes": {
     "login": "Logowanie",

@@ -1,18 +1,14 @@
-import { DescriptionOutlined, FolderOutlined } from "@mui/icons-material";
 import {
   Alert,
-  Box,
   Button,
   CircularProgress,
-  Link,
-  List,
-  ListItem,
   Paper,
   Stack,
   Typography,
 } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useConfirm } from "material-ui-confirm";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../features/auth";
 import { sharedLinksApi, type SharedLink } from "@shared/api/sharedLinksApi";
@@ -21,10 +17,9 @@ import { applyDisplayMetaToNode } from "@shared/crypto/folderDisplayMeta";
 import { useDisplayProjection } from "@shared/crypto/useDisplayProjection";
 import { usePageTitle } from "@shared/hooks/usePageTitle";
 import { destructiveConfirmOptions } from "@shared/ui/confirmOptions";
-import { shareLinks } from "@shared/utils/shareLinks";
+import { SharedLinkList } from "./SharedLinkList";
 
 const emptyLinks: SharedLink[] = [];
-const targetIcons = { File: DescriptionOutlined, Folder: FolderOutlined };
 
 async function projectSharedLinks(links: SharedLink[]): Promise<SharedLink[]> {
   return Promise.all(
@@ -46,26 +41,59 @@ export function SharedLinksPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
-  const queryKey = ["sharedLinks", user?.id] as const;
+  const [showExpired, setShowExpired] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  const scope = ["sharedLinks", user?.id] as const;
   const query = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => sharedLinksApi.list(signal),
+    queryKey: [...scope, false],
+    queryFn: ({ signal }) => sharedLinksApi.list(false, signal),
     enabled: Boolean(user),
     gcTime: 0,
   });
+  const history = useQuery({
+    queryKey: [...scope, true],
+    queryFn: ({ signal }) => sharedLinksApi.list(true, signal),
+    enabled: Boolean(user) && showExpired,
+    gcTime: 0,
+  });
   const links = useDisplayProjection(
-    query.data ?? emptyLinks,
+    (showExpired ? history.data : undefined) ?? query.data ?? emptyLinks,
     projectSharedLinks,
   );
+  const activeLinks: SharedLink[] = [];
+  const expiredLinks: SharedLink[] = [];
+  let nextExpiry = Infinity;
+  for (const link of links) {
+    const expiry = link.expiresAt ? Date.parse(link.expiresAt) : Infinity;
+    if (expiry <= now) {
+      expiredLinks.push(link);
+    } else {
+      activeLinks.push(link);
+      nextExpiry = Math.min(nextExpiry, expiry);
+    }
+  }
+
+  useEffect(() => {
+    const remaining = nextExpiry - Date.now();
+    const delay =
+      remaining < 60_000 ? Math.max(1, Math.min(remaining, 1_000)) : 60_000;
+    const timer = window.setTimeout(() => setNow(Date.now()), delay);
+    return () => window.clearTimeout(timer);
+  }, [nextExpiry, now]);
+
   const revoke = useMutation({
     mutationFn: sharedLinksApi.revoke,
     onSuccess: async (_, revoked) => {
-      queryClient.setQueryData<SharedLink[]>(queryKey, (current) =>
-        current?.filter(
-          (link) => link.kind !== revoked.kind || link.id !== revoked.id,
+      const timestamp = new Date();
+      setNow(timestamp.getTime());
+      queryClient.setQueriesData<SharedLink[]>({ queryKey: scope }, (current) =>
+        current?.map((link) =>
+          link.kind === revoked.kind && link.id === revoked.id
+            ? { ...link, expiresAt: timestamp.toISOString() }
+            : link,
         ),
       );
-      await queryClient.invalidateQueries({ queryKey });
+      await queryClient.invalidateQueries({ queryKey: scope });
     },
   });
 
@@ -110,71 +138,49 @@ export function SharedLinksPage() {
           </Alert>
         )}
         {revoke.isError && <Alert severity="error">{t("revokeError")}</Alert>}
-        {query.isSuccess && links.length === 0 && (
+        {query.isSuccess && activeLinks.length === 0 && (
           <Typography color="text.secondary">{t("empty")}</Typography>
         )}
-        {links.length > 0 && (
-          <List disablePadding aria-label={title}>
-            {links.map((link, index) => {
-              const TargetIcon = targetIcons[link.kind];
-              const url = shareLinks.buildShareUrl(link.token);
-              return (
-                <ListItem
-                  key={`${link.kind}:${link.id}`}
-                  disableGutters
-                  divider={index < links.length - 1}
-                  sx={{ gap: { xs: 1, sm: 2 }, py: 1.5 }}
-                >
-                  <TargetIcon color="action" />
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography
-                      title={link.name}
-                      sx={{
-                        display: "-webkit-box",
-                        WebkitBoxOrient: "vertical",
-                        WebkitLineClamp: 2,
-                        overflow: "hidden",
-                        overflowWrap: "anywhere",
-                      }}
-                    >
-                      {link.name}
-                    </Typography>
-                    <Link
-                      href={url}
-                      target="_blank"
-                      rel="noreferrer"
-                      variant="body2"
-                      title={url}
-                      noWrap
-                      sx={(theme) => ({
-                        display: "block",
-                        ...theme.applyStyles("light", {
-                          color: theme.palette.text.primary,
-                        }),
-                      })}
-                    >
-                      {shareLinks.buildShareUrl(link.token, "")}
-                    </Link>
-                  </Box>
-                  <Button
-                    color="error"
-                    size="small"
-                    disabled={revoke.isPending}
-                    onClick={() => void confirmRevoke(link)}
-                    sx={(theme) => ({
-                      flexShrink: 0,
-                      color: theme.palette.error.light,
-                      ...theme.applyStyles("light", {
-                        color: theme.palette.error.dark,
-                      }),
-                    })}
-                  >
-                    {t("revoke")}
-                  </Button>
-                </ListItem>
-              );
-            })}
-          </List>
+        {activeLinks.length > 0 && (
+          <SharedLinkList
+            links={activeLinks}
+            label={title}
+            now={now}
+            revokePending={revoke.isPending}
+            onRevoke={(link) => void confirmRevoke(link)}
+          />
+        )}
+        {query.data && (
+          <Button
+            size="small"
+            color="inherit"
+            aria-expanded={showExpired}
+            onClick={() => setShowExpired((visible) => !visible)}
+            sx={{ alignSelf: "flex-start" }}
+          >
+            {showExpired ? t("hideExpired") : t("showExpired")}
+          </Button>
+        )}
+        {showExpired && history.isPending && (
+          <CircularProgress aria-label={t("history")} size={20} />
+        )}
+        {showExpired && history.isError && (
+          <Alert
+            severity="error"
+            action={
+              <Button color="inherit" onClick={() => void history.refetch()}>
+                {t("common:actions.retry")}
+              </Button>
+            }
+          >
+            {t("loadError")}
+          </Alert>
+        )}
+        {showExpired && expiredLinks.length > 0 && (
+          <SharedLinkList links={expiredLinks} label={t("history")} now={now} />
+        )}
+        {showExpired && history.isSuccess && expiredLinks.length === 0 && (
+          <Typography color="text.secondary">{t("emptyHistory")}</Typography>
         )}
       </Stack>
     </Paper>

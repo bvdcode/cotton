@@ -3736,7 +3736,14 @@
     "revoke": "撤销",
     "revokeTitle": "撤销链接？",
     "revokeConfirm": "指向“{{name}}”的链接将立即失效。",
-    "revokeError": "无法撤销链接。"
+    "revokeError": "无法撤销链接。",
+    "expiresIn": "{{time}}到期",
+    "expiredAgo": "{{time}}已到期",
+    "neverExpires": "永不过期",
+    "showExpired": "显示已过期链接",
+    "hideExpired": "隐藏已过期链接",
+    "history": "已过期链接",
+    "emptyHistory": "没有已过期的链接"
   },
   "routes": {
     "login": "登录",

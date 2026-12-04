@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cotton.Server.Handlers.Sharing
 {
-    public record ListSharedLinksQuery(Guid UserId) : IRequest<IReadOnlyList<SharedLinkDto>>;
+    public record ListSharedLinksQuery(Guid UserId, bool IncludeExpired = false) : IRequest<IReadOnlyList<SharedLinkDto>>;
 
     public class ListSharedLinksQueryHandler(CottonDbContext db, IDatabaseIntegrityVerifier integrity)
         : IRequestHandler<ListSharedLinksQuery, IReadOnlyList<SharedLinkDto>>
@@ -23,12 +23,12 @@ namespace Cotton.Server.Handlers.Sharing
             List<DownloadToken> fileLinks = await db.DownloadTokens
                 .Include(link => link.NodeFile)
                 .Where(link => link.CreatedByUserId == request.UserId && link.NodeFile.OwnerId == request.UserId
-                    && (link.ExpiresAt == null || link.ExpiresAt > now))
+                    && (request.IncludeExpired || link.ExpiresAt == null || link.ExpiresAt > now))
                 .ToListAsync(ct);
             List<NodeShareToken> folderLinks = await db.NodeShareTokens
                 .Include(link => link.Node)
                 .Where(link => link.CreatedByUserId == request.UserId && link.Node.OwnerId == request.UserId
-                    && (link.ExpiresAt == null || link.ExpiresAt > now))
+                    && (request.IncludeExpired || link.ExpiresAt == null || link.ExpiresAt > now))
                 .ToListAsync(ct);
 
             return fileLinks.Select(ToDto).Concat(folderLinks.Select(ToDto))
@@ -47,6 +47,7 @@ namespace Cotton.Server.Handlers.Sharing
                 Kind = SharedLinkKind.File,
                 Token = link.Token,
                 Name = link.NodeFile.Name,
+                ExpiresAt = link.ExpiresAt,
                 ContentType = link.NodeFile.ContentType,
                 Metadata = link.NodeFile.Metadata,
             };
@@ -64,6 +65,7 @@ namespace Cotton.Server.Handlers.Sharing
                 Kind = SharedLinkKind.Folder,
                 Token = link.Token,
                 Name = link.Node.Name,
+                ExpiresAt = link.ExpiresAt,
                 Metadata = link.Node.Metadata,
             };
         }

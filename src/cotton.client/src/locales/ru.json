@@ -3957,7 +3957,14 @@
     "revoke": "Отозвать",
     "revokeTitle": "Отозвать ссылку?",
     "revokeConfirm": "Срок действия ссылки на «{{name}}» истечёт сразу.",
-    "revokeError": "Не удалось отозвать ссылку."
+    "revokeError": "Не удалось отозвать ссылку.",
+    "expiresIn": "Истечёт {{time}}",
+    "expiredAgo": "Истекла {{time}}",
+    "neverExpires": "Бессрочная",
+    "showExpired": "Показать истёкшие ссылки",
+    "hideExpired": "Скрыть истёкшие ссылки",
+    "history": "Истёкшие ссылки",
+    "emptyHistory": "Нет истёкших ссылок"
   },
   "routes": {
     "login": "Вход",

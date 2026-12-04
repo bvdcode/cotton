@@ -15,8 +15,8 @@ namespace Cotton.Server.Controllers
     {
         [HttpGet]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-        public async Task<IActionResult> List(CancellationToken ct)
-            => Ok(await mediator.Send(new ListSharedLinksQuery(User.GetUserId()), ct));
+        public async Task<IActionResult> List([FromQuery] bool includeExpired, CancellationToken ct)
+            => Ok(await mediator.Send(new ListSharedLinksQuery(User.GetUserId(), includeExpired), ct));
 
         [HttpPost("{kind}/{id:guid}/revoke")]
         public async Task<IActionResult> Revoke(SharedLinkKind kind, Guid id, CancellationToken ct)

@@ -3727,7 +3727,14 @@
     "revoke": "Révoquer",
     "revokeTitle": "Révoquer le lien ?",
     "revokeConfirm": "Le lien vers « {{name}} » expirera immédiatement.",
-    "revokeError": "Impossible de révoquer le lien."
+    "revokeError": "Impossible de révoquer le lien.",
+    "expiresIn": "Expire {{time}}",
+    "expiredAgo": "A expiré {{time}}",
+    "neverExpires": "Sans expiration",
+    "showExpired": "Afficher les liens expirés",
+    "hideExpired": "Masquer les liens expirés",
+    "history": "Liens expirés",
+    "emptyHistory": "Aucun lien expiré"
   },
   "routes": {
     "login": "Connexion",

@@ -3730,7 +3730,14 @@
     "revoke": "Revogar",
     "revokeTitle": "Revogar o link?",
     "revokeConfirm": "O link para «{{name}}» expira imediatamente.",
-    "revokeError": "Não foi possível revogar o link."
+    "revokeError": "Não foi possível revogar o link.",
+    "expiresIn": "Expira {{time}}",
+    "expiredAgo": "Expirou {{time}}",
+    "neverExpires": "Sem expiração",
+    "showExpired": "Mostrar links expirados",
+    "hideExpired": "Ocultar links expirados",
+    "history": "Links expirados",
+    "emptyHistory": "Nenhum link expirado"
   },
   "routes": {
     "login": "Entrar",

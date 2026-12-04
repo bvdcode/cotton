@@ -3726,7 +3726,14 @@
     "revoke": "Revocar",
     "revokeTitle": "¿Revocar el enlace?",
     "revokeConfirm": "El enlace a «{{name}}» caducará inmediatamente.",
-    "revokeError": "No se pudo revocar el enlace."
+    "revokeError": "No se pudo revocar el enlace.",
+    "expiresIn": "Caduca {{time}}",
+    "expiredAgo": "Caducó {{time}}",
+    "neverExpires": "No caduca",
+    "showExpired": "Mostrar enlaces caducados",
+    "hideExpired": "Ocultar enlaces caducados",
+    "history": "Enlaces caducados",
+    "emptyHistory": "No hay enlaces caducados"
   },
   "routes": {
     "login": "Iniciar sesión",
