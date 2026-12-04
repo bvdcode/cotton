@@ -3,8 +3,9 @@
 
 using Mediana.Core.Audio;
 using Mediana.Core.Timing;
+using Mediana.Core.Video;
 
 namespace Cotton.Server.Services
 {
-    internal record HlsVideoPlan(int VideoStreamIndex, (int StreamIndex, AudioFormat Format)? Audio, IReadOnlyList<MediaTimeRange> Segments);
+    internal record HlsVideoPlan(int VideoStreamIndex, (int StreamIndex, AudioFormat Format)? Audio, IReadOnlyList<MediaTimeRange> Segments, FrameRate? FrameRate);
 }

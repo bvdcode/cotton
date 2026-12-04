@@ -5,6 +5,7 @@ using Cotton.Previews;
 using Mediana;
 using Mediana.Codecs.Aac;
 using Mediana.Codecs.H264;
+using Mediana.Containers;
 using Mediana.Containers.MpegTs;
 using Mediana.Core;
 using Mediana.Core.Audio;
@@ -37,18 +38,20 @@ namespace Cotton.Server.Services
             EncodedStreamInfo video = container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video)
                 ?? throw new NotSupportedException("The container has no video track.");
             RequireDecoder(video);
+            ContainerStreamInfo? videoInfo = container.Info.StreamInfo?.GetValueOrDefault(video.StreamIndex);
+            FrameRate? frameRate = videoInfo?.NominalFrameRate ?? videoInfo?.AverageFrameRate;
             EncodedStreamInfo? audio = container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Audio);
             using VideoSegmentPlan segments = container.PlanVideoSegments(video.StreamIndex, TargetDuration, allocator, cancellationToken);
             IReadOnlyList<MediaTimeRange> windows = Array.AsReadOnly(segments.ToArray());
             if (audio is null || container.GetPacketCount(audio.StreamIndex) == 0)
             {
-                return new HlsVideoPlan(video.StreamIndex, null, windows);
+                return new HlsVideoPlan(video.StreamIndex, null, windows, frameRate);
             }
 
             await using AudioSession session = Engine.OpenAudio(container, audio.StreamIndex, cancellationToken);
             using AudioFrame first = await session.ReadFrameAsync(cancellationToken)
                 ?? throw new InvalidDataException("The audio track contains no decoded samples.");
-            return new HlsVideoPlan(video.StreamIndex, (audio.StreamIndex, first.Format), windows);
+            return new HlsVideoPlan(video.StreamIndex, (audio.StreamIndex, first.Format), windows, frameRate);
         }
 
         internal async Task<byte[]> TranscodeSegmentAsync(
@@ -66,6 +69,7 @@ namespace Cotton.Server.Services
                 new VideoEncodingRequest(plan.VideoStreamIndex, 0, encoder, new VideoPreparationOptions
                 {
                     MaximumWidth = profile.MaximumWidth,
+                    MaximumHeight = profile.MaximumHeight,
                     OutputPixelFormat = VideoPixelFormat.Yuv420P8,
                     RgbConversion = new(),
                 }, outputTimeBase: interval.Start.TimeBase, intervalAlignment: VideoIntervalAlignment.CompleteFrames)

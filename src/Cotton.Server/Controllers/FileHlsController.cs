@@ -41,17 +41,32 @@ namespace Cotton.Server.Controllers
                 return lookup.Failure;
             }
 
-            string credentialQuery = credentials.ToQueryString();
-            string PlaylistUrl(string qualityName) =>
-                Routes.V1.Files + $"/{nodeFileId}/hls/playlist.m3u8?{credentialQuery}&quality={qualityName}";
+            NodeFile nodeFile = lookup.NodeFile!;
+            HlsVideoPlan? plan = await GetVideoPlanAsync(nodeFile);
+            if (plan is null)
+            {
+                return UnsupportedVideo();
+            }
 
-            HlsManifestBuilder.HlsVariant[] variants =
+            string credentialQuery = credentials.ToQueryString();
+            (HlsRendition Rendition, string Name, int Bandwidth)[] profiles =
             [
-                new("Source", 12_000_000, PlaylistUrl("source")),
-                new("1080p", 7_000_000, PlaylistUrl("high")),
-                new("720p", 3_000_000, PlaylistUrl("medium")),
-                new("480p", 1_400_000, PlaylistUrl("low")),
+                (HlsRendition.Source, "Source", 12_000_000),
+                (HlsRendition.High, "1080p", 7_000_000),
+                (HlsRendition.Medium, "720p", 3_000_000),
+                (HlsRendition.Low, "480p", 1_400_000),
             ];
+            HlsManifestBuilder.HlsVariant[] variants = profiles
+                .Where(profile => HlsRenditionProfile.CanAdvertise(
+                    profile.Rendition, plan.FrameRate, nodeFile.FileManifest.Metadata))
+                .Select(profile => new HlsManifestBuilder.HlsVariant(profile.Name, profile.Bandwidth,
+                    Routes.V1.Files + $"/{nodeFileId}/hls/playlist.m3u8?{credentialQuery}"
+                        + $"&quality={profile.Rendition.ToString().ToLowerInvariant()}"))
+                .ToArray();
+            if (variants.Length == 0)
+            {
+                return UnsupportedVideo();
+            }
 
             Response.Headers.CacheControl = "private, no-store, no-transform";
             Response.RegisterDeleteAfterUse(_dbContext, lookup.DownloadToken);

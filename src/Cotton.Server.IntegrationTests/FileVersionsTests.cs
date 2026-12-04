@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Server.Services.FileMetadata;
 using System.Net.Http.Headers;
 using FileVersionDto = Cotton.Files.FileVersionDto;
 
@@ -9,21 +10,40 @@ namespace Cotton.Server.IntegrationTests
     [NonParallelizable]
     public class FileVersionsTests : FileEndpointTestBase
     {
-        [Test]
-        public async Task Hls_Master_Playlist_Exposes_All_Renditions_For_Transcodable_Share()
+        [TestCase("64", "48", true)]
+        [TestCase("5472", "3648", false)]
+        public async Task Hls_Master_Playlist_Exposes_Supported_Renditions_For_Transcodable_Share(
+            string width, string height, bool includeSource)
         {
             string authToken = await LoginAsync();
             _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authToken);
 
             NodeDto? root = await _client.GetFromJsonAsync<NodeDto>("/api/v1/layouts/resolver");
             Assert.That(root, Is.Not.Null);
-            NodeFileManifestDto file = await UploadTextFileAsync(
-                root!,
-                "transcodable.avi",
-                "video payload",
-                contentType: "video/x-msvideo");
+            byte[] video = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-h264.avi"));
+            string hash = Hasher.ToHexStringHash(Hasher.HashData(video));
+            using HttpResponseMessage chunk = await UploadRawChunkAsync(video, hash);
+            chunk.EnsureSuccessStatusCode();
+            using HttpResponseMessage created = await _client.PostAsJsonAsync("/api/v1/files/from-chunks", new CreateFileFromChunksRequestDto
+            {
+                ChunkHashes = [hash], Name = "transcodable.avi", ContentType = "video/x-msvideo", Hash = hash, NodeId = root!.Id,
+            });
+            created.EnsureSuccessStatusCode();
+            NodeContentDto listing = (await _client.GetFromJsonAsync<NodeContentDto>($"/api/v1/layouts/nodes/{root.Id}/children"))!;
+            NodeFileManifestDto file = listing.Files.Single(x => x.Name == "transcodable.avi");
             byte[] previewBytes = CreateWebpSignatureBytes("video preview");
             await StoreSmallPreviewAsync(file.Id, Hasher.HashData(previewBytes), previewBytes);
+            await using (AsyncServiceScope scope = _factory!.Services.CreateAsyncScope())
+            {
+                CottonDbContext dbContext = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
+                FileManifest manifest = await dbContext.FileManifests.SingleAsync(x => x.Id == file.FileManifestId);
+                manifest.Metadata = new Dictionary<string, string>
+                {
+                    [FileContentMetadataKeys.MediaWidth] = width,
+                    [FileContentMetadataKeys.MediaHeight] = height,
+                };
+                await dbContext.SaveChangesAsync();
+            }
 
             using HttpResponseMessage linkResponse = await _client.GetAsync(
                 $"/api/v1/files/{file.Id}/download-link");
@@ -41,7 +61,7 @@ namespace Cotton.Server.IntegrationTests
             {
                 Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/vnd.apple.mpegurl"));
                 Assert.That(response.Headers.CacheControl?.NoStore, Is.True);
-                Assert.That(playlist, Does.Contain("quality=source"));
+                Assert.That(playlist.Contains("quality=source", StringComparison.Ordinal), Is.EqualTo(includeSource));
                 Assert.That(playlist, Does.Contain("quality=high"));
                 Assert.That(playlist, Does.Contain("quality=medium"));
                 Assert.That(playlist, Does.Contain("quality=low"));
