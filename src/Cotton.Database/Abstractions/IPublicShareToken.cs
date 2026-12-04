@@ -6,5 +6,6 @@ namespace Cotton.Database.Abstractions
     public interface IPublicShareToken
     {
         string Token { get; }
+        DateTime? ExpiresAt { get; set; }
     }
 }
