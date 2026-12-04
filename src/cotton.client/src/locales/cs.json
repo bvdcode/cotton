@@ -3762,6 +3762,14 @@
       }
     }
   },
+  "sharedLinks": {
+    "empty": "Žádné aktivní odkazy",
+    "loadError": "Odkazy se nepodařilo načíst.",
+    "revoke": "Zneplatnit",
+    "revokeTitle": "Zneplatnit odkaz?",
+    "revokeConfirm": "Platnost odkazu na „{{name}}“ ihned skončí.",
+    "revokeError": "Odkaz se nepodařilo zneplatnit."
+  },
   "routes": {
     "login": "Přihlášení",
     "home": "Domů",
@@ -3770,7 +3778,8 @@
     "profile": "Profil",
     "settings": "Nastavení",
     "admin": "Správa",
-    "routines": "Rutiny"
+    "routines": "Rutiny",
+    "shared": "Sdílené"
   },
   "resetPassword": {
     "title": "Obnovit heslo",

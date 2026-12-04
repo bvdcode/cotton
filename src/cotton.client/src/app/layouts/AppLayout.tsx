@@ -100,6 +100,9 @@ export const AppLayout = ({ routes }: AppLayoutProps) => {
             }}
           >
             {routes.map((route) => {
+              const label = route.translationKey
+                ? t(route.translationKey)
+                : route.displayName;
               const isActive =
                 route.path === "/"
                   ? location.pathname === route.path
@@ -111,6 +114,8 @@ export const AppLayout = ({ routes }: AppLayoutProps) => {
                     key={`${route.path}-icon`}
                     component={Link}
                     to={route.path}
+                    aria-label={label}
+                    aria-current={isActive ? "page" : undefined}
                     color="inherit"
                     sx={{
                       display: { xs: "inline-flex", sm: "none" },
@@ -126,6 +131,7 @@ export const AppLayout = ({ routes }: AppLayoutProps) => {
                     key={`${route.path}-btn`}
                     component={Link}
                     to={route.path}
+                    aria-current={isActive ? "page" : undefined}
                     startIcon={route.icon}
                     sx={{
                       display: { xs: "none", sm: "inline-flex" },
@@ -136,9 +142,7 @@ export const AppLayout = ({ routes }: AppLayoutProps) => {
                       },
                     }}
                   >
-                    {route.translationKey
-                      ? t(route.translationKey)
-                      : route.displayName}
+                    {label}
                   </Button>
                 </React.Fragment>
               );

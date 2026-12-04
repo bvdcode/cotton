@@ -3717,6 +3717,14 @@
       }
     }
   },
+  "sharedLinks": {
+    "empty": "Keine aktiven Freigabelinks",
+    "loadError": "Freigabelinks konnten nicht geladen werden.",
+    "revoke": "Widerrufen",
+    "revokeTitle": "Link widerrufen?",
+    "revokeConfirm": "Der Link zu „{{name}}“ läuft sofort ab.",
+    "revokeError": "Der Link konnte nicht widerrufen werden."
+  },
   "routes": {
     "login": "Anmelden",
     "home": "Start",
@@ -3725,7 +3733,8 @@
     "profile": "Profil",
     "settings": "Einstellungen",
     "admin": "Admin",
-    "routines": "Routinen"
+    "routines": "Routinen",
+    "shared": "Freigaben"
   },
   "resetPassword": {
     "title": "Passwort zurücksetzen",

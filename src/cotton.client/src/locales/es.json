@@ -3720,6 +3720,14 @@
       }
     }
   },
+  "sharedLinks": {
+    "empty": "No hay enlaces activos",
+    "loadError": "No se pudieron cargar los enlaces.",
+    "revoke": "Revocar",
+    "revokeTitle": "¿Revocar el enlace?",
+    "revokeConfirm": "El enlace a «{{name}}» caducará inmediatamente.",
+    "revokeError": "No se pudo revocar el enlace."
+  },
   "routes": {
     "login": "Iniciar sesión",
     "home": "Inicio",
@@ -3728,7 +3736,8 @@
     "profile": "Perfil",
     "settings": "Ajustes",
     "admin": "Administración",
-    "routines": "Rutinas"
+    "routines": "Rutinas",
+    "shared": "Compartido"
   },
   "resetPassword": {
     "title": "Restablecer contraseña",

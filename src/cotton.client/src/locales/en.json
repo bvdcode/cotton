@@ -3518,6 +3518,14 @@
       }
     }
   },
+  "sharedLinks": {
+    "empty": "No active share links",
+    "loadError": "Could not load share links.",
+    "revoke": "Revoke",
+    "revokeTitle": "Revoke link?",
+    "revokeConfirm": "The link to “{{name}}” will expire immediately.",
+    "revokeError": "Could not revoke the link."
+  },
   "routes": {
     "login": "Login",
     "home": "Home",
@@ -3526,7 +3534,8 @@
     "profile": "Profile",
     "settings": "Settings",
     "admin": "Admin",
-    "routines": "Routines"
+    "routines": "Routines",
+    "shared": "Shared"
   },
   "resetPassword": {
     "title": "Reset password",
