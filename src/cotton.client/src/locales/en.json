@@ -2547,7 +2547,7 @@
         "switchToPreview": "Switch to preview"
       },
       "video": {
-        "transcodeNotice": "Preparing this video for browser playback. First start or seeking may take a moment.",
+        "hlsHelp": "Your browser can’t play this file directly. Cotton prepares it in small parts so you can watch it here.",
         "transcodeError": "This browser cannot play the prepared video stream."
       },
       "errors": {

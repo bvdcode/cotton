@@ -1,9 +1,10 @@
 import * as React from "react";
+import { Chip, Tooltip } from "@mui/material";
 import type HlsInstance from "hls.js";
 import hlsScriptUrl from "hls.js/dist/hls.min.js?url";
+import { darkTheme } from "../../theme";
 
 const HLS_PLAYLIST_MIME_TYPE = "application/vnd.apple.mpegurl";
-const TRANSCODE_NOTICE_MS = 7000;
 
 type HlsConstructor = typeof HlsInstance;
 
@@ -20,24 +21,9 @@ interface HlsVideoSlideProps {
   height?: number;
   active: boolean;
   onVideoElementChange?: (element: HTMLVideoElement | null) => void;
-  noticeText: string;
+  helpText: string;
   errorText: string;
 }
-
-type HlsSlideStatusState = {
-  key: string;
-  noticeVisible: boolean;
-  loadFailed: boolean;
-};
-
-const createHlsSlideStatusState = (
-  key: string,
-  active: boolean,
-): HlsSlideStatusState => ({
-  key,
-  noticeVisible: active,
-  loadFailed: false,
-});
 
 let hlsLoadPromise: Promise<HlsConstructor> | null = null;
 
@@ -89,19 +75,12 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
   height,
   active,
   onVideoElementChange,
-  noticeText,
+  helpText,
   errorText,
 }) => {
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
-  const statusKey = active ? src : "";
-  const [statusState, setStatusState] = React.useState<HlsSlideStatusState>(
-    () => createHlsSlideStatusState(statusKey, active),
-  );
-  const status =
-    statusState.key === statusKey
-      ? statusState
-      : createHlsSlideStatusState(statusKey, active);
-  const { noticeVisible, loadFailed } = status;
+  const [failedSource, setFailedSource] = React.useState<string | null>(null);
+  const loadFailed = active && failedSource === src;
 
   React.useEffect(() => {
     onVideoElementChange?.(active ? videoRef.current : null);
@@ -109,26 +88,6 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
       onVideoElementChange?.(null);
     };
   }, [active, onVideoElementChange]);
-
-  React.useEffect(() => {
-    if (!active) {
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      setStatusState((current) => {
-        const base =
-          current.key === statusKey
-            ? current
-            : createHlsSlideStatusState(statusKey, active);
-        return { ...base, noticeVisible: false };
-      });
-    }, TRANSCODE_NOTICE_MS);
-
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [active, statusKey]);
 
   React.useEffect(() => {
     if (!active) {
@@ -144,11 +103,7 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
     let hlsInstance: HlsInstance | null = null;
     const showPlaybackError = () => {
       if (!cancelled) {
-        setStatusState({
-          key: statusKey,
-          loadFailed: true,
-          noticeVisible: false,
-        });
+        setFailedSource(src);
       }
     };
 
@@ -158,6 +113,7 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
         Hls = await loadHls();
       } catch {
         if (!cancelled && videoElement.canPlayType(HLS_PLAYLIST_MIME_TYPE)) {
+          setFailedSource(null);
           videoElement.src = src;
           return;
         }
@@ -170,6 +126,7 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
         return;
       }
 
+      setFailedSource(null);
       if (!Hls.isSupported()) {
         if (videoElement.canPlayType(HLS_PLAYLIST_MIME_TYPE)) {
           videoElement.src = src;
@@ -207,7 +164,7 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
         mountedVideo.load();
       }
     };
-  }, [active, src, statusKey]);
+  }, [active, src]);
 
   return (
     <div className="media-lightbox__hls-slide">
@@ -226,10 +183,24 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
           objectFit: "contain",
         }}
       />
-      {noticeVisible && !loadFailed && (
-        <div className="media-lightbox__hls-notice" role="status">
-          {noticeText}
-        </div>
+      {active && (
+        <Tooltip
+          title={helpText}
+          placement="bottom-start"
+          describeChild
+          slotProps={{ popper: { disablePortal: true } }}
+        >
+          <Chip
+            label="HLS"
+            size="small"
+            tabIndex={0}
+            className="media-lightbox__hls-badge"
+            sx={{
+              bgcolor: darkTheme.palette.background.paper,
+              color: darkTheme.palette.text.primary,
+            }}
+          />
+        </Tooltip>
       )}
       {loadFailed && (
         <div className="media-lightbox__hls-error" role="alert">

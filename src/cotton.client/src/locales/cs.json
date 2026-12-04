@@ -2752,7 +2752,7 @@
         "switchToPreview": "Přepnout na náhled"
       },
       "video": {
-        "transcodeNotice": "Připravujeme toto video pro přehrávání v prohlížeči. První spuštění nebo přetočení může chvíli trvat.",
+        "hlsHelp": "Prohlížeč tento soubor nepřehraje přímo. Cotton připravuje video po malých částech, abyste si ho mohli prohlédnout.",
         "transcodeError": "Tento prohlížeč nedokáže přehrát připravený video stream."
       },
       "errors": {

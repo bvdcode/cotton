@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { HlsVideoLightboxSlide } from "./MediaLightboxSlideComponents";
 import {
@@ -20,7 +20,7 @@ describe("HlsVideoLightboxSlide", () => {
     const props = {
       currentItemId: slide.fileId,
       errorText: "Unable to play",
-      noticeText: "Loading",
+      helpText: "Loading",
       offset: 0,
       setActiveVideoElementForFile,
       slide,
@@ -35,7 +35,7 @@ describe("HlsVideoLightboxSlide", () => {
       element,
     );
 
-    rerender(<HlsVideoLightboxSlide {...props} noticeText="Preparing video" />);
+    rerender(<HlsVideoLightboxSlide {...props} helpText="Video in parts" />);
     expect(setActiveVideoElementForFile).toHaveBeenCalledTimes(1);
 
     unmount();
@@ -73,7 +73,7 @@ describe("HlsVideoLightboxSlide", () => {
           slide={slide}
           offset={0}
           currentItemId={slide.fileId}
-          noticeText="Preparing video"
+          helpText="Preparing video"
           errorText="Unable to play"
           setActiveVideoElementForFile={vi.fn()}
         />,
@@ -85,6 +85,9 @@ describe("HlsVideoLightboxSlide", () => {
 
       act(() => onError?.("hlsError", { fatal: false }));
       expect(screen.queryByRole("alert")).toBeNull();
+      const badge = screen.getByText("HLS");
+      fireEvent.mouseOver(badge);
+      expect((await screen.findByRole("tooltip")).textContent).toBe("Preparing video");
 
       act(() => onError?.("hlsError", { fatal: true }));
       expect(screen.getByRole("alert").textContent).toBe("Unable to play");

@@ -2738,7 +2738,7 @@
         "switchToPreview": "Alternar para prévia"
       },
       "video": {
-        "transcodeNotice": "Preparando este vídeo para reprodução no navegador. O primeiro início ou avanço pode demorar um pouco.",
+        "hlsHelp": "O navegador não consegue reproduzir este ficheiro diretamente. O Cotton prepara o vídeo em pequenos trechos para que o possa ver aqui.",
         "transcodeError": "Este navegador não consegue reproduzir o fluxo de vídeo preparado."
       },
       "errors": {

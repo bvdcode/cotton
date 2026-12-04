@@ -2755,7 +2755,7 @@
         "switchToPreview": "Przełącz na podgląd"
       },
       "video": {
-        "transcodeNotice": "Przygotowywanie tego wideo do odtwarzania w przeglądarce. Pierwsze uruchomienie lub przewijanie może chwilę potrwać.",
+        "hlsHelp": "Przeglądarka nie może bezpośrednio odtworzyć tego pliku. Cotton przygotowuje wideo w małych fragmentach, aby można je było tutaj obejrzeć.",
         "transcodeError": "Ta przeglądarka nie może odtworzyć przygotowanego strumienia wideo."
       },
       "errors": {
