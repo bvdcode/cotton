@@ -46,12 +46,14 @@ namespace Cotton.Server.IntegrationTests
         [TestCase(HlsRendition.Source, 64, 48, 30, true)]
         [TestCase(HlsRendition.Source, 5472, 3648, 12, false)]
         [TestCase(HlsRendition.Source, null, null, 30, false)]
+        [TestCase(HlsRendition.Source, 64, 48, null, false)]
         [TestCase(HlsRendition.High, 5472, 3648, 12, true)]
         [TestCase(HlsRendition.High, 5472, 3648, 60, false)]
+        [TestCase(HlsRendition.High, null, null, null, true)]
         [TestCase(HlsRendition.Medium, 5472, 3648, 60, true)]
         [TestCase(HlsRendition.Low, 5472, 3648, 120, true)]
         public void CanAdvertise_RespectsKnownGeometryAndCadence(
-            HlsRendition rendition, int? width, int? height, int frameRate, bool expected)
+            HlsRendition rendition, int? width, int? height, int? framesPerSecond, bool expected)
         {
             Dictionary<string, string> metadata = new()
             {
@@ -59,7 +61,8 @@ namespace Cotton.Server.IntegrationTests
                 [FileContentMetadataKeys.MediaHeight] = height?.ToString(CultureInfo.InvariantCulture) ?? "",
             };
 
-            Assert.That(HlsRenditionProfile.CanAdvertise(rendition, new FrameRate(frameRate, 1), metadata),
+            FrameRate? frameRate = framesPerSecond is int rate ? new FrameRate(rate, 1) : null;
+            Assert.That(HlsRenditionProfile.CanAdvertise(rendition, frameRate, metadata),
                 Is.EqualTo(expected));
         }
     }
