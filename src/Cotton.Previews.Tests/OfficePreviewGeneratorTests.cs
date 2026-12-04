@@ -114,6 +114,7 @@ namespace Cotton.Previews.Tests
             {
                 Assert.That(CountGreenPixels(image), Is.GreaterThan(100));
                 Assert.That(source.BytesRead, Is.LessThan(unusedPartBytes / 4));
+                Assert.That(source.SynchronousBytesRead, Is.Zero);
                 Assert.That(source.CanRead, Is.True);
             });
         }

@@ -58,7 +58,7 @@ namespace Cotton.Previews
             try
             {
                 using CancellationTokenSource cancellation = new(RenderTimeout);
-                using PresentationDocument document = PresentationReader.Open(stream, new()
+                await using PresentationDocument document = await PresentationReader.OpenAsync(stream, new()
                 {
                     Package = new()
                     {
@@ -66,7 +66,7 @@ namespace Cotton.Previews
                         MaximumPartBytes = MaximumPartBytes,
                         MaximumUncompressedBytes = MaximumUncompressedBytes,
                     },
-                }, leaveOpen: true, cancellationToken: cancellation.Token);
+                }, leaveOpen: true, cancellationToken: cancellation.Token).ConfigureAwait(false);
                 using FluentEmojiProvider emoji = new();
                 using PixelBuffer pixels = await PresentationRenderer.RenderAsync(document, 0, new()
                 {

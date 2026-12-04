@@ -6,6 +6,7 @@ namespace Cotton.Previews.Tests.TestInfrastructure
     internal class ReadTrackingStream(Stream source) : Stream
     {
         public long BytesRead { get; private set; }
+        public long SynchronousBytesRead { get; private set; }
         public override bool CanRead => source.CanRead;
         public override bool CanSeek => source.CanSeek;
         public override bool CanWrite => false;
@@ -20,6 +21,7 @@ namespace Cotton.Previews.Tests.TestInfrastructure
         {
             int read = source.Read(buffer, offset, count);
             BytesRead += read;
+            SynchronousBytesRead += read;
             return read;
         }
 
@@ -27,6 +29,7 @@ namespace Cotton.Previews.Tests.TestInfrastructure
         {
             int read = source.Read(buffer);
             BytesRead += read;
+            SynchronousBytesRead += read;
             return read;
         }
 
