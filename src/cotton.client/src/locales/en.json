@@ -1222,6 +1222,13 @@
           "withoutDevice": "Your WebDAV access token has been reset from {{location}} ({{ip}}). You will need to update your WebDAV client with the new token."
         }
       },
+      "sharedLinkOpened": {
+        "title": "Shared link opened",
+        "content": {
+          "withDevice": "Your shared link to '{{name}}' was opened from {{device}} in {{location}} ({{ip}}).",
+          "withoutDevice": "Your shared link to '{{name}}' was opened from {{location}} ({{ip}})."
+        }
+      },
       "sharedFileDownloaded": {
         "title": "Shared file downloaded",
         "content": {
@@ -3511,6 +3518,21 @@
       }
     }
   },
+  "sharedLinks": {
+    "empty": "No active share links",
+    "loadError": "Could not load share links.",
+    "revoke": "Revoke",
+    "revokeTitle": "Revoke link?",
+    "revokeConfirm": "The link to “{{name}}” will expire immediately.",
+    "revokeError": "Could not revoke the link.",
+    "expiresIn": "Expires {{time}}",
+    "expiredAgo": "Expired {{time}}",
+    "neverExpires": "Never expires",
+    "showExpired": "Show expired links",
+    "hideExpired": "Hide expired links",
+    "history": "Expired links",
+    "emptyHistory": "No expired links"
+  },
   "routes": {
     "login": "Login",
     "home": "Home",
@@ -3519,7 +3541,8 @@
     "profile": "Profile",
     "settings": "Settings",
     "admin": "Admin",
-    "routines": "Routines"
+    "routines": "Routines",
+    "shared": "Shared"
   },
   "resetPassword": {
     "title": "Reset password",

@@ -1425,6 +1425,13 @@
           "withoutDevice": "Votre jeton d’accès WebDAV a été réinitialisé depuis {{location}} ({{ip}}). Mettez à jour le jeton dans votre client WebDAV."
         }
       },
+      "sharedLinkOpened": {
+        "title": "Lien de partage ouvert",
+        "content": {
+          "withDevice": "Votre lien de partage vers « {{name}} » a été ouvert depuis {{device}} à {{location}} ({{ip}}).",
+          "withoutDevice": "Votre lien de partage vers « {{name}} » a été ouvert depuis {{location}} ({{ip}})."
+        }
+      },
       "sharedFileDownloaded": {
         "title": "Fichier partagé téléchargé",
         "content": {
@@ -3714,6 +3721,21 @@
       }
     }
   },
+  "sharedLinks": {
+    "empty": "Aucun lien de partage actif",
+    "loadError": "Impossible de charger les liens de partage.",
+    "revoke": "Révoquer",
+    "revokeTitle": "Révoquer le lien ?",
+    "revokeConfirm": "Le lien vers « {{name}} » expirera immédiatement.",
+    "revokeError": "Impossible de révoquer le lien.",
+    "expiresIn": "Expire {{time}}",
+    "expiredAgo": "A expiré {{time}}",
+    "neverExpires": "Sans expiration",
+    "showExpired": "Afficher les liens expirés",
+    "hideExpired": "Masquer les liens expirés",
+    "history": "Liens expirés",
+    "emptyHistory": "Aucun lien expiré"
+  },
   "routes": {
     "login": "Connexion",
     "home": "Accueil",
@@ -3722,7 +3744,8 @@
     "profile": "Profil",
     "settings": "Paramètres",
     "admin": "Administration",
-    "routines": "Routines"
+    "routines": "Routines",
+    "shared": "Partagés"
   },
   "resetPassword": {
     "title": "Réinitialiser le mot de passe",

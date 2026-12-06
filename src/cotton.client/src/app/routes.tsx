@@ -12,7 +12,7 @@ import {
 } from "react-router-dom";
 import Loader from "../shared/ui/Loader";
 import { AppLayout, PublicLayout } from "./layouts";
-import { Folder, Home, Delete, Schedule } from "@mui/icons-material";
+import { Folder, Home, Delete, Schedule, Share } from "@mui/icons-material";
 import { SetupGate } from "../features/settings/SetupGate";
 import {
   startupApi,
@@ -25,6 +25,7 @@ import { NotFoundPage } from "../pages/not-found/NotFoundPage";
 import { OnboardingPage } from "../pages/onboarding/OnboardingPage";
 import { SettingsPage } from "../pages/profile";
 import { RoutinesPage } from "../pages/routines/RoutinesPage";
+import { SharedLinksPage } from "../pages/shared/SharedLinksPage";
 import { TrashPage } from "../pages/trash";
 import { SearchPage } from "../pages/search/SearchPage";
 import { SharePage } from "../pages/share/SharePage";
@@ -163,6 +164,13 @@ export function AppRoutes() {
       protected: true,
       translationKey: "routines",
       element: <RoutinesPage />,
+    },
+    {
+      path: "/shared",
+      icon: <Share />,
+      protected: true,
+      translationKey: "shared",
+      element: <SharedLinksPage />,
     },
     {
       path: "/trash",

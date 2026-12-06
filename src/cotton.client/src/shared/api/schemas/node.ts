@@ -6,7 +6,7 @@ export const baseDtoSchema = z.object({
   updatedAt: z.string(),
 });
 
-const metadataSchema = z
+export const metadataSchema = z
   .record(z.string(), z.string())
   .nullable()
   .optional()

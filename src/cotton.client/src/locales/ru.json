@@ -3899,6 +3899,13 @@
           "withoutDevice": "Ваш токен доступа WebDAV был сброшен из {{location}} ({{ip}}). Обновите токен в WebDAV-клиенте."
         }
       },
+      "sharedLinkOpened": {
+        "title": "Открыта общая ссылка",
+        "content": {
+          "withDevice": "Ссылку на «{{name}}» открыли с {{device}} из {{location}} ({{ip}}).",
+          "withoutDevice": "Ссылку на «{{name}}» открыли из {{location}} ({{ip}})."
+        }
+      },
       "sharedFileDownloaded": {
         "title": "Файл по ссылке скачан",
         "content": {
@@ -3944,6 +3951,21 @@
       }
     }
   },
+  "sharedLinks": {
+    "empty": "Нет активных ссылок",
+    "loadError": "Не удалось загрузить ссылки.",
+    "revoke": "Отозвать",
+    "revokeTitle": "Отозвать ссылку?",
+    "revokeConfirm": "Срок действия ссылки на «{{name}}» истечёт сразу.",
+    "revokeError": "Не удалось отозвать ссылку.",
+    "expiresIn": "Истечёт {{time}}",
+    "expiredAgo": "Истекла {{time}}",
+    "neverExpires": "Бессрочная",
+    "showExpired": "Показать истёкшие ссылки",
+    "hideExpired": "Скрыть истёкшие ссылки",
+    "history": "Истёкшие ссылки",
+    "emptyHistory": "Нет истёкших ссылок"
+  },
   "routes": {
     "login": "Вход",
     "home": "Главная",
@@ -3952,7 +3974,8 @@
     "profile": "Профиль",
     "settings": "Настройки",
     "admin": "Админ",
-    "routines": "Рутины"
+    "routines": "Рутины",
+    "shared": "Общий доступ"
   },
   "resetPassword": {
     "title": "Сброс пароля",

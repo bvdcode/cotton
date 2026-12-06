@@ -1432,6 +1432,13 @@
           "withoutDevice": "Ваш токен доступу WebDAV було скинуто з {{location}} ({{ip}}). Оновіть токен у клієнті WebDAV."
         }
       },
+      "sharedLinkOpened": {
+        "title": "Відкрито спільне посилання",
+        "content": {
+          "withDevice": "Посилання на «{{name}}» відкрили з {{device}} у {{location}} ({{ip}}).",
+          "withoutDevice": "Посилання на «{{name}}» відкрили з {{location}} ({{ip}})."
+        }
+      },
       "sharedFileDownloaded": {
         "title": "Спільний файл завантажено",
         "content": {
@@ -3729,6 +3736,21 @@
       }
     }
   },
+  "sharedLinks": {
+    "empty": "Немає активних посилань",
+    "loadError": "Не вдалося завантажити посилання.",
+    "revoke": "Відкликати",
+    "revokeTitle": "Відкликати посилання?",
+    "revokeConfirm": "Термін дії посилання на «{{name}}» закінчиться негайно.",
+    "revokeError": "Не вдалося відкликати посилання.",
+    "expiresIn": "Спливе {{time}}",
+    "expiredAgo": "Спливло {{time}}",
+    "neverExpires": "Безстрокове",
+    "showExpired": "Показати прострочені посилання",
+    "hideExpired": "Приховати прострочені посилання",
+    "history": "Прострочені посилання",
+    "emptyHistory": "Немає прострочених посилань"
+  },
   "routes": {
     "login": "Вхід",
     "home": "Головна",
@@ -3737,7 +3759,8 @@
     "profile": "Профіль",
     "settings": "Налаштування",
     "admin": "Адміністрування",
-    "routines": "Рутини"
+    "routines": "Рутини",
+    "shared": "Спільний доступ"
   },
   "resetPassword": {
     "title": "Скинути пароль",

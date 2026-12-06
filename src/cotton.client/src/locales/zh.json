@@ -1434,6 +1434,13 @@
           "withoutDevice": "你的 WebDAV 访问令牌已从 {{city}}、{{region}}、{{country}}（{{ip}}）重置。请在 WebDAV 客户端中更新令牌。"
         }
       },
+      "sharedLinkOpened": {
+        "title": "共享链接已打开",
+        "content": {
+          "withDevice": "指向“{{name}}”的共享链接已通过 {{device}} 在 {{location}} 打开（{{ip}}）。",
+          "withoutDevice": "指向“{{name}}”的共享链接已在 {{location}} 打开（{{ip}}）。"
+        }
+      },
       "sharedFileDownloaded": {
         "title": "共享文件已下载",
         "content": {
@@ -3723,6 +3730,21 @@
       }
     }
   },
+  "sharedLinks": {
+    "empty": "没有有效的共享链接",
+    "loadError": "无法加载共享链接。",
+    "revoke": "撤销",
+    "revokeTitle": "撤销链接？",
+    "revokeConfirm": "指向“{{name}}”的链接将立即失效。",
+    "revokeError": "无法撤销链接。",
+    "expiresIn": "{{time}}到期",
+    "expiredAgo": "{{time}}已到期",
+    "neverExpires": "永不过期",
+    "showExpired": "显示已过期链接",
+    "hideExpired": "隐藏已过期链接",
+    "history": "已过期链接",
+    "emptyHistory": "没有已过期的链接"
+  },
   "routes": {
     "login": "登录",
     "home": "主页",
@@ -3731,7 +3753,8 @@
     "profile": "个人资料",
     "settings": "设置",
     "admin": "管理",
-    "routines": "例程"
+    "routines": "例程",
+    "shared": "共享"
   },
   "resetPassword": {
     "title": "重置密码",

@@ -1427,6 +1427,13 @@
           "withoutDevice": "Il tuo token di accesso WebDAV è stato reimpostato da {{location}} ({{ip}}). Aggiorna il token nel client WebDAV."
         }
       },
+      "sharedLinkOpened": {
+        "title": "Link condiviso aperto",
+        "content": {
+          "withDevice": "Il tuo link condiviso a '{{name}}' è stato aperto da {{device}} in {{location}} ({{ip}}).",
+          "withoutDevice": "Il tuo link condiviso a '{{name}}' è stato aperto da {{location}} ({{ip}})."
+        }
+      },
       "sharedFileDownloaded": {
         "title": "File condiviso scaricato",
         "content": {
@@ -3716,6 +3723,21 @@
       }
     }
   },
+  "sharedLinks": {
+    "empty": "Nessun link di condivisione attivo",
+    "loadError": "Impossibile caricare i link di condivisione.",
+    "revoke": "Revoca",
+    "revokeTitle": "Revocare il link?",
+    "revokeConfirm": "Il link a «{{name}}» scadrà subito.",
+    "revokeError": "Impossibile revocare il link.",
+    "expiresIn": "Scade {{time}}",
+    "expiredAgo": "Scaduto {{time}}",
+    "neverExpires": "Senza scadenza",
+    "showExpired": "Mostra link scaduti",
+    "hideExpired": "Nascondi link scaduti",
+    "history": "Link scaduti",
+    "emptyHistory": "Nessun link scaduto"
+  },
   "routes": {
     "login": "Accesso",
     "home": "Inizio",
@@ -3724,7 +3746,8 @@
     "profile": "Profilo",
     "settings": "Impostazioni",
     "admin": "Amministrazione",
-    "routines": "Routine"
+    "routines": "Routine",
+    "shared": "Condivisi"
   },
   "resetPassword": {
     "title": "Reimposta password",
