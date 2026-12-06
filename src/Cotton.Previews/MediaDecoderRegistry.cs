@@ -48,7 +48,7 @@ namespace Cotton.Previews
 
         private static readonly IVideoDecoderFactory[] VideoDecoders =
         [
-            new H264DecoderFactory(), new HevcDecoderFactory(), new Mpeg4DecoderFactory(),
+            new H264DecoderFactory(), new H264AnnexBDecoderFactory(), new HevcDecoderFactory(), new Mpeg4DecoderFactory(),
             new MicrosoftMpeg4DecoderFactory(MicrosoftMpeg4Configuration.Version3CodecId),
             new MicrosoftMpeg4DecoderFactory(MicrosoftMpeg4Configuration.Wmv2CodecId),
             new MjpegDecoderFactory(), new Vp8DecoderFactory(), new Vp9DecoderFactory(),
