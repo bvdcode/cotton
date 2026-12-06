@@ -7,6 +7,8 @@ namespace Cotton.Server.Auth
     {
         public const string Interactive = "auth.interactive";
 
+        public const string PasswordVerification = "auth.password-verification";
+
         public const string Refresh = "auth.refresh";
 
         public const string PublicShareArchive = "public-share.archive";

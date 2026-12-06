@@ -4,6 +4,7 @@
 using Cotton.Auth;
 using Cotton.Database;
 using Cotton.Database.Models;
+using Cotton.Server.Auth;
 using Cotton.Server.Handlers.Users;
 using Cotton.Server.Models.Dto;
 using Cotton.Server.Models.Requests;
@@ -16,6 +17,7 @@ using EasyExtensions.Models.Enums;
 using Mapster;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cotton.Server.Controllers
@@ -164,6 +166,7 @@ namespace Cotton.Server.Controllers
         }
 
         [Authorize]
+        [EnableRateLimiting(AuthRateLimitPolicies.PasswordVerification)]
         [HttpPut("me/password")]
         public async Task<IActionResult> ChangePassword(
             [FromBody] ChangePasswordRequestDto request,

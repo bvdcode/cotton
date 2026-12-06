@@ -3,6 +3,7 @@
 
 using Cotton.Server.Auth;
 using Cotton.Server.Models;
+using EasyExtensions;
 using EasyExtensions.AspNetCore.Extensions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -14,6 +15,8 @@ namespace Cotton.Server.Extensions
 {
     public static class EndpointRateLimitingExtensions
     {
+        private const int PasswordVerificationPermitLimit = 10;
+
         public static IServiceCollection AddEndpointRateLimiting(this IServiceCollection services)
         {
             services.AddSingleton<PublicShareLookupFailureLimiter>();
@@ -35,6 +38,9 @@ namespace Cotton.Server.Extensions
             options.AddPolicy(
                 AuthRateLimitPolicies.Interactive,
                 new FixedWindowEndpointPolicy(GetRemoteAddressPartition, 10));
+            options.AddPolicy(
+                AuthRateLimitPolicies.PasswordVerification,
+                new FixedWindowEndpointPolicy(GetAuthenticatedUserPartition, PasswordVerificationPermitLimit));
             options.AddPolicy(
                 AuthRateLimitPolicies.Refresh,
                 new FixedWindowEndpointPolicy(GetRemoteAddressPartition, 60));
@@ -95,6 +101,16 @@ namespace Cotton.Server.Extensions
             return httpContext.Request.GetRateLimitClientIPAddress().ToString();
         }
 
+        private static string? GetAuthenticatedUserPartition(HttpContext httpContext)
+        {
+            if (httpContext.User.Identity?.IsAuthenticated != true)
+            {
+                return null;
+            }
+
+            return httpContext.User.GetUserId().ToString("D");
+        }
+
         private static IActionResult? GetPublicShareLookupRejection(
             ControllerBase controller,
             RateLimitLease? lease)
@@ -132,7 +148,7 @@ namespace Cotton.Server.Extensions
         }
 
         private class FixedWindowEndpointPolicy(
-            Func<HttpContext, string> getPartitionKey,
+            Func<HttpContext, string?> getPartitionKey,
             int permitLimit) : IRateLimiterPolicy<string>
         {
             public Func<OnRejectedContext, CancellationToken, ValueTask>? OnRejected =>
@@ -140,8 +156,14 @@ namespace Cotton.Server.Extensions
 
             public RateLimitPartition<string> GetPartition(HttpContext httpContext)
             {
+                string? partitionKey = getPartitionKey(httpContext);
+                if (partitionKey is null)
+                {
+                    return RateLimitPartition.GetNoLimiter(string.Empty);
+                }
+
                 return RateLimitPartition.GetFixedWindowLimiter(
-                    getPartitionKey(httpContext),
+                    partitionKey,
                     _ => new FixedWindowRateLimiterOptions
                     {
                         AutoReplenishment = true,

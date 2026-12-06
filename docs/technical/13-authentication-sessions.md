@@ -67,7 +67,7 @@ Public/demo account behavior is explicitly enabled by server mode and remains se
 
 ## Abuse protection
 
-Interactive login, refresh, OIDC start/callback paths, and other credential-sensitive endpoints have purpose-specific limits. Partition keys use the trusted client address produced by the proxy policy. Normal internal workloads such as preview generation are coordinated with semaphores or queues rather than receiving user-visible abuse responses.
+Interactive login, refresh, and OIDC start/callback paths use limits keyed by the trusted client address produced by the proxy policy. Password changes and TOTP disable requests share a separate limit of ten requests per minute per signed-in account on each server process. When that budget is exhausted, the server returns HTTP 429 with `Retry-After`. Normal internal workloads such as preview generation are coordinated with semaphores or queues rather than receiving user-visible abuse responses.
 
 ## Security invariants
 
