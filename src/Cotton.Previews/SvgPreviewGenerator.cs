@@ -13,6 +13,7 @@ namespace Cotton.Previews
     {
         private const int RenderTimeoutSeconds = 20;
         private const int MaxSupersampledSize = 2048;
+        private const int MaxSvgInputBytes = 16 * 1024 * 1024;
 
         public string Id => "svg";
 
@@ -51,7 +52,11 @@ namespace Cotton.Previews
                 stream.Position = 0;
             }
 
-            SvgReaderOptions options = new() { StaticPreview = true };
+            SvgReaderOptions options = new()
+            {
+                StaticPreview = true,
+                MaximumInputBytes = MaxSvgInputBytes,
+            };
             using MemoryStream source = new();
             await PreviewStream.CopyBoundedAsync(stream, source, options.MaximumInputBytes, cancellationToken).ConfigureAwait(false);
             if (source.Length >= 2 && source.GetBuffer()[0] == 0x1F && source.GetBuffer()[1] == 0x8B)
