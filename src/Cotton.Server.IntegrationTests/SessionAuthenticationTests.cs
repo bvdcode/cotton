@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Server.Auth;
 using Cotton.Server.Extensions;
 using EasyExtensions.AspNetCore.Authorization.Extensions;
 using Microsoft.AspNetCore.Authentication;
@@ -161,6 +162,7 @@ namespace Cotton.Server.IntegrationTests
                 .UseNpgsql("Host=localhost;Database=unused;Username=unused")
                 .AddInterceptors(interceptor));
             services.AddSingleton<IDatabaseIntegrityVerifier, UnexpectedDatabaseIntegrityVerifier>();
+            services.AddSingleton<ISessionAuthenticationPolicy, OptionalSessionAuthenticationPolicy>();
             services.AddSessionAuthentication();
             return services.BuildServiceProvider();
         }

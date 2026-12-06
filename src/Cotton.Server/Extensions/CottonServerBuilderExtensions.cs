@@ -136,6 +136,7 @@ namespace Cotton.Server.Extensions
                 .AddScoped<IPasskeyServerFactory, PasskeyServerFactory>()
                 .AddSingleton<HardwarePasskeyPolicy>()
                 .AddScoped<InstanceAuthenticationPolicy>()
+                .AddScoped<ISessionAuthenticationPolicy>(sp => sp.GetRequiredService<InstanceAuthenticationPolicy>())
                 .AddScoped<AuthSessionIssuer>()
                 .AddScoped(sp => new OidcDiscoveryService(sp.GetRequiredService<IHttpClientFactory>().CreateClient(OidcDiscoveryService.HttpClientName)))
                 .AddScoped<RefreshTokenRevocationService>()

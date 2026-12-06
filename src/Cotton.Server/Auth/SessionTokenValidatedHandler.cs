@@ -32,8 +32,8 @@ namespace Cotton.Server.Auth
                 .GetRequiredService<SessionAccessTokenRevocationStore>();
             try
             {
-                InstanceAuthenticationPolicy policy = context.HttpContext.RequestServices
-                    .GetRequiredService<InstanceAuthenticationPolicy>();
+                ISessionAuthenticationPolicy policy = context.HttpContext.RequestServices
+                    .GetRequiredService<ISessionAuthenticationPolicy>();
                 if (!await policy.AllowsAsync(InstanceAuthenticationPolicy.GetSessionMethod(context.Principal),
                     context.HttpContext.RequestAborted))
                 {

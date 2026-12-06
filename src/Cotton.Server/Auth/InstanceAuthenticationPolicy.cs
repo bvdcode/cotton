@@ -15,7 +15,7 @@ namespace Cotton.Server.Auth
     public class InstanceAuthenticationPolicy(
         CottonDbContext database,
         IDatabaseIntegrityVerifier integrity,
-        HardwarePasskeyPolicy hardware)
+        HardwarePasskeyPolicy hardware) : ISessionAuthenticationPolicy
     {
         internal const string AuthenticationMethodClaim = "cotton_auth_method";
 
