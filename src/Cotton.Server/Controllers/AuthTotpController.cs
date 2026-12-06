@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Server.Auth;
 using Cotton.Server.Extensions;
 using Cotton.Server.Handlers.Auth;
 using Cotton.Server.Models.Requests;
@@ -10,6 +11,7 @@ using EasyExtensions.AspNetCore.Extensions;
 using EasyExtensions.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Cotton.Server.Controllers
 {
@@ -18,6 +20,7 @@ namespace Cotton.Server.Controllers
     [Route(Routes.V1.Auth)]
     public class AuthTotpController(IMediator _mediator) : ControllerBase
     {
+        [EnableRateLimiting(AuthRateLimitPolicies.PasswordVerification)]
         [HttpDelete("totp/disable")]
         public async Task<IActionResult> Disable(
             [FromBody] DisableTotpRequestDto request,

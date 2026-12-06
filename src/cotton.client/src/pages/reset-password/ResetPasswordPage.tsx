@@ -77,16 +77,13 @@ export const ResetPasswordPage = () => {
           </Button>
         </Box>
       ) : (
-        <Box
-          component="form"
-          onSubmit={handleSubmit}
-          noValidate
-          autoComplete="off"
-        >
+        <Box component="form" onSubmit={handleSubmit} noValidate>
           <TextField
             fullWidth
             label={t("newPassword")}
             type="password"
+            name="new-password"
+            autoComplete="new-password"
             margin="normal"
             variant="outlined"
             value={newPassword}
@@ -97,6 +94,8 @@ export const ResetPasswordPage = () => {
             fullWidth
             label={t("confirmPassword")}
             type="password"
+            name="confirm-password"
+            autoComplete="new-password"
             margin="normal"
             variant="outlined"
             value={confirmPassword}

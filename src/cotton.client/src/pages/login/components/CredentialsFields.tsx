@@ -3,6 +3,7 @@ import { Stack, TextField } from "@mui/material";
 interface CredentialsFieldsProps {
   username: string;
   password: string;
+  passwordAutoComplete: "current-password" | "new-password";
   onUsernameChange: (value: string) => void;
   onUsernameBlur: () => void;
   onPasswordChange: (value: string) => void;
@@ -15,6 +16,7 @@ interface CredentialsFieldsProps {
 export const CredentialsFields = ({
   username,
   password,
+  passwordAutoComplete,
   onUsernameChange,
   onUsernameBlur,
   onPasswordChange,
@@ -27,6 +29,8 @@ export const CredentialsFields = ({
     <TextField
       fullWidth
       label={usernameLabel}
+      name="username"
+      autoComplete="username"
       margin="none"
       variant="outlined"
       value={username}
@@ -39,6 +43,8 @@ export const CredentialsFields = ({
       fullWidth
       label={passwordLabel}
       type="password"
+      name="password"
+      autoComplete={passwordAutoComplete}
       margin="none"
       variant="outlined"
       value={password}

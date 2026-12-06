@@ -6,6 +6,7 @@ using Cotton.Server.Auth;
 using Cotton.Server.IntegrationTests.Abstractions;
 using Cotton.Server.IntegrationTests.Common;
 using Cotton.Server.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.RateLimiting;
@@ -100,6 +101,22 @@ namespace Cotton.Server.IntegrationTests
                     previewEndpoints.All(endpoint =>
                         endpoint.Metadata.GetMetadata<DisableRateLimitingAttribute>() is not null),
                     Is.True);
+            });
+        }
+
+        [TestCase(Routes.V1.Auth + "/login", "POST", AuthRateLimitPolicies.Interactive, false)]
+        [TestCase(Routes.V1.Users + "/me/password", "PUT", AuthRateLimitPolicies.PasswordVerification, true)]
+        [TestCase(Routes.V1.Auth + "/totp/disable", "DELETE", AuthRateLimitPolicies.PasswordVerification, true)]
+        public void PasswordEndpoints_UseExpectedRateLimiting(string route, string method, string policy, bool requiresAuthorization)
+        {
+            RouteEndpoint endpoint = GetControllerEndpoints().Single(endpoint =>
+                RouteMatches(endpoint, route)
+                && endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains(method) == true);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName, Is.EqualTo(policy));
+                Assert.That(endpoint.Metadata.GetMetadata<IAuthorizeData>() is not null, Is.EqualTo(requiresAuthorization));
             });
         }
 
