@@ -2737,7 +2737,7 @@
         "switchToPreview": "切换到预览"
       },
       "video": {
-        "transcodeNotice": "正在为浏览器播放准备此视频。首次启动或拖动进度时可能需要稍候。",
+        "hlsHelp": "浏览器无法直接播放此文件。Cotton 会将视频分成小段处理，让你可以在这里观看。",
         "transcodeError": "此浏览器无法播放已准备的视频流。"
       },
       "errors": {

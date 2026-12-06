@@ -2724,7 +2724,7 @@
         "switchToPreview": "Zu Vorschau wechseln"
       },
       "video": {
-        "transcodeNotice": "Dieses Video wird für die Browser-Wiedergabe vorbereitet. Der erste Start oder das Suchen kann einen Moment dauern.",
+        "hlsHelp": "Dein Browser kann diese Datei nicht direkt abspielen. Cotton bereitet das Video in kleinen Teilen vor, damit du es hier ansehen kannst.",
         "transcodeError": "Dieser Browser kann den vorbereiteten Videostream nicht abspielen."
       },
       "errors": {

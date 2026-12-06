@@ -2728,7 +2728,7 @@
         "switchToPreview": "Passer à l'aperçu"
       },
       "video": {
-        "transcodeNotice": "Préparation de cette vidéo pour la lecture dans le navigateur. Le premier démarrage ou la recherche peut prendre un instant.",
+        "hlsHelp": "Votre navigateur ne peut pas lire ce fichier directement. Cotton prépare la vidéo par petits morceaux pour que vous puissiez la regarder ici.",
         "transcodeError": "Ce navigateur ne peut pas lire le flux vidéo préparé."
       },
       "errors": {
