@@ -67,14 +67,9 @@ export const LoginPage = () => {
       }
     >
       <LoginHeader form={form} />
-      <Box
-        component="form"
-        onSubmit={form.handleSubmit}
-        noValidate
-        autoComplete="off"
-      >
+      <Box component="form" onSubmit={form.handleSubmit} noValidate>
         <Stack spacing={2.5}>
-          <LoginFormFields form={form} />
+          <LoginFormFields form={form} isFirstRunMode={isFirstRunMode} />
           {showDemoAlert && <DemoInstanceNotice />}
           {showFirstRunAlert && <FirstRunNotice />}
           <LoginActions form={form} isFirstRunMode={isFirstRunMode} />
@@ -145,9 +140,10 @@ const LoginHeader = ({ form }: LoginHeaderProps) => {
 
 type LoginFormFieldsProps = {
   form: LoginFormState;
+  isFirstRunMode: boolean;
 };
 
-const LoginFormFields = ({ form }: LoginFormFieldsProps) => {
+const LoginFormFields = ({ form, isFirstRunMode }: LoginFormFieldsProps) => {
   const { t } = useTranslation("login");
 
   return form.requiresTwoFactor ? (
@@ -162,6 +158,7 @@ const LoginFormFields = ({ form }: LoginFormFieldsProps) => {
     <CredentialsFields
       username={form.username}
       password={form.password}
+      passwordAutoComplete={isFirstRunMode ? "new-password" : "current-password"}
       onUsernameChange={form.setUsername}
       onUsernameBlur={form.markUsernameBlurred}
       onPasswordChange={form.setPassword}
