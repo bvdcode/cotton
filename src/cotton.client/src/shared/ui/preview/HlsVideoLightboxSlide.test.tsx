@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { HlsConfig } from "hls.js";
 import { describe, expect, it, vi } from "vitest";
 import { HlsVideoLightboxSlide } from "./MediaLightboxSlideComponents";
 import {
@@ -46,7 +47,8 @@ describe("HlsVideoLightboxSlide", () => {
     );
   });
 
-  it("shows the playback error when HLS cannot load a segment", async () => {
+  it("lets a generated segment use the full load timeout and reports fatal errors", async () => {
+    const configure = vi.fn<(config: Pick<HlsConfig, "fragLoadPolicy">) => void>();
     const on = vi.fn<
       (
         event: string,
@@ -55,11 +57,23 @@ describe("HlsVideoLightboxSlide", () => {
     >();
     class Hls {
       static isSupported = () => true;
+      static DefaultConfig = {
+        fragLoadPolicy: {
+          default: {
+            maxTimeToFirstByteMs: 10_000,
+            maxLoadTimeMs: 120_000,
+          },
+        },
+      };
       static Events = {
         MEDIA_ATTACHED: "hlsMediaAttached",
         MANIFEST_PARSED: "hlsManifestParsed",
         ERROR: "hlsError",
       };
+
+      constructor(config: Pick<HlsConfig, "fragLoadPolicy">) {
+        configure(config);
+      }
 
       on = on;
       attachMedia = vi.fn();
@@ -81,6 +95,10 @@ describe("HlsVideoLightboxSlide", () => {
       await waitFor(() =>
         expect(on).toHaveBeenCalledWith("hlsError", expect.any(Function)),
       );
+      expect(configure.mock.calls[0]?.[0].fragLoadPolicy.default).toEqual({
+        maxTimeToFirstByteMs: 120_000,
+        maxLoadTimeMs: 120_000,
+      });
       const onError = on.mock.calls.find(([event]) => event === "hlsError")?.[1];
 
       act(() => onError?.("hlsError", { fatal: false }));

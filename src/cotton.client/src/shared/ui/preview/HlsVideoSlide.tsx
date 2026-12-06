@@ -136,8 +136,16 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
         return;
       }
 
+      const { fragLoadPolicy } = Hls.DefaultConfig;
       const hls = new Hls({
         autoStartLoad: false,
+        fragLoadPolicy: {
+          ...fragLoadPolicy,
+          default: {
+            ...fragLoadPolicy.default,
+            maxTimeToFirstByteMs: fragLoadPolicy.default.maxLoadTimeMs,
+          },
+        },
       });
       hlsInstance = hls;
 
