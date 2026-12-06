@@ -5,6 +5,9 @@ using Cotton.Server.Extensions;
 using Cotton.Server.Handlers.Auth;
 using Cotton.Server.Handlers.Files;
 using Cotton.Server.Handlers.Layouts;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models.Dto;
+using Cotton.Server.Models.Enums;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -19,6 +22,7 @@ namespace Cotton.Server.IntegrationTests
             new DownloadTokenIntegrityDescriptor(),
             new NodeShareTokenIntegrityDescriptor(),
             new NodeIntegrityDescriptor(),
+            new NodeFileIntegrityDescriptor(),
         ]);
         private Guid _ownerId;
         private Guid _folderId;
@@ -131,6 +135,35 @@ namespace Cotton.Server.IntegrationTests
 
             Assert.That(await CreateLinkAsync(database, folder, name), Is.True);
             await AssertOneActiveLinkAsync(database, name);
+        }
+
+        [TestCase(SharedLinkKind.File, "original.txt")]
+        [TestCase(SharedLinkKind.Folder, "original")]
+        public async Task RevokeOnlyExpiresTheOwnersSelectedLink(SharedLinkKind kind, string expectedName)
+        {
+            bool folder = kind == SharedLinkKind.Folder;
+            Guid id = await AddHistoryAsync(folder, "selected-link", null);
+            Guid expiredId = await AddHistoryAsync(folder, "selected-link", DateTime.UtcNow.AddDays(-1));
+            Guid retainedId = await AddHistoryAsync(!folder, "retained-link", null);
+            await using CottonDbContext database = CreateContext();
+            DatabaseIntegrityVerifier verifier = new(_protector, _descriptors,
+                NullDatabaseIntegrityFailureReporter.Instance, NullLogger<DatabaseIntegrityVerifier>.Instance);
+            ListSharedLinksQueryHandler list = new(database, verifier);
+            RevokeSharedLinkRequestHandler revoke = new(database, verifier);
+            Guid strangerId = Guid.NewGuid();
+
+            IReadOnlyList<SharedLinkDto> links = await list.Handle(new(_ownerId), CancellationToken.None);
+            Assert.That(links.Select(link => link.Id), Is.EquivalentTo(new[] { id, retainedId }));
+            Assert.That(links.Single(link => link.Id == id).Name, Is.EqualTo(expectedName));
+            Assert.That(await list.Handle(new(strangerId), CancellationToken.None), Is.Empty);
+            Assert.That(await revoke.Handle(new(strangerId, kind, id), CancellationToken.None), Is.False);
+            Assert.That(await revoke.Handle(new(_ownerId, kind, id), CancellationToken.None), Is.True);
+            Assert.That(await revoke.Handle(new(_ownerId, kind, id), CancellationToken.None), Is.True);
+
+            IReadOnlyList<SharedLinkDto> remaining = await list.Handle(new(_ownerId), CancellationToken.None);
+            Assert.That(remaining.Select(link => link.Id), Is.EqualTo(new[] { retainedId }));
+            _ = await ReadSignatureAsync(folder, id);
+            _ = await ReadSignatureAsync(folder, expiredId);
         }
 
         [Test]
