@@ -27,7 +27,7 @@ PDF previews render the first page with managed Mediana.Documents.Pdf and encode
 
 Office thumbnails are derived summaries, not a full Office layout engine. Word and PowerPoint use Mediana font substitution and embedded font resources; Cotton supplies no custom font resolvers. Word documents without a page size use A4; section page sizes and fractional measurements are preserved. PowerPoint reads the selected slide and its referenced layout, master, theme and images. PowerPoint rendering rejects required characters that its font resources cannot resolve. Spreadsheet thumbnails show up to six columns and fourteen rows from the first worksheet, preserving missing row and column coordinates; they do not reproduce workbook formatting, charts, or pagination.
 
-The PowerPoint reader currently requires the complete compressed presentation in memory even when only the first slide is rendered. Source size therefore contributes directly to preview memory requirements.
+PowerPoint previews read the compressed package from a seekable stream and load the parts needed for the first slide. The compressed input and total uncompressed package are each limited to 256 MiB, with a 32 MiB limit per part. The renderer uses a 128 MiB buffer budget and a limit of 16,777,216 pixels per decoded image or samples per raster surface.
 
 For JPEG images embedded in PowerPoint slides, JFIF chroma positioning takes precedence when JFIF and EXIF disagree. Other image validation remains enabled.
 

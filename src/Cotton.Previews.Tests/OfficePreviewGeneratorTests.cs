@@ -120,6 +120,16 @@ namespace Cotton.Previews.Tests
         }
 
         [Test]
+        public async Task GeneratePreview_RejectsResolutionBeyondRasterBudget()
+        {
+            string path = Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "Office", "report.pptx");
+            await using FileStream source = File.OpenRead(path);
+            InvalidDataException? error = await Assert.ThrowsAsync<InvalidDataException>(
+                () => new PresentationPreviewGenerator().GeneratePreviewWebPAsync(source, 8192));
+            Assert.That(error?.Message, Does.Contain("MaximumSamples"));
+        }
+
+        [Test]
         public async Task GeneratePreview_RendersJpegWithConflictingChromaPositions()
         {
             using Image<Rgba32> cover = new(80, 60, new Rgba32(30, 180, 60));

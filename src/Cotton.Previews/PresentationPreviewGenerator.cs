@@ -8,6 +8,7 @@ using Mediana.Codecs.Jpeg;
 using Mediana.Codecs.Png;
 using Mediana.Codecs.Tiff;
 using Mediana.Codecs.Webp;
+using Mediana.Core.Memory;
 using Mediana.Documents.Presentation;
 using Mediana.Drawing;
 using Mediana.Drawing.Emoji.Fluent;
@@ -19,9 +20,10 @@ namespace Cotton.Previews
 {
     public class PresentationPreviewGenerator : IPreviewGenerator
     {
-        private const int MaximumSourceBytes = int.MaxValue;
-        private const int MaximumPartBytes = 1024 * 1024 * 1024;
-        private const long MaximumUncompressedBytes = 4L * 1024 * 1024 * 1024;
+        private const int MaximumPackageBytes = 256 * 1024 * 1024;
+        private const int MaximumPartBytes = 32 * 1024 * 1024;
+        private const int MaximumRenderBytes = 128 * 1024 * 1024;
+        private const int MaximumPixels = 16 * 1024 * 1024;
         private const int MaxSupersampledSize = 2048;
         private static readonly TimeSpan RenderTimeout = TimeSpan.FromSeconds(60);
         private static readonly SemaphoreSlim RenderLock = new(1, 1);
@@ -33,13 +35,13 @@ namespace Cotton.Previews
             new WebpImageDecoder(),
             new PngImageDecoder(new()
             {
-                MaximumPixels = Array.MaxLength / 4,
-                MaximumEncodedBytes = Array.MaxLength,
+                MaximumPixels = MaximumPixels,
+                MaximumEncodedBytes = MaximumPartBytes,
             }),
             new JpegImageDecoder(new()
             {
-                MaximumPixels = Array.MaxLength / 4,
-                MaximumEncodedBytes = Array.MaxLength,
+                MaximumPixels = MaximumPixels,
+                MaximumEncodedBytes = MaximumPartBytes,
                 ChromaConflictPolicy = JpegChromaConflictPolicy.UseJfif,
             }),
         ]);
@@ -62,9 +64,9 @@ namespace Cotton.Previews
                 {
                     Package = new()
                     {
-                        MaximumInputBytes = MaximumSourceBytes,
+                        MaximumInputBytes = MaximumPackageBytes,
                         MaximumPartBytes = MaximumPartBytes,
-                        MaximumUncompressedBytes = MaximumUncompressedBytes,
+                        MaximumUncompressedBytes = MaximumPackageBytes,
                     },
                 }, leaveOpen: true, cancellationToken: cancellation.Token).ConfigureAwait(false);
                 using FluentEmojiProvider emoji = new();
@@ -73,6 +75,8 @@ namespace Cotton.Previews
                     Dpi = size * 72d / Math.Max(document.Width, document.Height),
                     MaximumWidth = size,
                     MaximumHeight = size,
+                    MaximumSamples = MaximumPixels,
+                    MaximumImagePixels = MaximumPixels,
                     Supersampling = size <= MaxSupersampledSize ? 2 : 1,
                     Text = new()
                     {
@@ -81,7 +85,7 @@ namespace Cotton.Previews
                     },
                     ImageColorResolver = SdrPreviewColorPolicy.Resolve,
                     Images = Images,
-                }, cancellation.Token).ConfigureAwait(false);
+                }, cancellation.Token, new MediaBufferAllocator(MaximumRenderBytes)).ConfigureAwait(false);
                 using Image<Rgba32> image = Image.LoadPixelData<Rgba32>(pixels.Pixels.Span, pixels.Width, pixels.Height);
                 return await ImagePreviewGenerator.EncodeMaxResizedWebpAsync(image, size).ConfigureAwait(false);
             }
