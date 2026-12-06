@@ -9,9 +9,6 @@ using Cotton.Server.Handlers.Files;
 using Cotton.Server.Models;
 using Cotton.Server.Models.Requests;
 using Cotton.Server.Services;
-using Cotton.Storage.Abstractions;
-using Cotton.Storage.Extensions;
-using Cotton.Storage.Pipelines;
 using EasyExtensions.AspNetCore.Extensions;
 using EasyExtensions.Mediator;
 using Mediana.Core.Memory;
@@ -21,11 +18,7 @@ namespace Cotton.Server.Controllers
 {
     [ApiController]
     public class FileHlsController(
-        IStoragePipeline _storage,
         CottonDbContext _dbContext,
-        VideoTranscoder _videoTranscoder,
-        HlsTranscodeCoordinator _hlsTranscodes,
-        HlsSegmentCache _segmentCache,
         IMediator _mediator,
         PublicShareLookupFailureLimiter _publicShareLookupFailures,
         ILogger<FileHlsController> _logger) : ControllerBase
@@ -49,25 +42,11 @@ namespace Cotton.Server.Controllers
             }
 
             string credentialQuery = credentials.ToQueryString();
-            (HlsRendition Rendition, string Name, int Bandwidth)[] profiles =
-            [
-                (HlsRendition.Source, "Source", 12_000_000),
-                (HlsRendition.High, "1080p", 7_000_000),
-                (HlsRendition.Medium, "720p", 3_000_000),
-                (HlsRendition.Low, "480p", 1_400_000),
-            ];
-            HlsManifestBuilder.HlsVariant[] variants = profiles
-                .Where(profile => HlsRenditionProfile.CanAdvertise(
-                    profile.Rendition, plan.FrameRate, nodeFile.FileManifest.Metadata))
-                .Select(profile => new HlsManifestBuilder.HlsVariant(profile.Name, profile.Bandwidth,
-                    Routes.V1.Files + $"/{nodeFileId}/hls/playlist.m3u8?{credentialQuery}"
-                        + $"&quality={profile.Rendition.ToString().ToLowerInvariant()}"))
+            string playlistUrl = Routes.V1.Files + $"/{nodeFileId}/hls/playlist.m3u8?{credentialQuery}&quality=";
+            HlsManifestBuilder.HlsVariant[] variants = plan.Renditions
+                .Select(rendition => new HlsManifestBuilder.HlsVariant(
+                    rendition.Name, rendition.Bandwidth, playlistUrl + rendition.Quality))
                 .ToArray();
-            if (variants.Length == 0)
-            {
-                return UnsupportedVideo();
-            }
-
             Response.Headers.CacheControl = "private, no-store, no-transform";
             Response.RegisterDeleteAfterUse(_dbContext, lookup.DownloadToken);
             return Content(
@@ -94,13 +73,16 @@ namespace Cotton.Server.Controllers
                 return UnsupportedVideo();
             }
 
-            HlsRendition rendition = HlsRenditionProfile.Parse(quality);
+            HlsRenditionPlan? rendition = plan.ResolveRendition(quality);
+            if (rendition is null)
+            {
+                return CottonResult.NotFound("HLS rendition not available.");
+            }
+
             string credentialQuery = credentials.ToQueryString();
-            string qualityName = rendition.ToString().ToLowerInvariant();
-            string manifest = HlsManifestBuilder.Build(
-                plan.Segments,
+            string manifest = HlsManifestBuilder.Build(rendition.Segments,
                 segmentIndex => Routes.V1.Files
-                    + $"/{nodeFileId}/hls/seg-{segmentIndex}.ts?{credentialQuery}&quality={qualityName}");
+                    + $"/{nodeFileId}/hls/seg-{segmentIndex}.ts?{credentialQuery}&quality={rendition.Quality}");
 
             Response.Headers.CacheControl = "private, no-store, no-transform";
             Response.RegisterDeleteAfterUse(_dbContext, lookup.DownloadToken);
@@ -126,83 +108,28 @@ namespace Cotton.Server.Controllers
             }
 
             NodeFile nodeFile = lookup.NodeFile!;
-            DownloadToken? downloadToken = lookup.DownloadToken;
-            HlsRendition rendition = HlsRenditionProfile.Parse(quality);
-            string qualityName = rendition.ToString().ToLowerInvariant();
-            string cacheKey = HlsSegmentCache.BuildKey(
-                nodeFile.FileManifest.Id,
-                qualityName,
-                segmentIndex);
-
-            if (_segmentCache.TryGet(cacheKey, out byte[]? cachedBytes))
-            {
-                Response.RegisterDeleteAfterUse(_dbContext, downloadToken);
-                return ServeCachedHlsSegment(cachedBytes);
-            }
-
             HlsVideoPlan? plan = await GetVideoPlanAsync(nodeFile);
             if (plan is null)
             {
                 return UnsupportedVideo();
             }
 
-            if (segmentIndex >= plan.Segments.Count)
+            HlsRenditionPlan? rendition = plan.ResolveRendition(quality);
+            if (rendition is null)
+            {
+                return CottonResult.NotFound("HLS rendition not available.");
+            }
+            if (segmentIndex >= rendition.Segments.Count)
             {
                 return CottonResult.NotFound("Segment index out of range.");
             }
 
-            Response.RegisterDeleteAfterUse(_dbContext, downloadToken);
-
-            return await TranscodeHlsSegmentAsync(
-                nodeFile,
-                nodeFileId,
-                segmentIndex,
-                cacheKey,
-                plan,
-                rendition);
-        }
-
-        private async Task<IActionResult> TranscodeHlsSegmentAsync(
-            NodeFile nodeFile,
-            Guid nodeFileId,
-            int segmentIndex,
-            string cacheKey,
-            HlsVideoPlan plan,
-            HlsRendition rendition)
-        {
-            await using IAsyncDisposable segmentLease = await _hlsTranscodes.EnterSegmentAsync(
-                cacheKey,
-                HttpContext.RequestAborted);
-            if (_segmentCache.TryGet(cacheKey, out byte[]? cachedBytes))
-            {
-                return ServeCachedHlsSegment(cachedBytes);
-            }
-
-            Guid manifestId = nodeFile.FileManifest.Id;
-            await using IAsyncDisposable manifestLease = await _hlsTranscodes.EnterManifestAsync(
-                manifestId, HttpContext.RequestAborted);
-            await using IAsyncDisposable transcodeLease = await _hlsTranscodes.EnterTranscodeAsync(
-                HttpContext.RequestAborted);
-            HlsIndexedInput? input = null;
+            Response.RegisterDeleteAfterUse(_dbContext, lookup.DownloadToken);
             try
             {
-                input = _segmentCache.TakeIndexedInput(manifestId);
-                if (input is null)
-                {
-                    input = await _videoTranscoder.OpenInputAsync(new HlsByteSource(OpenSource(nodeFile)), HttpContext.RequestAborted);
-                }
-                else
-                {
-                    input.Attach(OpenSource(nodeFile));
-                }
-
-                byte[] bytes = await _videoTranscoder.TranscodeSegmentAsync(
-                    input, plan, segmentIndex, rendition, HttpContext.RequestAborted);
-                await input.DetachAsync();
-                _segmentCache.Set(cacheKey, bytes);
-                _segmentCache.ReturnIndexedInput(manifestId, input);
-                input = null;
-                return ServeCachedHlsSegment(bytes);
+                byte[] bytes = await _mediator.Send(
+                    new GetHlsSegmentQuery(nodeFile, plan, rendition, segmentIndex), HttpContext.RequestAborted);
+                return ServeHlsSegment(bytes);
             }
             catch (Exception ex) when (IsUnsupportedMedia(ex))
             {
@@ -210,20 +137,13 @@ namespace Cotton.Server.Controllers
                     segmentIndex, nodeFileId);
                 return UnsupportedVideo();
             }
-            finally
-            {
-                if (input is not null)
-                {
-                    await input.DisposeAsync();
-                }
-            }
         }
 
-        private IActionResult ServeCachedHlsSegment(byte[] cachedBytes)
+        private IActionResult ServeHlsSegment(byte[] bytes)
         {
             Response.Headers.CacheControl = "private, max-age=300";
             Response.Headers.ContentEncoding = "identity";
-            return File(cachedBytes, VideoTranscoder.SegmentContentType);
+            return File(bytes, VideoTranscoder.SegmentContentType);
         }
 
         private async Task<HlsSourceLookup> ResolveTranscodableSourceAsync(
@@ -280,57 +200,16 @@ namespace Cotton.Server.Controllers
             }
         }
 
-        private Stream OpenSource(NodeFile nodeFile)
-        {
-            FileManifest manifest = nodeFile.FileManifest;
-            string[] uids = manifest.FileManifestChunks.GetChunkHashes();
-            PipelineContext context = new()
-            {
-                FileSizeBytes = manifest.SizeBytes,
-                ChunkLengths = manifest.FileManifestChunks.GetChunkLengths(),
-            };
-
-            return _storage.GetBlobStream(uids, context);
-        }
-
         private async Task<HlsVideoPlan?> GetVideoPlanAsync(NodeFile nodeFile)
         {
-            Guid manifestId = nodeFile.FileManifest.Id;
-            if (_segmentCache.TryGetPlan(manifestId, out HlsVideoPlan? cached))
-            {
-                return cached;
-            }
-
-            CancellationToken ct = HttpContext.RequestAborted;
-            await using IAsyncDisposable manifestLease = await _hlsTranscodes.EnterManifestAsync(manifestId, ct);
-            if (_segmentCache.TryGetPlan(manifestId, out cached))
-            {
-                return cached;
-            }
-
-            await using IAsyncDisposable probeLease = await _hlsTranscodes.EnterProbeAsync(ct);
-            HlsIndexedInput? input = null;
             try
             {
-                input = await _videoTranscoder.OpenInputAsync(new HlsByteSource(OpenSource(nodeFile)), ct);
-                HlsVideoPlan plan = await _videoTranscoder.PlanAsync(input, ct);
-                await input.DetachAsync();
-                _segmentCache.SetPlan(manifestId, plan);
-                _segmentCache.ReturnIndexedInput(manifestId, input);
-                input = null;
-                return plan;
+                return await _mediator.Send(new GetHlsVideoPlanQuery(nodeFile), HttpContext.RequestAborted);
             }
             catch (Exception ex) when (IsUnsupportedMedia(ex))
             {
                 _logger.LogWarning(ex, "Could not plan HLS segments for node file {NodeFileId}", nodeFile.Id);
                 return null;
-            }
-            finally
-            {
-                if (input is not null)
-                {
-                    await input.DisposeAsync();
-                }
             }
         }
 

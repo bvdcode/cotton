@@ -13,15 +13,15 @@ namespace Cotton.Server.IntegrationTests
     {
         [TestCase("source", HlsRendition.Source)]
         [TestCase("Source", HlsRendition.Source)]
-        [TestCase("ORIGINAL", HlsRendition.Source)]
+        [TestCase("ORIGINAL", HlsRendition.Original)]
         [TestCase("high", HlsRendition.High)]
         [TestCase("medium", HlsRendition.Medium)]
         [TestCase("med", HlsRendition.Medium)]
         [TestCase("low", HlsRendition.Low)]
-        [TestCase(null, HlsRendition.Source)]
-        [TestCase("", HlsRendition.Source)]
-        [TestCase("garbage", HlsRendition.Source)]
-        public void Parse_NormalizesKnownAliases(string? input, HlsRendition expected)
+        [TestCase(null, null)]
+        [TestCase("", null)]
+        [TestCase("garbage", null)]
+        public void Parse_NormalizesKnownAliases(string? input, HlsRendition? expected)
         {
             Assert.That(HlsRenditionProfile.Parse(input), Is.EqualTo(expected));
         }

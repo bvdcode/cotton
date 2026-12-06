@@ -27,7 +27,7 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(first, Is.SameAs(input));
             Assert.That(cache.TakeIndexedInput(manifestId), Is.Null);
             first!.Attach(File.OpenRead(path));
-            byte[] segment = await transcoder.TranscodeSegmentAsync(first, plan, 1, HlsRendition.Source, token);
+            byte[] segment = await transcoder.TranscodeSegmentAsync(first, plan, plan.ResolveRendition("high")!, 1, token);
             Assert.That(segment, Is.Not.Empty);
         }
 

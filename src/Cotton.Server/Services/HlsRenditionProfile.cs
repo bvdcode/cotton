@@ -12,14 +12,15 @@ namespace Cotton.Server.Services
     {
         public record EncoderPlan(int? MaximumWidth, int? MaximumHeight, int Quantizer, int AudioBitRate);
 
-        public static HlsRendition Parse(string? value) =>
+        public static HlsRendition? Parse(string? value) =>
             value?.Trim().ToLowerInvariant() switch
             {
-                "source" or "original" => HlsRendition.Source,
+                "source" => HlsRendition.Source,
+                "original" => HlsRendition.Original,
                 "high" => HlsRendition.High,
                 "medium" or "med" => HlsRendition.Medium,
                 "low" => HlsRendition.Low,
-                _ => HlsRendition.Source,
+                _ => null,
             };
 
         public static EncoderPlan Plan(HlsRendition rendition) =>

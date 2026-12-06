@@ -5,7 +5,7 @@ namespace Cotton.Server.Services
 {
     internal class HlsSegmentBuffer : MemoryStream
     {
-        private const int MaximumBytes = 64 * 1024 * 1024;
+        internal const int MaximumBytes = 64 * 1024 * 1024;
 
         public override void Write(byte[] buffer, int offset, int count)
         {

@@ -22,6 +22,7 @@ using Mediana.Codecs.Theora;
 using Mediana.Codecs.Vorbis;
 using Mediana.Codecs.Vp8;
 using Mediana.Codecs.Vp9;
+using Mediana.Containers;
 using Mediana.Containers.Ac3;
 using Mediana.Containers.Adts;
 using Mediana.Containers.Aiff;
@@ -33,8 +34,10 @@ using Mediana.Containers.Mp4;
 using Mediana.Containers.Ogg;
 using Mediana.Containers.Wave;
 using Mediana.Core;
+using Mediana.Core.Memory;
 using Mediana.Formats.Audio;
 using Mediana.Formats.Video;
+using Mediana.IO;
 
 namespace Cotton.Previews
 {
@@ -62,20 +65,41 @@ namespace Cotton.Previews
             new Ac3DecoderFactory(), new Eac3DecoderFactory(), new DtsDecoderFactory(), .. WaveCodecs,
         ];
 
+        private static readonly IContainerReaderFactory[] Containers =
+        [
+            new AviReaderFactory(), new MatroskaReaderFactory(),
+            new Mp4ReaderFactory(new Mp4ReadOptions { TimestampMode = Mp4TimestampMode.LinearMovie }),
+            new OggReaderFactory(), new WaveReaderFactory(), new AiffReaderFactory(), new Mp3ReaderFactory(),
+            new FlacReaderFactory(), new AdtsReaderFactory(), new Ac3ReaderFactory(),
+        ];
+
+        public static async ValueTask<IIndexedPacketTimingReader> OpenIndexedSourceAsync(IRandomAccessByteSource source,
+            MediaBufferAllocator allocator, CancellationToken cancellationToken)
+        {
+            int maximum = Containers.Max(factory => factory.ProbeLength);
+            byte[] prefix = new byte[(int)Math.Min(maximum, source.Length ?? maximum)];
+            await source.ReadExactlyAtAsync(0, prefix, cancellationToken);
+            IContainerReaderFactory[] matches = Containers.Where(candidate => candidate.CanRead(prefix)).ToArray();
+            if (matches.Length != 1)
+            {
+                throw new NotSupportedException("HLS requires one matching container reader.");
+            }
+            IContainerReader reader = await matches[0].OpenAsync(source, allocator, cancellationToken);
+            if (reader is IIndexedPacketTimingReader index)
+            {
+                return index;
+            }
+            await reader.DisposeAsync();
+            throw new NotSupportedException("HLS requires indexed packet timing.");
+        }
+
         public static MediaEngineBuilder CreateBuilder()
         {
-            MediaEngineBuilder builder = new MediaEngineBuilder()
-                .AddContainer(new AviReaderFactory())
-                .AddContainer(new MatroskaReaderFactory())
-                .AddContainer(new Mp4ReaderFactory(new Mp4ReadOptions { TimestampMode = Mp4TimestampMode.LinearMovie }))
-                .AddContainer(new OggReaderFactory())
-                .AddContainer(new WaveReaderFactory())
-                .AddContainer(new AiffReaderFactory())
-                .AddContainer(new Mp3ReaderFactory())
-                .AddContainer(new FlacReaderFactory())
-                .AddContainer(new AdtsReaderFactory())
-                .AddContainer(new Ac3ReaderFactory());
-
+            MediaEngineBuilder builder = new();
+            foreach (IContainerReaderFactory factory in Containers)
+            {
+                builder.AddContainer(factory);
+            }
             foreach (IVideoDecoderFactory decoder in VideoDecoders)
             {
                 builder.AddVideoDecoder(decoder);

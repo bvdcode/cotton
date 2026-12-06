@@ -71,7 +71,7 @@ namespace Cotton.Server.Services
             _cache.Set(manifestId, plan, new MemoryCacheEntryOptions
             {
                 AbsoluteExpirationRelativeToNow = VideoPlanLifetime,
-                Size = 256L + (long)plan.Segments.Count * Unsafe.SizeOf<MediaTimeRange>(),
+                Size = 256L + (long)plan.Renditions[0].Segments.Count * Unsafe.SizeOf<MediaTimeRange>(),
             });
         }
 
