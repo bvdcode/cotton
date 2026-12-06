@@ -178,14 +178,30 @@ namespace Cotton.Server.Controllers
                 return ServeCachedHlsSegment(cachedBytes);
             }
 
+            Guid manifestId = nodeFile.FileManifest.Id;
+            await using IAsyncDisposable manifestLease = await _hlsTranscodes.EnterManifestAsync(
+                manifestId, HttpContext.RequestAborted);
             await using IAsyncDisposable transcodeLease = await _hlsTranscodes.EnterTranscodeAsync(
                 HttpContext.RequestAborted);
-            await using HlsByteSource source = OpenSource(nodeFile);
+            HlsIndexedInput? input = null;
             try
             {
+                input = _segmentCache.TakeIndexedInput(manifestId);
+                if (input is null)
+                {
+                    input = await _videoTranscoder.OpenInputAsync(new HlsByteSource(OpenSource(nodeFile)), HttpContext.RequestAborted);
+                }
+                else
+                {
+                    input.Attach(OpenSource(nodeFile));
+                }
+
                 byte[] bytes = await _videoTranscoder.TranscodeSegmentAsync(
-                    source, plan, segmentIndex, rendition, HttpContext.RequestAborted);
+                    input, plan, segmentIndex, rendition, HttpContext.RequestAborted);
+                await input.DetachAsync();
                 _segmentCache.Set(cacheKey, bytes);
+                _segmentCache.ReturnIndexedInput(manifestId, input);
+                input = null;
                 return ServeCachedHlsSegment(bytes);
             }
             catch (Exception ex) when (IsUnsupportedMedia(ex))
@@ -193,6 +209,13 @@ namespace Cotton.Server.Controllers
                 _logger.LogWarning(ex, "HLS segment {SegmentIndex} is unsupported for node file {NodeFileId}",
                     segmentIndex, nodeFileId);
                 return UnsupportedVideo();
+            }
+            finally
+            {
+                if (input is not null)
+                {
+                    await input.DisposeAsync();
+                }
             }
         }
 
@@ -257,7 +280,7 @@ namespace Cotton.Server.Controllers
             }
         }
 
-        private HlsByteSource OpenSource(NodeFile nodeFile)
+        private Stream OpenSource(NodeFile nodeFile)
         {
             FileManifest manifest = nodeFile.FileManifest;
             string[] uids = manifest.FileManifestChunks.GetChunkHashes();
@@ -267,7 +290,7 @@ namespace Cotton.Server.Controllers
                 ChunkLengths = manifest.FileManifestChunks.GetChunkLengths(),
             };
 
-            return new HlsByteSource(_storage.GetBlobStream(uids, context));
+            return _storage.GetBlobStream(uids, context);
         }
 
         private async Task<HlsVideoPlan?> GetVideoPlanAsync(NodeFile nodeFile)
@@ -279,24 +302,35 @@ namespace Cotton.Server.Controllers
             }
 
             CancellationToken ct = HttpContext.RequestAborted;
-            await using IAsyncDisposable manifestLease = await _hlsTranscodes.EnterProbeManifestAsync(manifestId, ct);
+            await using IAsyncDisposable manifestLease = await _hlsTranscodes.EnterManifestAsync(manifestId, ct);
             if (_segmentCache.TryGetPlan(manifestId, out cached))
             {
                 return cached;
             }
 
             await using IAsyncDisposable probeLease = await _hlsTranscodes.EnterProbeAsync(ct);
-            await using HlsByteSource source = OpenSource(nodeFile);
+            HlsIndexedInput? input = null;
             try
             {
-                HlsVideoPlan plan = await _videoTranscoder.PlanAsync(source, ct);
+                input = await _videoTranscoder.OpenInputAsync(new HlsByteSource(OpenSource(nodeFile)), ct);
+                HlsVideoPlan plan = await _videoTranscoder.PlanAsync(input, ct);
+                await input.DetachAsync();
                 _segmentCache.SetPlan(manifestId, plan);
+                _segmentCache.ReturnIndexedInput(manifestId, input);
+                input = null;
                 return plan;
             }
             catch (Exception ex) when (IsUnsupportedMedia(ex))
             {
                 _logger.LogWarning(ex, "Could not plan HLS segments for node file {NodeFileId}", nodeFile.Id);
                 return null;
+            }
+            finally
+            {
+                if (input is not null)
+                {
+                    await input.DisposeAsync();
+                }
             }
         }
 

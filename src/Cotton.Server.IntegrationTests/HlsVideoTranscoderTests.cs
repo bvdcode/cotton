@@ -18,10 +18,11 @@ namespace Cotton.Server.IntegrationTests
         public async Task H264InAvi_TranscodesAnIndependentSegment(int index)
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-h264.avi");
-            await using RandomAccessStreamByteSource input = new(File.OpenRead(path));
             VideoTranscoder transcoder = new();
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
 
+            await using HlsIndexedInput input = await transcoder.OpenInputAsync(
+                new HlsByteSource(File.OpenRead(path)), token);
             HlsVideoPlan plan = await transcoder.PlanAsync(input, token);
             Assert.That(plan.Segments, Has.Count.EqualTo(3));
             MediaTimeRange interval = plan.Segments[index];

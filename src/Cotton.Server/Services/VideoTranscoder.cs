@@ -13,7 +13,6 @@ using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.Execution;
-using Mediana.IO;
 using Mediana.Processing;
 
 namespace Cotton.Server.Services
@@ -29,33 +28,49 @@ namespace Cotton.Server.Services
             .AddContainerWriter(new MpegTsWriterFactory())
             .Build();
 
-        internal async Task<HlsVideoPlan> PlanAsync(IRandomAccessByteSource input, CancellationToken cancellationToken)
+        internal async Task<HlsIndexedInput> OpenInputAsync(HlsByteSource source, CancellationToken cancellationToken)
         {
             MediaBufferAllocator allocator = new(BufferBudgetBytes);
-            await using ContainerSession container = await Engine.OpenContainerAsync(
-                input, allocator, new MediaOpenOptions(), cancellationToken);
+            ContainerSession? container = null;
+            try
+            {
+                container = await Engine.OpenContainerAsync(source, allocator, new MediaOpenOptions(), cancellationToken);
+                return new HlsIndexedInput(source, container, allocator);
+            }
+            finally
+            {
+                if (container is null)
+                {
+                    await source.DisposeAsync();
+                }
+            }
+        }
 
+        internal async Task<HlsVideoPlan> PlanAsync(HlsIndexedInput input, CancellationToken cancellationToken)
+        {
+            ContainerSession container = input.Container;
             EncodedStreamInfo video = container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video)
                 ?? throw new NotSupportedException("The container has no video track.");
             RequireDecoder(video);
             ContainerStreamInfo? videoInfo = container.Info.StreamInfo?.GetValueOrDefault(video.StreamIndex);
             FrameRate? frameRate = videoInfo?.NominalFrameRate ?? videoInfo?.AverageFrameRate;
             EncodedStreamInfo? audio = container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Audio);
-            using VideoSegmentPlan segments = container.PlanVideoSegments(video.StreamIndex, TargetDuration, allocator, cancellationToken);
+            using VideoSegmentPlan segments = container.PlanVideoSegments(video.StreamIndex, TargetDuration, input.Allocator, cancellationToken);
             IReadOnlyList<MediaTimeRange> windows = Array.AsReadOnly(segments.ToArray());
             if (audio is null || container.GetPacketCount(audio.StreamIndex) == 0)
             {
                 return new HlsVideoPlan(video.StreamIndex, null, windows, frameRate);
             }
 
-            await using AudioSession session = Engine.OpenAudio(container, audio.StreamIndex, cancellationToken);
+            await using AudioSession session = Engine.OpenAudio(new BorrowedContainerReader(container), input.Allocator,
+                audio.StreamIndex, cancellationToken: cancellationToken);
             using AudioFrame first = await session.ReadFrameAsync(cancellationToken)
                 ?? throw new InvalidDataException("The audio track contains no decoded samples.");
             return new HlsVideoPlan(video.StreamIndex, (audio.StreamIndex, first.Format), windows, frameRate);
         }
 
         internal async Task<byte[]> TranscodeSegmentAsync(
-            IRandomAccessByteSource input, HlsVideoPlan plan, int segmentIndex, HlsRendition rendition, CancellationToken cancellationToken)
+            HlsIndexedInput input, HlsVideoPlan plan, int segmentIndex, HlsRendition rendition, CancellationToken cancellationToken)
         {
             HlsRenditionProfile.EncoderPlan profile = HlsRenditionProfile.Plan(rendition);
             MediaTimeRange interval = plan.Segments[segmentIndex];
@@ -88,9 +103,8 @@ namespace Cotton.Server.Services
                 });
             }
 
-            MediaBufferAllocator allocator = new(BufferBudgetBytes);
             using HlsSegmentBuffer output = new();
-            await Engine.ProcessAsync(input, output, "mpegts", tracks, allocator,
+            await Engine.ProcessIndexedAsync(input.Container, output, "mpegts", tracks, input.Allocator,
                 new MediaProcessingOptions { Selection = interval }, cancellationToken);
             return output.ToArray();
         }

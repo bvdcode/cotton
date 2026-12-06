@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Server.Services;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NUnit.Framework;
 
@@ -9,6 +10,27 @@ namespace Cotton.Server.IntegrationTests
 {
     public class HlsSegmentCacheTests
     {
+        [Test]
+        public async Task TakeIndexedInput_TransfersOwnershipForAnotherSegment()
+        {
+            using HlsSegmentCache cache = CreateCache(sizeLimitBytes: 1024 * 1024);
+            Guid manifestId = Guid.NewGuid();
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-h264.avi");
+            CancellationToken token = TestContext.CurrentContext.CancellationToken;
+            VideoTranscoder transcoder = new();
+            HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token);
+            HlsVideoPlan plan = await transcoder.PlanAsync(input, token);
+            await input.DetachAsync();
+            cache.ReturnIndexedInput(manifestId, input);
+
+            await using HlsIndexedInput? first = cache.TakeIndexedInput(manifestId);
+            Assert.That(first, Is.SameAs(input));
+            Assert.That(cache.TakeIndexedInput(manifestId), Is.Null);
+            first!.Attach(File.OpenRead(path));
+            byte[] segment = await transcoder.TranscodeSegmentAsync(first, plan, 1, HlsRendition.Source, token);
+            Assert.That(segment, Is.Not.Empty);
+        }
+
         [Test]
         public void Set_StoresSegmentUnderContentAddressedKey()
         {
@@ -56,6 +78,6 @@ namespace Cotton.Server.IntegrationTests
             new(Options.Create(new HlsSegmentCacheOptions
             {
                 SizeLimitBytes = sizeLimitBytes,
-            }));
+            }), NullLogger<HlsSegmentCache>.Instance);
     }
 }

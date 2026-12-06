@@ -8,10 +8,21 @@ namespace Cotton.Server.Services
     internal class HlsByteSource(Stream stream) : IRandomAccessByteSource
     {
         private const int BufferSize = 256 * 1024;
-        private readonly BufferedStream _input = new(stream, BufferSize);
+        private readonly long _length = stream.Length;
+        private BufferedStream? _input = new(stream, BufferSize);
         private long _position;
 
-        public long? Length => _input.Length;
+        public long? Length => _length;
+
+        internal void Attach(Stream input)
+        {
+            if (_input is not null)
+            {
+                throw new InvalidOperationException("The HLS input already has an attached stream.");
+            }
+
+            _input = new BufferedStream(input, BufferSize);
+        }
 
         public async ValueTask<int> ReadAsync(Memory<byte> destination, CancellationToken cancellationToken = default)
         {
@@ -24,19 +35,27 @@ namespace Cotton.Server.Services
         {
             ArgumentOutOfRangeException.ThrowIfNegative(offset);
             cancellationToken.ThrowIfCancellationRequested();
-            if (offset >= _input.Length || destination.IsEmpty)
+            if (offset >= _length || destination.IsEmpty)
             {
                 return ValueTask.FromResult(0);
             }
 
-            if (_input.Position != offset)
+            BufferedStream input = _input ?? throw new InvalidOperationException("The HLS input has no attached stream.");
+            if (input.Position != offset)
             {
-                _input.Position = offset;
+                input.Position = offset;
             }
 
-            return _input.ReadAsync(destination, cancellationToken);
+            return input.ReadAsync(destination, cancellationToken);
         }
 
-        public ValueTask DisposeAsync() => _input.DisposeAsync();
+        internal ValueTask DetachAsync()
+        {
+            BufferedStream? input = _input;
+            _input = null;
+            return input?.DisposeAsync() ?? ValueTask.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync() => DetachAsync();
     }
 }
