@@ -3487,6 +3487,13 @@
         "triggerGcFailed": "Не вдалося запустити збирач сміття."
       }
     },
+    "authenticationPolicy": {
+      "title": "Політика входу",
+      "requireTwoFactor": "Вимагати двофакторну автентифікацію",
+      "requireHardwareKey": "Вимагати апаратний ключ безпеки",
+      "hardwareConfiguration": "Налаштуйте на сервері довірені моделі FIDO2 та кореневі сертифікати атестації.",
+      "accessChanges": "Перед увімкненням налаштуйте другий фактор. У цьому режимі вхід через SSO та WebDAV недоступний."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Довірений проксі",

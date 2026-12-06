@@ -3,6 +3,7 @@
 
 using Cotton.Database;
 using Cotton.Database.Models;
+using Cotton.Server.Auth;
 using Cotton.Server.Extensions;
 using Cotton.Server.Models;
 using Cotton.Server.Providers;
@@ -14,6 +15,7 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Cotton.Server.Services;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
+using EasyExtensions.Models.Enums;
 
 namespace Cotton.Server.Handlers.Auth.Oidc
 {
@@ -23,6 +25,7 @@ namespace Cotton.Server.Handlers.Auth.Oidc
         CottonDbContext _dbContext,
         OidcDiscoveryService _discovery,
         SettingsProvider _settings,
+        InstanceAuthenticationPolicy _policy,
         IDatabaseIntegrityVerifier _integrity)
         : IRequestHandler<BeginOidcAuthenticationRequest, OidcAuthorizationResult>
     {
@@ -32,6 +35,11 @@ namespace Cotton.Server.Handlers.Auth.Oidc
             string? returnUrl = command.ReturnUrl;
             bool trustDevice = command.TrustDevice;
             Guid? linkUserId = command.LinkUserId;
+            if (!linkUserId.HasValue && !await _policy.AllowsAsync(AuthType.Credentials, ct))
+            {
+                throw new BadRequestException<OidcProvider>("SSO does not meet the server authentication policy.");
+            }
+
             await CleanupExpiredStatesAsync(ct);
             OidcProvider provider = await GetEnabledProviderAsync(providerSlug, ct);
             OpenIdConnectConfiguration configuration = await _discovery.GetConfigurationAsync(provider, ct);

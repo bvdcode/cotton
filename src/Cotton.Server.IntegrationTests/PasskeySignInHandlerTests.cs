@@ -46,6 +46,8 @@ namespace Cotton.Server.IntegrationTests
             FinishPasskeySignInRequestHandler handler = new(
                 db, cache, new FailingPasskeyServer(cause),
                 scope.ServiceProvider.GetRequiredService<IDatabaseIntegrityVerifier>(),
+                scope.ServiceProvider.GetRequiredService<Cotton.Server.Auth.InstanceAuthenticationPolicy>(),
+                scope.ServiceProvider.GetRequiredService<HardwarePasskeyPolicy>(),
                 scope.ServiceProvider.GetRequiredService<AuthSessionIssuer>(), logger);
 
             if (failure == "invalid")

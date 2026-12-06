@@ -3338,6 +3338,13 @@
         "triggerGcFailed": "Не удалось запустить GC."
       }
     },
+    "authenticationPolicy": {
+      "title": "Политика входа",
+      "requireTwoFactor": "Требовать двухфакторную аутентификацию",
+      "requireHardwareKey": "Требовать аппаратный ключ безопасности",
+      "hardwareConfiguration": "Настройте на сервере доверенные модели FIDO2 и корневые сертификаты аттестации.",
+      "accessChanges": "Перед включением настройте второй фактор. В этом режиме вход через SSO и WebDAV недоступен."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Доверенный прокси",

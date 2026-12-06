@@ -3475,6 +3475,13 @@
         "triggerGcFailed": "Falha ao acionar o coletor de lixo."
       }
     },
+    "authenticationPolicy": {
+      "title": "Política de início de sessão",
+      "requireTwoFactor": "Exigir autenticação de dois fatores",
+      "requireHardwareKey": "Exigir uma chave de segurança física",
+      "hardwareConfiguration": "Configure no servidor os modelos FIDO2 e os certificados raiz de atestação de confiança.",
+      "accessChanges": "Configure um segundo fator antes de ativar a política. Neste modo, o acesso via SSO e WebDAV fica indisponível."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Proxy confiável",

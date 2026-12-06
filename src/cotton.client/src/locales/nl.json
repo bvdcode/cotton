@@ -3473,6 +3473,13 @@
         "triggerGcFailed": "Starten van garbage collector mislukt."
       }
     },
+    "authenticationPolicy": {
+      "title": "Aanmeldbeleid",
+      "requireTwoFactor": "Tweefactorauthenticatie verplichten",
+      "requireHardwareKey": "Een hardwarebeveiligingssleutel verplichten",
+      "hardwareConfiguration": "Configureer vertrouwde FIDO2-modellen en hoofdcertificaten voor attestatie op de server.",
+      "accessChanges": "Stel vóór activering een tweede factor in. Aanmelden via SSO en WebDAV is in deze modus niet beschikbaar."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Vertrouwde proxy",

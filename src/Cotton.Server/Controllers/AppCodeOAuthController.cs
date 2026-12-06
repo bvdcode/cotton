@@ -54,7 +54,8 @@ namespace Cotton.Server.Controllers
         [HttpPost("{id:guid}/approve")]
         public async Task<IActionResult> Approve([FromRoute] Guid id, CancellationToken cancellationToken)
         {
-            await mediator.Send(new ApproveAppCodeRequest(id, User.GetUserId()), cancellationToken);
+            await mediator.Send(new ApproveAppCodeRequest(id, User.GetUserId(),
+                InstanceAuthenticationPolicy.GetSessionMethod(User)), cancellationToken);
             return Ok();
         }
 

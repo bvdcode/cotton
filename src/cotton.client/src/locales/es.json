@@ -3219,6 +3219,13 @@
         "triggerGcFailed": "No se pudo ejecutar GC."
       }
     },
+    "authenticationPolicy": {
+      "title": "Política de inicio de sesión",
+      "requireTwoFactor": "Exigir autenticación de dos factores",
+      "requireHardwareKey": "Exigir una llave de seguridad física",
+      "hardwareConfiguration": "Configura en el servidor los modelos FIDO2 y los certificados raíz de atestación de confianza.",
+      "accessChanges": "Configura un segundo factor antes de activar esta política. El inicio de sesión por SSO y WebDAV no está disponible en este modo."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Proxy de confianza",

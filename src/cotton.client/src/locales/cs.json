@@ -3513,6 +3513,13 @@
         "triggerGcFailed": "Spuštění garbage collectoru se nezdařilo."
       }
     },
+    "authenticationPolicy": {
+      "title": "Zásady přihlašování",
+      "requireTwoFactor": "Vyžadovat dvoufaktorové ověření",
+      "requireHardwareKey": "Vyžadovat hardwarový bezpečnostní klíč",
+      "hardwareConfiguration": "Nastavte na serveru důvěryhodné modely FIDO2 a kořenové certifikáty atestace.",
+      "accessChanges": "Před zapnutím nastavte druhý faktor. V tomto režimu není přihlášení přes SSO a WebDAV dostupné."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Důvěryhodný proxy server",

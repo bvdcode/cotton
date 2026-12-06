@@ -3472,6 +3472,13 @@
         "triggerGcFailed": "Échec du déclenchement du ramasse-miettes."
       }
     },
+    "authenticationPolicy": {
+      "title": "Politique de connexion",
+      "requireTwoFactor": "Exiger l’authentification à deux facteurs",
+      "requireHardwareKey": "Exiger une clé de sécurité matérielle",
+      "hardwareConfiguration": "Configurez les modèles FIDO2 approuvés et les certificats racines d’attestation sur le serveur.",
+      "accessChanges": "Configurez un second facteur avant l’activation. La connexion par SSO et WebDAV est indisponible dans ce mode."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Proxy de confiance",

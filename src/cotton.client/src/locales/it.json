@@ -3474,6 +3474,13 @@
         "triggerGcFailed": "Impossibile avviare il garbage collector."
       }
     },
+    "authenticationPolicy": {
+      "title": "Criteri di accesso",
+      "requireTwoFactor": "Richiedi l’autenticazione a due fattori",
+      "requireHardwareKey": "Richiedi una chiave di sicurezza hardware",
+      "hardwareConfiguration": "Configura sul server i modelli FIDO2 attendibili e i certificati radice di attestazione.",
+      "accessChanges": "Configura un secondo fattore prima dell’attivazione. L’accesso tramite SSO e WebDAV non è disponibile in questa modalità."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Proxy attendibile",

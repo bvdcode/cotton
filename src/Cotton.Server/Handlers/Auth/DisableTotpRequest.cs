@@ -3,13 +3,18 @@
 
 using Cotton.Database;
 using Cotton.Database.Models;
+using Cotton.Database.Models.Enums;
 using Cotton.Server.Abstractions;
+using Cotton.Server.Auth;
 using Cotton.Server.Extensions;
 using Cotton.Server.Providers;
 using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions.Abstractions;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using System.Data;
 using System.Net;
 
 namespace Cotton.Server.Handlers.Auth
@@ -27,6 +32,7 @@ namespace Cotton.Server.Handlers.Auth
         INotificationsProvider _notifications,
         IGeoLookupService _geoLookup,
         SettingsProvider _settings,
+        InstanceAuthenticationPolicy _policy,
         ILogger<DisableTotpRequestHandler> _logger) : IRequestHandler<DisableTotpRequest, TotpOperationResult>
     {
         public async Task<TotpOperationResult> Handle(
@@ -38,6 +44,7 @@ namespace Cotton.Server.Handlers.Auth
                 return new TotpOperationResult(TotpOperationStatus.BadRequest, "Password is required");
             }
 
+            await using IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
             User? user = await _dbContext.Users.FindAsync([request.UserId], cancellationToken);
             if (user is null)
             {
@@ -55,11 +62,19 @@ namespace Cotton.Server.Handlers.Auth
                 return new TotpOperationResult(TotpOperationStatus.Conflict, "TOTP is not enabled for this user");
             }
 
+            AuthenticationPolicy policy = await _policy.GetAsync(cancellationToken);
+            if (policy == AuthenticationPolicy.RequireTwoFactor && !await _policy.HasEligiblePasskeyAsync(
+                request.UserId, policy, excludedId: null, cancellationToken))
+            {
+                return new TotpOperationResult(TotpOperationStatus.Conflict, "Register a passkey before disabling your authenticator app");
+            }
+
             user.IsTotpEnabled = false;
             user.TotpSecretEncrypted = null;
             user.TotpEnabledAt = null;
             user.TotpFailedAttempts = 0;
             await _dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             await _notifications.SendOtpDisabledAsync(
                 _geoLookup,
                 _settings,

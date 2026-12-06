@@ -3481,6 +3481,13 @@
         "triggerGcFailed": "触发垃圾回收器失败。"
       }
     },
+    "authenticationPolicy": {
+      "title": "登录策略",
+      "requireTwoFactor": "要求双重身份验证",
+      "requireHardwareKey": "要求硬件安全密钥",
+      "hardwareConfiguration": "在服务器上配置受信任的 FIDO2 型号和证明根证书。",
+      "accessChanges": "启用前请设置第二个验证因素。此模式下无法通过 SSO 或 WebDAV 登录。"
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "受信任代理",

@@ -95,6 +95,7 @@ export const queryKeys = {
     databaseBackupHistory: () =>
       [...adminRoot, "databaseBackupHistory"] as const,
     securityDiagnostics: () => [...adminRoot, "securityDiagnostics"] as const,
+    authenticationPolicy: () => [...adminRoot, "authenticationPolicy"] as const,
     vectorExtensionStatus: () =>
       [...adminRoot, "vectorExtensionStatus"] as const,
     computationStatus: () => [...adminRoot, "computation-status"] as const,

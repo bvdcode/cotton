@@ -3468,6 +3468,13 @@
         "triggerGcFailed": "Müllsammler konnte nicht gestartet werden."
       }
     },
+    "authenticationPolicy": {
+      "title": "Anmelderichtlinie",
+      "requireTwoFactor": "Zwei-Faktor-Authentifizierung verlangen",
+      "requireHardwareKey": "Hardware-Sicherheitsschlüssel verlangen",
+      "hardwareConfiguration": "Konfigurieren Sie vertrauenswürdige FIDO2-Modelle und Attestierungsstammzertifikate auf dem Server.",
+      "accessChanges": "Richten Sie vor der Aktivierung einen zweiten Faktor ein. Die Anmeldung über SSO und WebDAV ist in diesem Modus nicht verfügbar."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Vertrauenswürdiger Proxy",
