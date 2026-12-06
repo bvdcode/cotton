@@ -3469,6 +3469,10 @@
       }
     },
     "authenticationPolicy": {
+      "errors": {
+        "mfa_enrollment_required": "Richten Sie eine Authenticator-App ein oder registrieren Sie einen Passkey, bevor Sie die Zwei-Faktor-Authentifizierung verlangen.",
+        "hardware_key_enrollment_required": "Registrieren Sie einen zugelassenen Hardware-Sicherheitsschlüssel, bevor Sie diese Richtlinie aktivieren."
+      },
       "title": "Anmelderichtlinie",
       "requireTwoFactor": "Zwei-Faktor-Authentifizierung verlangen",
       "requireHardwareKey": "Hardware-Sicherheitsschlüssel verlangen",

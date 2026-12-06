@@ -3476,6 +3476,10 @@
       }
     },
     "authenticationPolicy": {
+      "errors": {
+        "mfa_enrollment_required": "Configure uma aplicação de autenticação ou registe uma chave de acesso antes de exigir a autenticação de dois fatores.",
+        "hardware_key_enrollment_required": "Registe uma chave de segurança física aprovada antes de ativar esta política."
+      },
       "title": "Política de início de sessão",
       "requireTwoFactor": "Exigir autenticação de dois fatores",
       "requireHardwareKey": "Exigir uma chave de segurança física",

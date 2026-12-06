@@ -8,6 +8,7 @@ using Cotton.Localization;
 using Cotton.Server.Abstractions;
 using Cotton.Server.Auth;
 using Cotton.Server.Extensions;
+using Cotton.Server.Helpers;
 using Cotton.Server.Providers;
 using Cotton.Server.Services.DatabaseIntegrity;
 using Cotton.Server.Services.Passkeys;
@@ -65,8 +66,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
         private bool NeedsReplacement(UserPasskeyCredential credential, AuthenticationPolicy mode) => mode switch
         {
             AuthenticationPolicy.Optional => false,
-            AuthenticationPolicy.RequireTwoFactor => !credential.User.IsTotpEnabled
-                || credential.User.TotpSecretEncrypted is null || string.IsNullOrEmpty(credential.User.PasswordPhc),
+            AuthenticationPolicy.RequireTwoFactor => !TotpHelpers.CanSignIn(credential.User, _settings.GetServerSettings().TotpMaxFailedAttempts),
             AuthenticationPolicy.RequireHardwareKey => _hardware.Accepts(credential),
             _ => throw new InvalidOperationException("Unknown instance authentication policy."),
         };

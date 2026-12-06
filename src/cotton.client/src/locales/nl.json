@@ -3474,6 +3474,10 @@
       }
     },
     "authenticationPolicy": {
+      "errors": {
+        "mfa_enrollment_required": "Stel een authenticator-app in of registreer een toegangssleutel voordat je tweefactorauthenticatie verplicht.",
+        "hardware_key_enrollment_required": "Registreer een goedgekeurde hardwarebeveiligingssleutel voordat je dit beleid inschakelt."
+      },
       "title": "Aanmeldbeleid",
       "requireTwoFactor": "Tweefactorauthenticatie verplichten",
       "requireHardwareKey": "Een hardwarebeveiligingssleutel verplichten",

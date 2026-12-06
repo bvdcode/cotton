@@ -3517,6 +3517,10 @@
       }
     },
     "authenticationPolicy": {
+      "errors": {
+        "mfa_enrollment_required": "Skonfiguruj aplikację uwierzytelniającą lub zarejestruj klucz dostępu przed włączeniem obowiązkowego uwierzytelniania dwuskładnikowego.",
+        "hardware_key_enrollment_required": "Zarejestruj zatwierdzony sprzętowy klucz bezpieczeństwa przed włączeniem tych zasad."
+      },
       "title": "Zasady logowania",
       "requireTwoFactor": "Wymagaj uwierzytelniania dwuskładnikowego",
       "requireHardwareKey": "Wymagaj sprzętowego klucza bezpieczeństwa",

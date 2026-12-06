@@ -5,6 +5,8 @@ using Cotton.Database;
 using Cotton.Database.Models;
 using Cotton.Database.Models.Enums;
 using Cotton.Server.Auth;
+using Cotton.Server.Helpers;
+using Cotton.Server.Models.Results;
 using Cotton.Server.Providers;
 using Cotton.Server.Services.DatabaseIntegrity;
 using Cotton.Server.Services.Passkeys;
@@ -14,31 +16,32 @@ using EasyExtensions.Mediator.Contracts;
 using EasyExtensions.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.AspNetCore.Mvc;
 using System.Data;
 
 namespace Cotton.Server.Handlers.Settings
 {
-    public record UpdateAuthenticationPolicyRequest(Guid UserId, AuthenticationPolicy Mode, string BaseUrl) : IRequest;
+    public record UpdateAuthenticationPolicyRequest(Guid UserId, AuthenticationPolicy Mode, string BaseUrl) : IRequest<ActionResult>;
 
     public class UpdateAuthenticationPolicyRequestHandler(
         CottonDbContext database,
         SettingsProvider settings,
         InstanceAuthenticationPolicy currentPolicy,
         HardwarePasskeyPolicy hardware,
-        IDatabaseIntegrityVerifier integrity) : IRequestHandler<UpdateAuthenticationPolicyRequest>
+        IDatabaseIntegrityVerifier integrity) : IRequestHandler<UpdateAuthenticationPolicyRequest, ActionResult>
     {
-        public async Task Handle(UpdateAuthenticationPolicyRequest request, CancellationToken cancellationToken)
+        public async Task<ActionResult> Handle(UpdateAuthenticationPolicyRequest request, CancellationToken cancellationToken)
         {
             if (!Enum.IsDefined(request.Mode))
             {
-                throw new BadRequestException<CottonServerSettings>("Invalid authentication policy.");
+                return new ApiProblemResult(StatusCodes.Status400BadRequest, "Invalid authentication policy.", "invalid_authentication_policy");
             }
 
             await using IDbContextTransaction transaction = await database.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
             AuthenticationPolicy current = await currentPolicy.GetAsync(cancellationToken);
             if (current == request.Mode)
             {
-                return;
+                return new NoContentResult();
             }
 
             User admin = await database.Users.FindAsync([request.UserId], cancellationToken)
@@ -49,35 +52,41 @@ namespace Cotton.Server.Handlers.Settings
                 throw new BadRequestException<User>("Only an administrator can change the authentication policy.");
             }
 
-            await RequireEnrollmentAsync(admin, request.Mode, cancellationToken);
+            ApiProblemResult? enrollmentProblem = await GetEnrollmentProblemAsync(admin, request.Mode, cancellationToken);
+            if (enrollmentProblem is not null)
+            {
+                return enrollmentProblem;
+            }
+
             await settings.SetPropertyAsync(x => x.AuthenticationPolicy, request.Mode, request.BaseUrl, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            return new NoContentResult();
         }
 
-        private async Task RequireEnrollmentAsync(User admin, AuthenticationPolicy mode, CancellationToken cancellationToken)
+        private async Task<ApiProblemResult?> GetEnrollmentProblemAsync(User admin, AuthenticationPolicy mode, CancellationToken cancellationToken)
         {
             if (mode == AuthenticationPolicy.Optional || (mode == AuthenticationPolicy.RequireTwoFactor
-                && admin.IsTotpEnabled && admin.TotpSecretEncrypted is not null
-                && admin.TotpFailedAttempts < settings.GetServerSettings().TotpMaxFailedAttempts
-                && !string.IsNullOrEmpty(admin.PasswordPhc)))
+                && TotpHelpers.CanSignIn(admin, settings.GetServerSettings().TotpMaxFailedAttempts)))
             {
-                return;
+                return null;
             }
 
             if (mode == AuthenticationPolicy.RequireHardwareKey && !hardware.IsConfigured)
             {
-                throw new BadRequestException<CottonServerSettings>("Configure trusted FIDO2 hardware models and attestation roots first.");
+                return new ApiProblemResult(StatusCodes.Status400BadRequest,
+                    "Configure trusted FIDO2 hardware models and attestation roots first.", "hardware_key_configuration_required");
             }
 
             if (await currentPolicy.HasEligiblePasskeyAsync(admin.Id, mode, excludedId: null, cancellationToken))
             {
-                return;
+                return null;
             }
 
-            string message = mode == AuthenticationPolicy.RequireHardwareKey
-                ? "Register an approved hardware security key before enabling this policy."
-                : "Set up an authenticator app or register a passkey before requiring two-factor authentication.";
-            throw new BadRequestException<CottonServerSettings>(message);
+            return mode == AuthenticationPolicy.RequireHardwareKey
+                ? new ApiProblemResult(StatusCodes.Status400BadRequest,
+                    "Register an approved hardware security key before enabling this policy.", "hardware_key_enrollment_required")
+                : new ApiProblemResult(StatusCodes.Status400BadRequest,
+                    "Set up an authenticator app or register a passkey before requiring two-factor authentication.", "mfa_enrollment_required");
         }
     }
 }

@@ -3482,6 +3482,10 @@
       }
     },
     "authenticationPolicy": {
+      "errors": {
+        "mfa_enrollment_required": "要求双重身份验证前，请先设置身份验证器应用或注册通行密钥。",
+        "hardware_key_enrollment_required": "启用此策略前，请先注册获准使用的硬件安全密钥。"
+      },
       "title": "登录策略",
       "requireTwoFactor": "要求双重身份验证",
       "requireHardwareKey": "要求硬件安全密钥",

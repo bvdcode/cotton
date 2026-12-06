@@ -3473,6 +3473,10 @@
       }
     },
     "authenticationPolicy": {
+      "errors": {
+        "mfa_enrollment_required": "Configurez une application d’authentification ou enregistrez une clé d’accès avant d’exiger l’authentification à deux facteurs.",
+        "hardware_key_enrollment_required": "Enregistrez une clé de sécurité matérielle approuvée avant d’activer cette politique."
+      },
       "title": "Politique de connexion",
       "requireTwoFactor": "Exiger l’authentification à deux facteurs",
       "requireHardwareKey": "Exiger une clé de sécurité matérielle",

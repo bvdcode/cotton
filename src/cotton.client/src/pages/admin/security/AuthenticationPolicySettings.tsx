@@ -11,12 +11,24 @@ import { useTranslation } from "react-i18next";
 import {
   authenticationPolicyApi,
   authenticationPolicyModes,
+  getAuthenticationPolicyError,
   type AuthenticationPolicy,
   type AuthenticationPolicyMode,
 } from "../../../shared/api/authenticationPolicyApi";
-import { getApiErrorMessage } from "../../../shared/api/httpClient";
 import { queryKeys } from "../../../shared/api/queries/queryKeys";
 import { SettingsSection } from "../settings/SettingsSection";
+
+const enrollmentErrorKeys = {
+  hardware_key_configuration_required:
+    "authenticationPolicy.hardwareConfiguration",
+  hardware_key_enrollment_required:
+    "authenticationPolicy.errors.hardware_key_enrollment_required",
+  mfa_enrollment_required:
+    "authenticationPolicy.errors.mfa_enrollment_required",
+} as const satisfies Record<
+  NonNullable<ReturnType<typeof getAuthenticationPolicyError>>,
+  string
+>;
 
 export const AuthenticationPolicySettings = () => {
   const { t } = useTranslation("admin");
@@ -45,6 +57,7 @@ export const AuthenticationPolicySettings = () => {
   const requiresHardwareKey = mode === authenticationPolicyModes.hardwareKey;
   const isDirty = data !== undefined && mode !== data.mode;
   const disabled = data === undefined || save.isPending;
+  const errorCode = getAuthenticationPolicyError(save.error);
   const selectMode = (next: AuthenticationPolicyMode) => {
     save.reset();
     setDraft(next);
@@ -109,7 +122,9 @@ export const AuthenticationPolicySettings = () => {
       )}
       {save.isError && (
         <Alert severity="error">
-          {getApiErrorMessage(save.error) ?? t("settings.errors.saveFailed")}
+          {errorCode === null
+            ? t("settings.errors.saveFailed")
+            : t(enrollmentErrorKeys[errorCode])}
         </Alert>
       )}
       {requiresTwoFactor && data && !data.hardwareKeyConfigured && (

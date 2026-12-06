@@ -31,10 +31,9 @@ namespace Cotton.Server.Controllers
         }
 
         [HttpPatch]
-        public async Task<IActionResult> Set([FromBody] AuthenticationPolicy mode, CancellationToken cancellationToken)
+        public Task<ActionResult> Set([FromBody] AuthenticationPolicy mode, CancellationToken cancellationToken)
         {
-            await mediator.Send(new UpdateAuthenticationPolicyRequest(User.GetUserId(), mode, GetFallbackPublicBaseUrl()), cancellationToken);
-            return NoContent();
+            return mediator.Send(new UpdateAuthenticationPolicyRequest(User.GetUserId(), mode, GetFallbackPublicBaseUrl()), cancellationToken);
         }
     }
 }

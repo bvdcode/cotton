@@ -3475,6 +3475,10 @@
       }
     },
     "authenticationPolicy": {
+      "errors": {
+        "mfa_enrollment_required": "Configura un’app di autenticazione o registra una passkey prima di richiedere l’autenticazione a due fattori.",
+        "hardware_key_enrollment_required": "Registra una chiave di sicurezza hardware approvata prima di attivare questo criterio."
+      },
       "title": "Criteri di accesso",
       "requireTwoFactor": "Richiedi l’autenticazione a due fattori",
       "requireHardwareKey": "Richiedi una chiave di sicurezza hardware",

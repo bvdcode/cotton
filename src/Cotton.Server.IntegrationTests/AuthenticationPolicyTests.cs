@@ -22,6 +22,9 @@ namespace Cotton.Server.IntegrationTests
             _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", original.AccessToken);
             using HttpResponseMessage unprepared = await _client.PatchAsJsonAsync(Route, AuthenticationPolicy.RequireTwoFactor);
             Assert.That(unprepared.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            JsonElement enrollmentProblem = await unprepared.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.That(enrollmentProblem.GetProperty("code").GetString(), Is.EqualTo("mfa_enrollment_required"));
+            Assert.That(enrollmentProblem.TryGetProperty("errors", out _), Is.False);
 
             using HttpResponseMessage setup = await _client.PostAsync("/api/v1/auth/totp/setup", null);
             setup.EnsureSuccessStatusCode();

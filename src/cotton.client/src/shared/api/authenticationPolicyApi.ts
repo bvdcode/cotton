@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getValidated, httpClient } from "./httpClient";
+import { getValidated, httpClient, isAxiosError } from "./httpClient";
 
 export const authenticationPolicyModes = {
   optional: 0,
@@ -20,6 +20,22 @@ const policySchema = z.object({
 
 export type AuthenticationPolicyMode = z.infer<typeof modeSchema>;
 export type AuthenticationPolicy = z.infer<typeof policySchema>;
+
+const enrollmentErrorSchema = z.object({
+  code: z.enum([
+    "hardware_key_configuration_required",
+    "hardware_key_enrollment_required",
+    "mfa_enrollment_required",
+  ]),
+});
+
+export const getAuthenticationPolicyError = (error: Error | null) => {
+  if (!isAxiosError(error)) {
+    return null;
+  }
+  const result = enrollmentErrorSchema.safeParse(error.response?.data);
+  return result.success ? result.data.code : null;
+};
 
 const route = "settings/authentication-policy";
 
