@@ -51,7 +51,7 @@ namespace Cotton.Previews
                 stream.Position = 0;
             }
 
-            SvgReaderOptions options = new();
+            SvgReaderOptions options = new() { StaticPreview = true };
             using MemoryStream source = new();
             await PreviewStream.CopyBoundedAsync(stream, source, options.MaximumInputBytes, cancellationToken).ConfigureAwait(false);
             if (source.Length >= 2 && source.GetBuffer()[0] == 0x1F && source.GetBuffer()[1] == 0x8B)
