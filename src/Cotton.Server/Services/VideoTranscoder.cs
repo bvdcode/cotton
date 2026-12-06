@@ -7,6 +7,7 @@ using Mediana.Codecs.Aac;
 using Mediana.Codecs.H264;
 using Mediana.Containers.MpegTs;
 using Mediana.Core;
+using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
@@ -37,13 +38,17 @@ namespace Cotton.Server.Services
                 ?? throw new NotSupportedException("The container has no video track.");
             RequireDecoder(video);
             EncodedStreamInfo? audio = container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Audio);
-            if (audio is not null)
+            using VideoSegmentPlan segments = container.PlanVideoSegments(video.StreamIndex, TargetDuration, allocator, cancellationToken);
+            IReadOnlyList<MediaTimeRange> windows = Array.AsReadOnly(segments.ToArray());
+            if (audio is null || container.GetPacketCount(audio.StreamIndex) == 0)
             {
-                RequireDecoder(audio);
+                return new HlsVideoPlan(video.StreamIndex, null, windows);
             }
 
-            using VideoSegmentPlan segments = container.PlanVideoSegments(video.StreamIndex, TargetDuration, allocator, cancellationToken);
-            return new HlsVideoPlan(video.StreamIndex, audio?.StreamIndex, Array.AsReadOnly(segments.ToArray()));
+            await using AudioSession session = Engine.OpenAudio(container, audio.StreamIndex, cancellationToken);
+            using AudioFrame first = await session.ReadFrameAsync(cancellationToken)
+                ?? throw new InvalidDataException("The audio track contains no decoded samples.");
+            return new HlsVideoPlan(video.StreamIndex, (audio.StreamIndex, first.Format), windows);
         }
 
         internal async Task<byte[]> TranscodeSegmentAsync(
@@ -68,12 +73,15 @@ namespace Cotton.Server.Services
                     OverlapPreparation = Environment.ProcessorCount > 1,
                 },
             ];
-            if (plan.AudioStreamIndex is int audioIndex)
+            if (plan.Audio is { } audio)
             {
-                tracks.Add(new AudioEncodingRequest(audioIndex, 1, new AacEncoderFactory(new AacEncoderOptions
+                tracks.Add(new AudioEncodingRequest(audio.StreamIndex, 1, new AacEncoderFactory(new AacEncoderOptions
                 {
                     BitRate = profile.AudioBitRate,
-                }), channels: 2));
+                }), channels: 2, packetSelection: interval)
+                {
+                    GapFill = new AudioGapFillOptions(audio.Format),
+                });
             }
 
             MediaBufferAllocator allocator = new(BufferBudgetBytes);
