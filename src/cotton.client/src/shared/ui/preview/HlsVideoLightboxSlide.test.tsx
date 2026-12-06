@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { HlsVideoLightboxSlide } from "./MediaLightboxSlideComponents";
 import {
@@ -7,14 +7,15 @@ import {
   type SlideWithTitle,
 } from "@shared/types/mediaLightbox";
 
+const slide: SlideHlsVideo & SlideWithTitle = {
+  type: HLS_VIDEO_SLIDE_TYPE,
+  src: "/video/master.m3u8",
+  fileId: "video",
+  fileName: "video.mkv",
+};
+
 describe("HlsVideoLightboxSlide", () => {
   it("keeps the active video registered across lightbox renders", () => {
-    const slide: SlideHlsVideo & SlideWithTitle = {
-      type: HLS_VIDEO_SLIDE_TYPE,
-      src: "/video/master.m3u8",
-      fileId: "video",
-      fileName: "video.mkv",
-    };
     const setActiveVideoElementForFile = vi.fn();
     const props = {
       currentItemId: slide.fileId,
@@ -43,5 +44,53 @@ describe("HlsVideoLightboxSlide", () => {
       slide.fileId,
       null,
     );
+  });
+
+  it("shows the playback error when HLS cannot load a segment", async () => {
+    const on = vi.fn<
+      (
+        event: string,
+        handler: (event: string, data: { fatal: boolean }) => void,
+      ) => void
+    >();
+    class Hls {
+      static isSupported = () => true;
+      static Events = {
+        MEDIA_ATTACHED: "hlsMediaAttached",
+        MANIFEST_PARSED: "hlsManifestParsed",
+        ERROR: "hlsError",
+      };
+
+      on = on;
+      attachMedia = vi.fn();
+      destroy = vi.fn();
+    }
+    vi.stubGlobal("Hls", Hls);
+
+    try {
+      render(
+        <HlsVideoLightboxSlide
+          slide={slide}
+          offset={0}
+          currentItemId={slide.fileId}
+          noticeText="Preparing video"
+          errorText="Unable to play"
+          setActiveVideoElementForFile={vi.fn()}
+        />,
+      );
+      await waitFor(() =>
+        expect(on).toHaveBeenCalledWith("hlsError", expect.any(Function)),
+      );
+      const onError = on.mock.calls.find(([event]) => event === "hlsError")?.[1];
+
+      act(() => onError?.("hlsError", { fatal: false }));
+      expect(screen.queryByRole("alert")).toBeNull();
+
+      act(() => onError?.("hlsError", { fatal: true }));
+      expect(screen.getByRole("alert").textContent).toBe("Unable to play");
+      expect(screen.queryByRole("status")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

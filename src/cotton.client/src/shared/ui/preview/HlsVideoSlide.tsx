@@ -1,25 +1,11 @@
 import * as React from "react";
+import type HlsInstance from "hls.js";
 import hlsScriptUrl from "hls.js/dist/hls.min.js?url";
 
 const HLS_PLAYLIST_MIME_TYPE = "application/vnd.apple.mpegurl";
 const TRANSCODE_NOTICE_MS = 7000;
 
-interface HlsInstance {
-  on(event: string, callback: () => void): void;
-  loadSource(src: string): void;
-  startLoad(startPosition?: number): void;
-  attachMedia(media: HTMLMediaElement): void;
-  destroy(): void;
-}
-
-interface HlsConstructor {
-  new (config: { autoStartLoad?: boolean }): HlsInstance;
-  isSupported(): boolean;
-  Events: {
-    MEDIA_ATTACHED: string;
-    MANIFEST_PARSED: string;
-  };
-}
+type HlsConstructor = typeof HlsInstance;
 
 declare global {
   interface Window {
@@ -156,6 +142,15 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
 
     let cancelled = false;
     let hlsInstance: HlsInstance | null = null;
+    const showPlaybackError = () => {
+      if (!cancelled) {
+        setStatusState({
+          key: statusKey,
+          loadFailed: true,
+          noticeVisible: false,
+        });
+      }
+    };
 
     void (async () => {
       let Hls: HlsConstructor;
@@ -167,15 +162,7 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
           return;
         }
 
-        if (!cancelled) {
-          setStatusState((current) => {
-            const base =
-              current.key === statusKey
-                ? current
-                : createHlsSlideStatusState(statusKey, active);
-            return { ...base, loadFailed: true, noticeVisible: false };
-          });
-        }
+        showPlaybackError();
         return;
       }
 
@@ -188,13 +175,7 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
           videoElement.src = src;
           return;
         }
-        setStatusState((current) => {
-          const base =
-            current.key === statusKey
-              ? current
-              : createHlsSlideStatusState(statusKey, active);
-          return { ...base, loadFailed: true, noticeVisible: false };
-        });
+        showPlaybackError();
         return;
       }
 
@@ -208,6 +189,11 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
       });
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
         hls.startLoad(-1);
+      });
+      hls.on(Hls.Events.ERROR, (_event, error) => {
+        if (error.fatal) {
+          showPlaybackError();
+        }
       });
       hls.attachMedia(videoRef.current);
     })();
