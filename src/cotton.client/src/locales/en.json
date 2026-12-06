@@ -3524,7 +3524,14 @@
     "revoke": "Revoke",
     "revokeTitle": "Revoke link?",
     "revokeConfirm": "The link to “{{name}}” will expire immediately.",
-    "revokeError": "Could not revoke the link."
+    "revokeError": "Could not revoke the link.",
+    "expiresIn": "Expires {{time}}",
+    "expiredAgo": "Expired {{time}}",
+    "neverExpires": "Never expires",
+    "showExpired": "Show expired links",
+    "hideExpired": "Hide expired links",
+    "history": "Expired links",
+    "emptyHistory": "No expired links"
   },
   "routes": {
     "login": "Login",

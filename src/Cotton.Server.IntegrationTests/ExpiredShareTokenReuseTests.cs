@@ -144,7 +144,8 @@ namespace Cotton.Server.IntegrationTests
             bool folder = kind == SharedLinkKind.Folder;
             Guid id = await AddHistoryAsync(folder, "selected-link", null);
             Guid expiredId = await AddHistoryAsync(folder, "selected-link", DateTime.UtcNow.AddDays(-1));
-            Guid retainedId = await AddHistoryAsync(!folder, "retained-link", null);
+            DateTime retainedExpiry = DateTime.UtcNow.Date.AddDays(1);
+            Guid retainedId = await AddHistoryAsync(!folder, "retained-link", retainedExpiry);
             await using CottonDbContext database = CreateContext();
             DatabaseIntegrityVerifier verifier = new(_protector, _descriptors,
                 NullDatabaseIntegrityFailureReporter.Instance, NullLogger<DatabaseIntegrityVerifier>.Instance);
@@ -155,13 +156,19 @@ namespace Cotton.Server.IntegrationTests
             IReadOnlyList<SharedLinkDto> links = await list.Handle(new(_ownerId), CancellationToken.None);
             Assert.That(links.Select(link => link.Id), Is.EquivalentTo(new[] { id, retainedId }));
             Assert.That(links.Single(link => link.Id == id).Name, Is.EqualTo(expectedName));
+            Assert.That(links.Single(link => link.Id == id).ExpiresAt, Is.Null);
+            Assert.That(links.Single(link => link.Id == retainedId).ExpiresAt, Is.EqualTo(retainedExpiry));
             Assert.That(await list.Handle(new(strangerId), CancellationToken.None), Is.Empty);
+            Assert.That(await list.Handle(new(strangerId, true), CancellationToken.None), Is.Empty);
             Assert.That(await revoke.Handle(new(strangerId, kind, id), CancellationToken.None), Is.False);
             Assert.That(await revoke.Handle(new(_ownerId, kind, id), CancellationToken.None), Is.True);
             Assert.That(await revoke.Handle(new(_ownerId, kind, id), CancellationToken.None), Is.True);
 
             IReadOnlyList<SharedLinkDto> remaining = await list.Handle(new(_ownerId), CancellationToken.None);
             Assert.That(remaining.Select(link => link.Id), Is.EqualTo(new[] { retainedId }));
+            IReadOnlyList<SharedLinkDto> withHistory = await list.Handle(new(_ownerId, true), CancellationToken.None);
+            Assert.That(withHistory.Select(link => link.Id), Is.EquivalentTo(new[] { id, expiredId, retainedId }));
+            Assert.That(withHistory.Where(link => link.Id != retainedId).All(link => link.ExpiresAt <= DateTime.UtcNow), Is.True);
             _ = await ReadSignatureAsync(folder, id);
             _ = await ReadSignatureAsync(folder, expiredId);
         }

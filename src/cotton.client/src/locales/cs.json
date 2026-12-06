@@ -3768,7 +3768,14 @@
     "revoke": "Zneplatnit",
     "revokeTitle": "Zneplatnit odkaz?",
     "revokeConfirm": "Platnost odkazu na „{{name}}“ ihned skončí.",
-    "revokeError": "Odkaz se nepodařilo zneplatnit."
+    "revokeError": "Odkaz se nepodařilo zneplatnit.",
+    "expiresIn": "Vyprší {{time}}",
+    "expiredAgo": "Vypršel {{time}}",
+    "neverExpires": "Bez omezení platnosti",
+    "showExpired": "Zobrazit neplatné odkazy",
+    "hideExpired": "Skrýt neplatné odkazy",
+    "history": "Neplatné odkazy",
+    "emptyHistory": "Žádné neplatné odkazy"
   },
   "routes": {
     "login": "Přihlášení",

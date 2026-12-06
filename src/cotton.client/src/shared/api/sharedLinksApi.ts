@@ -5,6 +5,7 @@ import { baseDtoSchema, metadataSchema } from "./schemas/node";
 const sharedLinkFields = baseDtoSchema.extend({
   token: z.string().min(1),
   name: z.string(),
+  expiresAt: z.iso.datetime({ offset: true }).nullable(),
   metadata: metadataSchema,
 });
 
@@ -19,8 +20,11 @@ const sharedLinkSchema = z.discriminatedUnion("kind", [
 export type SharedLink = z.infer<typeof sharedLinkSchema>;
 
 export const sharedLinksApi = {
-  list: (signal: AbortSignal) =>
-    getValidated("/share-links", z.array(sharedLinkSchema), { signal }),
+  list: (includeExpired: boolean, signal: AbortSignal) =>
+    getValidated("/share-links", z.array(sharedLinkSchema), {
+      params: { includeExpired },
+      signal,
+    }),
   revoke: async ({ kind, id }: Pick<SharedLink, "kind" | "id">) => {
     await httpClient.post(`/share-links/${kind}/${id}/revoke`);
   },

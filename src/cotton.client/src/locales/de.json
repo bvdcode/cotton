@@ -3723,7 +3723,14 @@
     "revoke": "Widerrufen",
     "revokeTitle": "Link widerrufen?",
     "revokeConfirm": "Der Link zu „{{name}}“ läuft sofort ab.",
-    "revokeError": "Der Link konnte nicht widerrufen werden."
+    "revokeError": "Der Link konnte nicht widerrufen werden.",
+    "expiresIn": "Läuft {{time}} ab",
+    "expiredAgo": "{{time}} abgelaufen",
+    "neverExpires": "Läuft nie ab",
+    "showExpired": "Abgelaufene Links anzeigen",
+    "hideExpired": "Abgelaufene Links ausblenden",
+    "history": "Abgelaufene Links",
+    "emptyHistory": "Keine abgelaufenen Links"
   },
   "routes": {
     "login": "Anmelden",
