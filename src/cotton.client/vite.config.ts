@@ -65,7 +65,7 @@ export default defineConfig(() => {
         },
         manifest: {
           id: "/",
-          name: "Cotton Cloud",
+          name: "Cotton",
           short_name: "Cotton",
           description: "Fast and reliable cloud service for your needs.",
           categories: ["cloud", "storage", "productivity"],

@@ -141,6 +141,24 @@ const loadModelObject = async (
       return new ThreeMFLoader().loadAsync(url);
     }
 
+    case "wrl": {
+      const { VRMLLoader } =
+        await import("three/examples/jsm/loaders/VRMLLoader.js");
+      return new VRMLLoader().loadAsync(url);
+    }
+
+    case "amf": {
+      const { AMFLoader } =
+        await import("three/examples/jsm/loaders/AMFLoader.js");
+      return new AMFLoader().loadAsync(url);
+    }
+
+    case "usdz": {
+      const { USDLoader } =
+        await import("three/examples/jsm/loaders/USDLoader.js");
+      return new USDLoader().loadAsync(url);
+    }
+
     case "gltf":
     case "glb": {
       const gltf = await new GLTFLoader().loadAsync(url);
