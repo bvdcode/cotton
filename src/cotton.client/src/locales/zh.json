@@ -3730,6 +3730,14 @@
       }
     }
   },
+  "sharedLinks": {
+    "empty": "没有有效的共享链接",
+    "loadError": "无法加载共享链接。",
+    "revoke": "撤销",
+    "revokeTitle": "撤销链接？",
+    "revokeConfirm": "指向“{{name}}”的链接将立即失效。",
+    "revokeError": "无法撤销链接。"
+  },
   "routes": {
     "login": "登录",
     "home": "主页",
@@ -3738,7 +3746,8 @@
     "profile": "个人资料",
     "settings": "设置",
     "admin": "管理",
-    "routines": "例程"
+    "routines": "例程",
+    "shared": "共享"
   },
   "resetPassword": {
     "title": "重置密码",

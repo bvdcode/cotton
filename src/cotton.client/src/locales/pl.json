@@ -3765,6 +3765,14 @@
       }
     }
   },
+  "sharedLinks": {
+    "empty": "Brak aktywnych linków",
+    "loadError": "Nie udało się wczytać linków.",
+    "revoke": "Unieważnij",
+    "revokeTitle": "Unieważnić link?",
+    "revokeConfirm": "Link do „{{name}}” wygaśnie natychmiast.",
+    "revokeError": "Nie udało się unieważnić linku."
+  },
   "routes": {
     "login": "Logowanie",
     "home": "Strona główna",
@@ -3773,7 +3781,8 @@
     "profile": "Profil",
     "settings": "Ustawienia",
     "admin": "Administrator",
-    "routines": "Rutyny"
+    "routines": "Rutyny",
+    "shared": "Udostępnione"
   },
   "resetPassword": {
     "title": "Resetuj hasło",

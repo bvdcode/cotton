@@ -3722,6 +3722,14 @@
       }
     }
   },
+  "sharedLinks": {
+    "empty": "Geen actieve deellinks",
+    "loadError": "Deellinks konden niet worden geladen.",
+    "revoke": "Intrekken",
+    "revokeTitle": "Link intrekken?",
+    "revokeConfirm": "De link naar ‘{{name}}’ vervalt direct.",
+    "revokeError": "De link kon niet worden ingetrokken."
+  },
   "routes": {
     "login": "Inloggen",
     "home": "Start",
@@ -3730,7 +3738,8 @@
     "profile": "Profiel",
     "settings": "Instellingen",
     "admin": "Beheer",
-    "routines": "Routines"
+    "routines": "Routines",
+    "shared": "Gedeeld"
   },
   "resetPassword": {
     "title": "Wachtwoord opnieuw instellen",

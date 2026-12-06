@@ -3721,6 +3721,14 @@
       }
     }
   },
+  "sharedLinks": {
+    "empty": "Aucun lien de partage actif",
+    "loadError": "Impossible de charger les liens de partage.",
+    "revoke": "Révoquer",
+    "revokeTitle": "Révoquer le lien ?",
+    "revokeConfirm": "Le lien vers « {{name}} » expirera immédiatement.",
+    "revokeError": "Impossible de révoquer le lien."
+  },
   "routes": {
     "login": "Connexion",
     "home": "Accueil",
@@ -3729,7 +3737,8 @@
     "profile": "Profil",
     "settings": "Paramètres",
     "admin": "Administration",
-    "routines": "Routines"
+    "routines": "Routines",
+    "shared": "Partagés"
   },
   "resetPassword": {
     "title": "Réinitialiser le mot de passe",
