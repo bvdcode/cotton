@@ -48,6 +48,9 @@ namespace Cotton.Database.Models
         [MaxLength(64)]
         public string? AttestationFormat { get; set; }
 
+        [Column("hardware_attestation_verified")]
+        public bool HardwareAttestationVerified { get; set; }
+
         [Column("last_used_at")]
         public DateTime? LastUsedAt { get; set; }
 
