@@ -3,6 +3,7 @@
 
 using Cotton.Database;
 using Cotton.Database.Models;
+using Cotton.Database.Models.Enums;
 using Cotton.Server.Models.Dto;
 using Cotton.Server.Models.Enums;
 using Cotton.Server.Services.DatabaseIntegrity;
@@ -28,6 +29,7 @@ namespace Cotton.Server.Handlers.Sharing
             List<NodeShareToken> folderLinks = await db.NodeShareTokens
                 .Include(link => link.Node)
                 .Where(link => link.CreatedByUserId == request.UserId && link.Node.OwnerId == request.UserId
+                    && link.Node.Type == NodeType.Default
                     && (request.IncludeExpired || link.ExpiresAt == null || link.ExpiresAt > now))
                 .ToListAsync(ct);
 

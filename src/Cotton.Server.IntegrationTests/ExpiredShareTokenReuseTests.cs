@@ -174,6 +174,30 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
+        public async Task ListHidesTrashedFoldersAndShowsTheirLinksAfterRestore()
+        {
+            const string token = "folder-in-trash";
+            Guid linkId = await AddHistoryAsync(true, token, null);
+            await using CottonDbContext database = CreateContext();
+            DatabaseIntegrityVerifier verifier = new(_protector, _descriptors,
+                NullDatabaseIntegrityFailureReporter.Instance, NullLogger<DatabaseIntegrityVerifier>.Instance);
+            ListSharedLinksQueryHandler list = new(database, verifier);
+            ResolveSharedNodeAccessQueryHandler resolver = new(database, verifier);
+            Node folder = (await database.Nodes.FindAsync(_folderId))!;
+
+            folder.Type = NodeType.Trash;
+            await database.SaveChangesAsync();
+            Assert.That(await list.Handle(new(_ownerId), CancellationToken.None), Is.Empty);
+            Assert.That(await list.Handle(new(_ownerId, true), CancellationToken.None), Is.Empty);
+            Assert.That(await resolver.Handle(new(token), CancellationToken.None), Is.Null);
+
+            folder.Type = NodeType.Default;
+            await database.SaveChangesAsync();
+            Assert.That((await list.Handle(new(_ownerId), CancellationToken.None)).Single().Id, Is.EqualTo(linkId));
+            Assert.That(await resolver.Handle(new(token), CancellationToken.None), Is.Not.Null);
+        }
+
+        [Test]
         public async Task FileDownloadFindsActiveRowAfterMultipleExpiredRows()
         {
             const string name = "file-history";
