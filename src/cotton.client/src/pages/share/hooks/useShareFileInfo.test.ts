@@ -8,6 +8,35 @@ describe("useShareFileInfo", () => {
     vi.unstubAllGlobals();
   });
 
+  it("leaves the content request for a text/plain VRML file to the model viewer", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(null, {
+          headers: {
+            "content-disposition": 'inline; filename="model.wrl"',
+            "content-length": "128",
+            "content-type": "text/plain",
+          },
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { result } = renderHook(() =>
+      useShareFileInfo({
+        token: "share-token",
+        inlineUrl: "/s/share-token?view=inline",
+        downloadUrl: null,
+      }),
+    );
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.error).toBeNull();
+    expect(result.current.textContent).toBeNull();
+    expect(fetchMock.mock.calls).toEqual([
+      ["/s/share-token?view=inline", { method: "HEAD" }],
+    ]);
+  });
+
   it("marks opaque octet-stream shares as encrypted when the stream starts with a Cotton encrypted container", async () => {
     const fetchMock = vi.fn(
       async (_url: RequestInfo | URL, init?: RequestInit) => {

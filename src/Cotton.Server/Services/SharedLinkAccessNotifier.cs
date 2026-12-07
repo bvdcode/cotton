@@ -11,8 +11,9 @@ namespace Cotton.Server.Services
 {
     public class SharedLinkAccessNotifier(
         IMemoryCache _cache,
-        INotificationsProvider _notifications,
-        IGeoLookupService _geoLookup) : ISharedLinkAccessNotifier
+        IServiceScopeFactory _scopeFactory,
+        IGeoLookupService _geoLookup,
+        ILogger<SharedLinkAccessNotifier> _logger) : ISharedLinkAccessNotifier
     {
         private static readonly KeyedAsyncGate<string> Gates = new(StringComparer.Ordinal);
 
@@ -38,12 +39,22 @@ namespace Cotton.Server.Services
                 return;
             }
 
-            await _notifications.SendSharedLinkOpenedNotificationAsync(
-                _geoLookup,
-                ownerId,
-                name,
-                requestIp,
-                httpContext.Request.Headers.UserAgent);
+            try
+            {
+                await using AsyncServiceScope scope = _scopeFactory.CreateAsyncScope();
+                INotificationsProvider notifications = scope.ServiceProvider.GetRequiredService<INotificationsProvider>();
+                await notifications.SendSharedLinkOpenedNotificationAsync(
+                    _geoLookup,
+                    ownerId,
+                    name,
+                    requestIp,
+                    httpContext.Request.Headers.UserAgent);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                _logger.LogWarning(ex, "Failed to send the notification for shared link {SharedLinkId}.", tokenId);
+                return;
+            }
 
             _cache.Set(cacheKey, true, new MemoryCacheEntryOptions
             {

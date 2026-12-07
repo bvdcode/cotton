@@ -20,6 +20,11 @@ import { destructiveConfirmOptions } from "@shared/ui/confirmOptions";
 import { SharedLinkList } from "./SharedLinkList";
 
 const emptyLinks: SharedLink[] = [];
+type SharedLinksSnapshot = Awaited<ReturnType<typeof sharedLinksApi.list>>;
+
+function getServerTime(snapshot: SharedLinksSnapshot, clock: number) {
+  return snapshot.serverTime + Math.max(0, clock - snapshot.receivedAt);
+}
 
 async function projectSharedLinks(links: SharedLink[]): Promise<SharedLink[]> {
   return Promise.all(
@@ -42,7 +47,7 @@ export function SharedLinksPage() {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   const [showExpired, setShowExpired] = useState(false);
-  const [now, setNow] = useState(Date.now);
+  const [clock, setClock] = useState(() => performance.now());
   const scope = ["sharedLinks", user?.id] as const;
   const query = useQuery({
     queryKey: [...scope, false],
@@ -56,8 +61,10 @@ export function SharedLinksPage() {
     enabled: Boolean(user) && showExpired,
     gcTime: 0,
   });
+  const snapshot = (showExpired ? history.data : undefined) ?? query.data;
+  const now = snapshot ? getServerTime(snapshot, clock) : 0;
   const links = useDisplayProjection(
-    (showExpired ? history.data : undefined) ?? query.data ?? emptyLinks,
+    snapshot?.links ?? emptyLinks,
     projectSharedLinks,
   );
   const activeLinks: SharedLink[] = [];
@@ -74,24 +81,36 @@ export function SharedLinksPage() {
   }
 
   useEffect(() => {
-    const remaining = nextExpiry - Date.now();
+    const remaining = nextExpiry - now;
     const delay =
       remaining < 60_000 ? Math.max(1, Math.min(remaining, 1_000)) : 60_000;
-    const timer = window.setTimeout(() => setNow(Date.now()), delay);
+    const timer = window.setTimeout(() => setClock(performance.now()), delay);
     return () => window.clearTimeout(timer);
   }, [nextExpiry, now]);
 
   const revoke = useMutation({
     mutationFn: sharedLinksApi.revoke,
     onSuccess: async (_, revoked) => {
-      const timestamp = new Date();
-      setNow(timestamp.getTime());
-      queryClient.setQueriesData<SharedLink[]>({ queryKey: scope }, (current) =>
-        current?.map((link) =>
-          link.kind === revoked.kind && link.id === revoked.id
-            ? { ...link, expiresAt: timestamp.toISOString() }
-            : link,
-        ),
+      const revokedAt = performance.now();
+      setClock(revokedAt);
+      queryClient.setQueriesData<SharedLinksSnapshot>(
+        { queryKey: scope },
+        (current) => {
+          if (!current) {
+            return current;
+          }
+          const expiresAt = new Date(
+            getServerTime(current, revokedAt),
+          ).toISOString();
+          return {
+            ...current,
+            links: current.links.map((link) =>
+              link.kind === revoked.kind && link.id === revoked.id
+                ? { ...link, expiresAt }
+                : link,
+            ),
+          };
+        },
       );
       await queryClient.invalidateQueries({ queryKey: scope });
     },

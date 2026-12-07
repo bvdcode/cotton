@@ -13,12 +13,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cotton.Server.Handlers.Sharing
 {
-    public record ListSharedLinksQuery(Guid UserId, bool IncludeExpired = false) : IRequest<IReadOnlyList<SharedLinkDto>>;
+    public record ListSharedLinksQuery(Guid UserId, bool IncludeExpired = false) : IRequest<SharedLinksResponseDto>;
 
     public class ListSharedLinksQueryHandler(CottonDbContext db, IDatabaseIntegrityVerifier integrity)
-        : IRequestHandler<ListSharedLinksQuery, IReadOnlyList<SharedLinkDto>>
+        : IRequestHandler<ListSharedLinksQuery, SharedLinksResponseDto>
     {
-        public async Task<IReadOnlyList<SharedLinkDto>> Handle(ListSharedLinksQuery request, CancellationToken ct)
+        public async Task<SharedLinksResponseDto> Handle(ListSharedLinksQuery request, CancellationToken ct)
         {
             DateTime now = DateTime.UtcNow;
             List<DownloadToken> fileLinks = await db.DownloadTokens
@@ -33,8 +33,9 @@ namespace Cotton.Server.Handlers.Sharing
                     && (request.IncludeExpired || link.ExpiresAt == null || link.ExpiresAt > now))
                 .ToListAsync(ct);
 
-            return fileLinks.Select(ToDto).Concat(folderLinks.Select(ToDto))
+            SharedLinkDto[] links = fileLinks.Select(ToDto).Concat(folderLinks.Select(ToDto))
                 .OrderByDescending(link => link.CreatedAt).ThenBy(link => link.Id).ToArray();
+            return new SharedLinksResponseDto(now, links);
         }
 
         private SharedLinkDto ToDto(DownloadToken link)

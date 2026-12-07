@@ -9,6 +9,7 @@ namespace Cotton.Server.IntegrationTests
     public class SharedLinkAccessNotifierTests
     {
         private ServiceProvider _services = null!;
+        private RecordingNotificationsProvider _notifications = null!;
 
         [SetUp]
         public void SetUp()
@@ -19,6 +20,8 @@ namespace Cotton.Server.IntegrationTests
                 TrustedProxyIpAddress = IPAddress.Any,
             }));
             ServiceCollection services = new();
+            _notifications = new RecordingNotificationsProvider();
+            services.AddSingleton<INotificationsProvider>(_notifications);
             services.AddSingleton(cache);
             services.AddDbContext<CottonDbContext>(options => options.UseNpgsql(
                 "Host=localhost;Database=unused;Username=unused"));
@@ -36,20 +39,19 @@ namespace Cotton.Server.IntegrationTests
         public async Task ConcurrentRequestsAcrossScopes_SendOnlyOneNotification()
         {
             using MemoryCache cache = new(new MemoryCacheOptions());
-            RecordingNotificationsProvider notifications = new();
             Guid ownerId = Guid.NewGuid();
             Guid tokenId = Guid.NewGuid();
             Task[] requests = Enumerable.Range(0, 30).Select(index =>
             {
-                SharedLinkAccessNotifier notifier = new(cache, notifications, new YieldingGeoLookupService());
+                SharedLinkAccessNotifier notifier = CreateNotifier(cache);
                 return notifier.NotifyOnceAsync(ownerId, tokenId, "Documents", CreateContext(), CancellationToken.None);
             }).ToArray();
 
             await Task.WhenAll(requests);
 
-            Assert.That(notifications.Notifications, Has.Count.EqualTo(1));
-            Assert.That(notifications.Notifications[0].Metadata!["name"], Is.EqualTo("Documents"));
-            Assert.That(notifications.Notifications[0].Metadata!["i18n.titleKey"],
+            Assert.That(_notifications.Notifications, Has.Count.EqualTo(1));
+            Assert.That(_notifications.Notifications[0].Metadata!["name"], Is.EqualTo("Documents"));
+            Assert.That(_notifications.Notifications[0].Metadata!["i18n.titleKey"],
                 Is.EqualTo(NotificationTemplateKeys.SharedLinkOpenedTitle));
         }
 
@@ -57,8 +59,7 @@ namespace Cotton.Server.IntegrationTests
         public async Task DifferentLinksAndVisitors_AreNotSuppressed()
         {
             using MemoryCache cache = new(new MemoryCacheOptions());
-            RecordingNotificationsProvider notifications = new();
-            SharedLinkAccessNotifier notifier = new(cache, notifications, new YieldingGeoLookupService());
+            SharedLinkAccessNotifier notifier = CreateNotifier(cache);
             Guid ownerId = Guid.NewGuid();
             Guid tokenId = Guid.NewGuid();
 
@@ -68,7 +69,7 @@ namespace Cotton.Server.IntegrationTests
             await notifier.NotifyOnceAsync(ownerId, tokenId, "Documents", CreateContext("1.1.1.1"), CancellationToken.None);
             await notifier.NotifyOnceAsync(ownerId, tokenId, "Documents", CreateContext(userAgent: "Firefox"), CancellationToken.None);
 
-            Assert.That(notifications.Notifications, Has.Count.EqualTo(4));
+            Assert.That(_notifications.Notifications, Has.Count.EqualTo(4));
         }
 
         [TestCase("HEAD")]
@@ -76,32 +77,35 @@ namespace Cotton.Server.IntegrationTests
         public async Task TechnicalRequests_DoNotNotify(string method)
         {
             using MemoryCache cache = new(new MemoryCacheOptions());
-            RecordingNotificationsProvider notifications = new();
-            SharedLinkAccessNotifier notifier = new(cache, notifications, new YieldingGeoLookupService());
+            SharedLinkAccessNotifier notifier = CreateNotifier(cache);
             DefaultHttpContext context = CreateContext();
             context.Request.Method = method;
 
             await notifier.NotifyOnceAsync(Guid.NewGuid(), Guid.NewGuid(), "Documents", context, CancellationToken.None);
 
-            Assert.That(notifications.Notifications, Is.Empty);
+            Assert.That(_notifications.Notifications, Is.Empty);
         }
 
         [Test]
         public async Task FailedNotification_DoesNotSuppressTheNextAttempt()
         {
             using MemoryCache cache = new(new MemoryCacheOptions());
-            RecordingNotificationsProvider notifications = new() { ThrowOnNotification = true };
-            SharedLinkAccessNotifier notifier = new(cache, notifications, new YieldingGeoLookupService());
+            _notifications.ThrowOnNotification = true;
+            SharedLinkAccessNotifier notifier = CreateNotifier(cache);
             Guid ownerId = Guid.NewGuid();
             Guid tokenId = Guid.NewGuid();
 
-            await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-                await notifier.NotifyOnceAsync(ownerId, tokenId, "Documents", CreateContext(), CancellationToken.None));
-            notifications.ThrowOnNotification = false;
+            await notifier.NotifyOnceAsync(ownerId, tokenId, "Documents", CreateContext(), CancellationToken.None);
+            Assert.That(_notifications.Notifications, Is.Empty);
+            _notifications.ThrowOnNotification = false;
             await notifier.NotifyOnceAsync(ownerId, tokenId, "Documents", CreateContext(), CancellationToken.None);
 
-            Assert.That(notifications.Notifications, Has.Count.EqualTo(1));
+            Assert.That(_notifications.Notifications, Has.Count.EqualTo(1));
         }
+
+        private SharedLinkAccessNotifier CreateNotifier(IMemoryCache cache)
+            => new(cache, _services.GetRequiredService<IServiceScopeFactory>(),
+                new YieldingGeoLookupService(), NullLogger<SharedLinkAccessNotifier>.Instance);
 
         private DefaultHttpContext CreateContext(string ip = "8.8.8.8", string userAgent = "Windows")
         {
