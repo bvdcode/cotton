@@ -141,8 +141,8 @@ export const NotificationsMenu = () => {
 
   const menuPaperSx = useMemo(
     () => ({
-      width: isMobile ? "100%" : 340,
-      maxWidth: isMobile ? "100%" : 340,
+      width: isMobile ? "100%" : 384,
+      maxWidth: isMobile ? "100%" : undefined,
       maxHeight: isMobile ? "calc(100% - 140px)" : undefined,
       borderRadius: isMobile ? 0 : undefined,
       left: isMobile ? "0 !important" : undefined,
@@ -306,20 +306,18 @@ export const NotificationsMenu = () => {
                           noWrap
                           sx={{
                             fontWeight: n.readAt ? 400 : 600,
+                            flex: 1,
+                            minWidth: 0,
                           }}
                         >
                           {rendered.title}
                         </Typography>
-                        <Box
-                          sx={{
-                            flex: 1,
-                          }}
-                        />
                         <Typography
                           variant="caption"
-                          noWrap
                           sx={{
-                            color: "text.secondary",
+                            color: n.readAt ? "text.secondary" : "text.primary",
+                            flexShrink: 0,
+                            whiteSpace: "nowrap",
                           }}
                         >
                           {formatTimeAgo(n.createdAt, t)}
