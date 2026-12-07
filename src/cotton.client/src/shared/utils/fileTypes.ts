@@ -165,7 +165,6 @@ const getFileTypeFromContentType = (contentType?: string): FileType | null => {
   const normalized = contentType.toLowerCase().split(";")[0]?.trim() ?? "";
 
   if (normalized.startsWith("image/")) return "image";
-  if (resolveModelFormat("", normalized)) return "model";
   if (SUPPORTED_INLINE_VIDEO_MIME_TYPES.has(normalized)) return "video";
   if (normalized.startsWith("audio/")) return "audio";
   if (normalized.startsWith("text/")) return "text";
@@ -199,15 +198,7 @@ const toFileTypeInfo = (type: FileType): FileTypeInfo => ({
   supportsInlineView: PREVIEWABLE_FILE_TYPES.has(type),
 });
 
-const getFileTypeFromExtension = (
-  fileName: string,
-  ext: string,
-  contentType?: string | null,
-): FileType => {
-  if (resolveModelFormat(fileName, contentType)) {
-    return "model";
-  }
-
+const getFileTypeFromExtension = (fileName: string, ext: string): FileType => {
   if (isCodePreviewFileName(fileName)) {
     return "text";
   }
@@ -260,10 +251,14 @@ export const getFileTypeInfo = (
     return toFileTypeInfo("office");
   }
 
+  if (resolveModelFormat(fileName, contentType)) {
+    return toFileTypeInfo("model");
+  }
+
   const contentTypeMatch = getFileTypeFromContentType(contentType ?? undefined);
   if (contentTypeMatch) {
     return toFileTypeInfo(contentTypeMatch);
   }
 
-  return toFileTypeInfo(getFileTypeFromExtension(fileName, ext, contentType));
+  return toFileTypeInfo(getFileTypeFromExtension(fileName, ext));
 };

@@ -5,7 +5,10 @@ export type ModelFormat =
   | "gltf"
   | "glb"
   | "ply"
-  | "fbx";
+  | "fbx"
+  | "wrl"
+  | "amf"
+  | "usdz";
 
 const MODEL_FORMAT_BY_EXTENSION: Readonly<Record<string, ModelFormat>> = {
   stl: "stl",
@@ -15,6 +18,9 @@ const MODEL_FORMAT_BY_EXTENSION: Readonly<Record<string, ModelFormat>> = {
   glb: "glb",
   ply: "ply",
   fbx: "fbx",
+  wrl: "wrl",
+  amf: "amf",
+  usdz: "usdz",
 };
 
 const MODEL_FORMAT_BY_MIME_TYPE: Readonly<Record<string, ModelFormat>> = {
@@ -38,6 +44,11 @@ const MODEL_FORMAT_BY_MIME_TYPE: Readonly<Record<string, ModelFormat>> = {
 
   "model/fbx": "fbx",
   "application/vnd.autodesk.fbx": "fbx",
+
+  "model/vrml": "wrl",
+  "x-world/x-vrml": "wrl",
+
+  "model/vnd.usdz+zip": "usdz",
 };
 
 const normalizeContentType = (contentType?: string | null): string => {

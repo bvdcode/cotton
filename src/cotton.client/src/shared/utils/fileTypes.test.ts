@@ -119,6 +119,20 @@ describe("getFileTypeInfo", () => {
     });
   });
 
+  it.each([
+    ["part.WRL", "text/plain"],
+    ["part.amf", "application/xml"],
+    ["packed.amf", "application/zip"],
+    ["part.usdz", "application/zip"],
+    ["part.usdz", "model/vnd.usdz+zip"],
+  ])("opens %s as a model with content type %s", (name, contentType) => {
+    expect(getFileTypeInfo(name, contentType)).toEqual({
+      type: "model",
+      supportsPreview: true,
+      supportsInlineView: true,
+    });
+  });
+
   it("keeps unsupported documents and archives non-previewable", () => {
     expect(getFileTypeInfo("report.doc")).toMatchObject({
       type: "document",

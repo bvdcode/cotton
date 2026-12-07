@@ -1,6 +1,7 @@
 import * as React from "react";
 import { looksLikeContainer } from "../../../shared/crypto/container";
 import { previewConfig } from "../../../shared/config/previewConfig";
+import { getFileTypeInfo } from "../../../shared/utils/fileTypes";
 import { isGuidString } from "../../../shared/utils/guid";
 import { tryParseFileName } from "../utils/tryParseFileName";
 
@@ -148,6 +149,7 @@ async function loadShareFileInfo(args: {
     if (
       !encryptedContainer &&
       looksLikeTextContent(contentType) &&
+      getFileTypeInfo(fileName ?? "", contentType).type === "text" &&
       typeof contentLength === "number" &&
       contentLength <= previewConfig.MAX_SHARE_TEXT_PREVIEW_SIZE_BYTES
     ) {

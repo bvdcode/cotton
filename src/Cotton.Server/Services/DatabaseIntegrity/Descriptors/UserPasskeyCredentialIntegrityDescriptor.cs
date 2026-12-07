@@ -14,11 +14,13 @@ namespace Cotton.Server.Services.DatabaseIntegrity.Descriptors
     /// </remarks>
     public class UserPasskeyCredentialIntegrityDescriptor : DatabaseIntegrityDescriptor<UserPasskeyCredential>
     {
-        public const int LatestVersion = 1;
+        public const int LatestVersion = 2;
 
         public override string EntityName => "user_passkey_credentials";
 
         public override int SchemaVersion => LatestVersion;
+
+        public override IReadOnlyCollection<int> SupportedVersions => [1, 2];
 
         public override string GetEntityKey(UserPasskeyCredential entity)
         {
@@ -37,6 +39,11 @@ namespace Cotton.Server.Services.DatabaseIntegrity.Descriptors
             writer.WriteGuidField(nameof(entity.AaGuid), entity.AaGuid);
             writer.WriteBooleanField(nameof(entity.IsBackupEligible), entity.IsBackupEligible);
             writer.WriteBooleanField(nameof(entity.IsBackedUp), entity.IsBackedUp);
+            // A version 1 signature can only authenticate credentials without hardware attestation.
+            if (version == LatestVersion || entity.HardwareAttestationVerified)
+            {
+                writer.WriteBooleanField(nameof(entity.HardwareAttestationVerified), entity.HardwareAttestationVerified);
+            }
         }
     }
 }

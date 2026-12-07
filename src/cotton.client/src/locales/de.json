@@ -1421,6 +1421,13 @@
           "withoutDevice": "Dein WebDAV-Zugriffstoken wurde aus {{location}} ({{ip}}) zurückgesetzt. Aktualisiere den Token in deinem WebDAV-Client."
         }
       },
+      "sharedLinkOpened": {
+        "title": "Freigabelink geöffnet",
+        "content": {
+          "withDevice": "Ihr Freigabelink zu '{{name}}' wurde mit {{device}} in {{location}} geöffnet ({{ip}}).",
+          "withoutDevice": "Ihr Freigabelink zu '{{name}}' wurde in {{location}} geöffnet ({{ip}})."
+        }
+      },
       "sharedFileDownloaded": {
         "title": "Freigegebene Datei heruntergeladen",
         "content": {
@@ -3710,6 +3717,21 @@
       }
     }
   },
+  "sharedLinks": {
+    "empty": "Keine aktiven Freigabelinks",
+    "loadError": "Freigabelinks konnten nicht geladen werden.",
+    "revoke": "Widerrufen",
+    "revokeTitle": "Link widerrufen?",
+    "revokeConfirm": "Der Link zu „{{name}}“ läuft sofort ab.",
+    "revokeError": "Der Link konnte nicht widerrufen werden.",
+    "expiresIn": "Läuft {{time}} ab",
+    "expiredAgo": "{{time}} abgelaufen",
+    "neverExpires": "Läuft nie ab",
+    "showExpired": "Abgelaufene Links anzeigen",
+    "hideExpired": "Abgelaufene Links ausblenden",
+    "history": "Abgelaufene Links",
+    "emptyHistory": "Keine abgelaufenen Links"
+  },
   "routes": {
     "login": "Anmelden",
     "home": "Start",
@@ -3718,7 +3740,8 @@
     "profile": "Profil",
     "settings": "Einstellungen",
     "admin": "Admin",
-    "routines": "Routinen"
+    "routines": "Routinen",
+    "shared": "Freigaben"
   },
   "resetPassword": {
     "title": "Passwort zurücksetzen",

@@ -111,6 +111,9 @@ namespace Cotton.Database.Models
         [Column("totp_max_failed_attempts")]
         public int TotpMaxFailedAttempts { get; set; }
 
+        [Column("authentication_policy")]
+        public AuthenticationPolicy AuthenticationPolicy { get; set; }
+
         [Column("oidc_client_id")]
         public string? OidcClientId { get; set; }
 

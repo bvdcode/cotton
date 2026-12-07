@@ -1429,6 +1429,13 @@
           "withoutDevice": "Twój token dostępu WebDAV został zresetowany z {{location}} ({{ip}}). Zaktualizuj token w kliencie WebDAV."
         }
       },
+      "sharedLinkOpened": {
+        "title": "Otwarto udostępniony link",
+        "content": {
+          "withDevice": "Link do „{{name}}” otwarto z {{device}} w {{location}} ({{ip}}).",
+          "withoutDevice": "Link do „{{name}}” otwarto z {{location}} ({{ip}})."
+        }
+      },
       "sharedFileDownloaded": {
         "title": "Pobrano udostępniony plik",
         "content": {
@@ -3758,6 +3765,21 @@
       }
     }
   },
+  "sharedLinks": {
+    "empty": "Brak aktywnych linków",
+    "loadError": "Nie udało się wczytać linków.",
+    "revoke": "Unieważnij",
+    "revokeTitle": "Unieważnić link?",
+    "revokeConfirm": "Link do „{{name}}” wygaśnie natychmiast.",
+    "revokeError": "Nie udało się unieważnić linku.",
+    "expiresIn": "Wygaśnie {{time}}",
+    "expiredAgo": "Wygasł {{time}}",
+    "neverExpires": "Bez terminu ważności",
+    "showExpired": "Pokaż wygasłe linki",
+    "hideExpired": "Ukryj wygasłe linki",
+    "history": "Wygasłe linki",
+    "emptyHistory": "Brak wygasłych linków"
+  },
   "routes": {
     "login": "Logowanie",
     "home": "Strona główna",
@@ -3766,7 +3788,8 @@
     "profile": "Profil",
     "settings": "Ustawienia",
     "admin": "Administrator",
-    "routines": "Rutyny"
+    "routines": "Rutyny",
+    "shared": "Udostępnione"
   },
   "resetPassword": {
     "title": "Resetuj hasło",
