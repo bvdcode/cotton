@@ -51,8 +51,8 @@ namespace Cotton.Server.Services.FileMetadata
 
             Dictionary<string, string> result = new(metadata.Properties, StringComparer.Ordinal);
             AddNumber(result, FileContentMetadataKeys.MediaDurationSeconds, metadata.DurationSeconds);
-            AddValue(result, FileContentMetadataKeys.MediaAudioCodec, metadata.AudioCodec);
-            AddValue(result, FileContentMetadataKeys.MediaVideoCodec, metadata.VideoCodec);
+            FlatMetadataWriter.WriteText(result, FileContentMetadataKeys.MediaAudioCodec, metadata.AudioCodec?.Trim(), int.MaxValue);
+            FlatMetadataWriter.WriteText(result, FileContentMetadataKeys.MediaVideoCodec, metadata.VideoCodec?.Trim(), int.MaxValue);
             AddInt(result, FileContentMetadataKeys.MediaWidth, metadata.Width);
             AddInt(result, FileContentMetadataKeys.MediaHeight, metadata.Height);
             AddTag(result, FileContentMetadataKeys.MediaTitle, metadata.Tags, TitleAliases);
@@ -78,7 +78,7 @@ namespace Cotton.Server.Services.FileMetadata
             {
                 if (tags.TryGetValue(alias, out string? value))
                 {
-                    AddValue(target, targetKey, value);
+                    FlatMetadataWriter.WriteText(target, targetKey, value?.Trim(), int.MaxValue);
                     return;
                 }
             }
@@ -102,21 +102,6 @@ namespace Cotton.Server.Services.FileMetadata
             }
 
             target[key] = value.Value.ToString(CultureInfo.InvariantCulture);
-        }
-
-        private static void AddValue(Dictionary<string, string> target, string key, string? value)
-        {
-            if (!string.IsNullOrWhiteSpace(value))
-            {
-                string text = value.Trim();
-            if (text.Contains('\0'))
-            {
-                target[key] = System.Text.Json.JsonSerializer.Serialize(text);
-                target[$"{key}.encoding"] = "json";
-                return;
-            }
-            target[key] = text;
-            }
         }
     }
 }

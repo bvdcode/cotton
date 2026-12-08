@@ -51,7 +51,6 @@ namespace Cotton.Previews
             MediaBufferAllocator allocator = new(BufferBudgetBytes);
             using CancellationTokenSource preview = new(PreviewTimeout);
             EncodedStreamInfo? video;
-            EncodedStreamInfo? audio;
             MediaTimestamp? target = null;
 
             await using (ContainerSession session = await Engine.OpenContainerAsync(
@@ -66,8 +65,16 @@ namespace Cotton.Previews
                 }
 
                 video = session.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video);
-                audio = session.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Audio);
-                if (seekToMiddle && video is not null)
+                if (video is null)
+                {
+                    EncodedStreamInfo audio = session.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Audio)
+                        ?? throw new InvalidDataException("Media contains no video or audio streams for preview generation.");
+                    using CancellationTokenSource waveform = new(WaveformTimeout);
+                    await using AudioSession audioSession = Engine.OpenAudio(session, audio.StreamIndex, waveform.Token);
+                    return await AudioWaveformPreview.RenderAsync(audioSession, allocator, size, waveform.Token).ConfigureAwait(false);
+                }
+
+                if (seekToMiddle)
                 {
                     MediaDuration? duration = session.Info.StreamInfo?.GetValueOrDefault(video.StreamIndex)?.DeclaredDuration
                         ?? video.CodedDuration ?? session.Info.DeclaredDuration;
@@ -78,31 +85,18 @@ namespace Cotton.Previews
                 }
             }
 
-            if (video is not null)
+            using MemoryStream output = new();
+            await Engine.ExportPreviewAsync(source, output, new MediaPreviewWebpEncoder(size), allocator, new VisualExportOptions
             {
-                using MemoryStream output = new();
-                await Engine.ExportPreviewAsync(source, output, new MediaPreviewWebpEncoder(size), allocator, new VisualExportOptions
-                {
-                    Input = new VisualOpenOptions { StreamIndex = video.StreamIndex, Request = new() { Time = target } },
-                    MaximumWidth = size,
-                    MaximumHeight = size,
-                    ColorResolver = PreviewColorPolicy.Resolve,
-                    ToneMapping = new(),
-                    InterlacedField = VideoFieldSelection.Leading,
-                    UnspecifiedSampleAspectRatio = SampleAspectRatio.Square,
-                }, preview.Token).ConfigureAwait(false);
-                return output.ToArray();
-            }
-
-            if (audio is null)
-            {
-                throw new InvalidDataException("Media contains no video or audio streams for preview generation.");
-            }
-
-            using CancellationTokenSource waveform = new(WaveformTimeout);
-            await using AudioSession audioSession = await Engine.OpenAudioAsync(
-                source, audio.StreamIndex, cancellationToken: waveform.Token).ConfigureAwait(false);
-            return await AudioWaveformPreview.RenderAsync(audioSession, allocator, size, waveform.Token).ConfigureAwait(false);
+                Input = new VisualOpenOptions { StreamIndex = video.StreamIndex, Request = new() { Time = target } },
+                MaximumWidth = size,
+                MaximumHeight = size,
+                ColorResolver = PreviewColorPolicy.Resolve,
+                ToneMapping = new(),
+                InterlacedField = VideoFieldSelection.Leading,
+                UnspecifiedSampleAspectRatio = SampleAspectRatio.Square,
+            }, preview.Token).ConfigureAwait(false);
+            return output.ToArray();
         }
     }
 }
