@@ -66,6 +66,33 @@ it.each(layouts)(
   },
 );
 
+it("reuses the naturally sorted tiles when returning to a cached folder", async () => {
+  vi.spyOn(nodesApi, "getChildren").mockImplementation(async (id) =>
+    response(id === "folder-1" ? ["10.txt", "2.txt"] : ["readme.txt"]),
+  );
+
+  const { result, rerender } = renderHook(
+    ({ folderId }) =>
+      useFolderListing(folderId, "user-1", InterfaceLayoutType.Tiles),
+    { wrapper, initialProps: { folderId: "folder-1" } },
+  );
+  await waitFor(() =>
+    expect(result.current.content?.files.map((file) => file.name)).toEqual([
+      "2.txt",
+      "10.txt",
+    ]),
+  );
+  const firstContent = result.current.content;
+
+  rerender({ folderId: "folder-2" });
+  await waitFor(() =>
+    expect(result.current.content?.files[0].name).toBe("readme.txt"),
+  );
+  rerender({ folderId: "folder-1" });
+
+  await waitFor(() => expect(result.current.content).toBe(firstContent));
+});
+
 it.each(layouts)(
   "only orders a single complete batch at the 25000-item boundary in layout %s",
   async (layout) => {

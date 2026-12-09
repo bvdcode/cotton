@@ -56,6 +56,9 @@ export function useFolderTiles(
     if (!pages || pages.length === 0) {
       return undefined;
     }
+    if (pages.length === 1) {
+      return pages[0].content;
+    }
     return {
       ...pages[0].content,
       nodes: pages.flatMap((item) => item.content.nodes),

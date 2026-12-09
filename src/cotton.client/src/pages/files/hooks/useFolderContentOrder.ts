@@ -10,6 +10,28 @@ interface FolderContentOrderOptions {
   pageOffset?: number;
 }
 
+const ascendingContent = new WeakMap<NodeContentDto, NodeContentDto>();
+const descendingContent = new WeakMap<NodeContentDto, NodeContentDto>();
+
+function orderByName(content: NodeContentDto, descending: boolean) {
+  const cache = descending ? descendingContent : ascendingContent;
+  const cached = cache.get(content);
+  if (cached) {
+    return cached;
+  }
+
+  const direction = descending ? -1 : 1;
+  const compare = (left: { name: string }, right: { name: string }) =>
+    direction * compareNames(left.name, right.name);
+  const ordered = {
+    ...content,
+    nodes: content.nodes.slice().sort(compare),
+    files: content.files.slice().sort(compare),
+  };
+  cache.set(content, ordered);
+  return ordered;
+}
+
 export function useFolderContentOrder(
   source: NodeContentDto | undefined,
   { naturalOrder, descending, pageOffset }: FolderContentOrderOptions,
@@ -22,20 +44,8 @@ export function useFolderContentOrder(
     [source, naturalOrder, pageOffset],
   );
   const display = useDecryptedFolderContent(visibleSource);
-  const ordered = useMemo(() => {
-    if (!display || !naturalOrder) {
-      return display;
-    }
-    const direction = descending ? -1 : 1;
-    const compare = (left: { name: string }, right: { name: string }) =>
-      direction * compareNames(left.name, right.name);
-    const sorted: NodeContentDto = {
-      ...display,
-      nodes: display.nodes.slice().sort(compare),
-      files: display.files.slice().sort(compare),
-    };
-    return sorted;
-  }, [display, naturalOrder, descending]);
+  const ordered =
+    display && naturalOrder ? orderByName(display, descending) : display;
   return useMemo(
     () =>
       ordered && naturalOrder && pageOffset !== undefined

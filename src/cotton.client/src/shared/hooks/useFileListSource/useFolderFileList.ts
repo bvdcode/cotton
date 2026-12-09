@@ -19,9 +19,11 @@ export const useFolderFileList = ({
   deferContent = false,
 }: UseFolderFileListOptions): FileListSource => {
   const deferredContent = useDeferredValue(content);
-  const visibleContent = deferContent ? deferredContent : content;
-  const isContentTransitioning =
-    deferContent && !!content && deferredContent !== content;
+  const visibleContent =
+    deferContent && content?.id === deferredContent?.id
+      ? deferredContent
+      : content;
+  const isContentTransitioning = visibleContent !== content;
 
   const { tiles } = useContentTiles(visibleContent ?? undefined, { sortMode: "server" });
 
