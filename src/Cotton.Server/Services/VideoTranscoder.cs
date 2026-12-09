@@ -66,7 +66,7 @@ namespace Cotton.Server.Services
                 throw new InvalidDataException("The video track contains no playable segments.");
             }
 
-            HlsRenditionPlan? original = await HlsCopyPlan.TryCreateAsync(container, video, segments, cancellationToken);
+            HlsRenditionPlan? original = await HlsCopyPlan.TryCreateAsync(container, video, segments, input.Allocator, cancellationToken);
             IReadOnlyList<HlsRenditionPlan> renditions;
             if (original is not null)
             {

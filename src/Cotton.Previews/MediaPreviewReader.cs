@@ -11,9 +11,7 @@ using Mediana.Codecs.Webp;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
-using Mediana.Core.Video;
 using Mediana.IO;
-using Mediana.Processing;
 using SixLabors.ImageSharp;
 
 namespace Cotton.Previews
@@ -50,51 +48,44 @@ namespace Cotton.Previews
             await using RandomAccessStreamByteSource source = new(stream, leaveOpen: true);
             MediaBufferAllocator allocator = new(BufferBudgetBytes);
             using CancellationTokenSource preview = new(PreviewTimeout);
-            EncodedStreamInfo? video;
-            MediaTimestamp? target = null;
-
-            await using (ContainerSession session = await Engine.OpenContainerAsync(
-                source, allocator, new MediaOpenOptions(), preview.Token).ConfigureAwait(false))
+            await using ContainerSession session = await Engine.OpenContainerAsync(
+                source, allocator, new MediaOpenOptions(), preview.Token).ConfigureAwait(false);
+            using ContainerImage? cover = await Engine.ReadContainerImageAsync(
+                session, seekToMiddle ? AttachmentsFirst : PicturesFirst, preview.Token).ConfigureAwait(false);
+            if (cover is not null)
             {
-                using ContainerImage? cover = await Engine.ReadContainerImageAsync(
-                    session, seekToMiddle ? AttachmentsFirst : PicturesFirst, preview.Token).ConfigureAwait(false);
-                if (cover is not null)
-                {
-                    using MemoryStream coverStream = new(cover.Data.ToArray(), writable: false);
-                    return await new ImagePreviewGenerator().GeneratePreviewWebPAsync(coverStream, size).ConfigureAwait(false);
-                }
+                using MemoryStream coverStream = new(cover.Data.ToArray(), writable: false);
+                return await new ImagePreviewGenerator().GeneratePreviewWebPAsync(coverStream, size).ConfigureAwait(false);
+            }
 
-                video = session.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video);
-                if (video is null)
-                {
-                    EncodedStreamInfo audio = session.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Audio)
-                        ?? throw new InvalidDataException("Media contains no video or audio streams for preview generation.");
-                    using CancellationTokenSource waveform = new(WaveformTimeout);
-                    await using AudioSession audioSession = Engine.OpenAudio(session, audio.StreamIndex, waveform.Token);
-                    return await AudioWaveformPreview.RenderAsync(audioSession, allocator, size, waveform.Token).ConfigureAwait(false);
-                }
+            EncodedStreamInfo? video = session.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video);
+            if (video is null)
+            {
+                EncodedStreamInfo audio = session.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Audio)
+                    ?? throw new InvalidDataException("Media contains no video or audio streams for preview generation.");
+                using CancellationTokenSource waveform = new(WaveformTimeout);
+                await using AudioSession audioSession = Engine.OpenAudio(session, audio.StreamIndex, waveform.Token);
+                return await AudioWaveformPreview.RenderAsync(audioSession, allocator, size, waveform.Token).ConfigureAwait(false);
+            }
 
-                if (seekToMiddle)
+            MediaTimestamp? target = null;
+            if (seekToMiddle)
+            {
+                MediaDuration? duration = session.Info.StreamInfo?.GetValueOrDefault(video.StreamIndex)?.DeclaredDuration
+                    ?? video.CodedDuration ?? session.Info.DeclaredDuration;
+                if (duration is MediaDuration length && length.Value > (double)length.TimeBase.Denominator / length.TimeBase.Numerator)
                 {
-                    MediaDuration? duration = session.Info.StreamInfo?.GetValueOrDefault(video.StreamIndex)?.DeclaredDuration
-                        ?? video.CodedDuration ?? session.Info.DeclaredDuration;
-                    if (duration is MediaDuration length && length.Value > (double)length.TimeBase.Denominator / length.TimeBase.Numerator)
-                    {
-                        target = new MediaTimestamp(length.Value / 2, length.TimeBase);
-                    }
+                    target = new MediaTimestamp(length.Value / 2, length.TimeBase);
                 }
             }
 
             using MemoryStream output = new();
-            await Engine.ExportPreviewAsync(source, output, new MediaPreviewWebpEncoder(size), allocator, new VisualExportOptions
+            await Engine.ExportPreviewAsync(session, output, new MediaPreviewWebpEncoder(size), new VisualExportOptions
             {
                 Input = new VisualOpenOptions { StreamIndex = video.StreamIndex, Request = new() { Time = target } },
                 MaximumWidth = size,
                 MaximumHeight = size,
-                ColorResolver = PreviewColorPolicy.Resolve,
-                ToneMapping = new(),
-                InterlacedField = VideoFieldSelection.Leading,
-                UnspecifiedSampleAspectRatio = SampleAspectRatio.Square,
+                ValidationMode = MediaValidationMode.Compatible,
             }, preview.Token).ConfigureAwait(false);
             return output.ToArray();
         }

@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Codecs;
 using Mediana.Codecs.Aac;
 using Mediana.Codecs.H264;
 using Mediana.Containers;
 using Mediana.Core;
+using Mediana.Core.Memory;
 using Mediana.Core.Metadata;
 using Mediana.Core.Timing;
+using Mediana.Execution;
 using Mediana.Formats;
 
 namespace Cotton.Server.Services
@@ -34,7 +37,7 @@ namespace Cotton.Server.Services
             });
 
         public static async Task<HlsRenditionPlan?> TryCreateAsync(IIndexedPacketTimingReader reader,
-            EncodedStreamInfo video, IReadOnlyList<MediaTimeRange> encoded, CancellationToken token)
+            EncodedStreamInfo video, IReadOnlyList<MediaTimeRange> encoded, MediaBufferAllocator allocator, CancellationToken token)
         {
             if (encoded.Count == 0 || !CanCopyVideo(video))
             {
@@ -66,8 +69,9 @@ namespace Cotton.Server.Services
             H264RandomAccessInspector inspector = new(video);
             foreach (long packetIndex in firstPackets)
             {
-                using MediaPacket packet = await reader.ReadPacketAtAsync(stream, packetIndex, token);
-                if (!inspector.IsIdr(packet, token))
+                RandomAccessInspection inspection = await IndexedRandomAccessInspection.InspectAsync(
+                    reader, stream, packetIndex, inspector, allocator, token);
+                if (inspection != RandomAccessInspection.Independent)
                 {
                     return null;
                 }

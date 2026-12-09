@@ -70,9 +70,10 @@ namespace Cotton.Server.IntegrationTests
 
             IIndexedPacketTimingReader container = input.Container;
             EncodedStreamInfo video = container.Streams.Single(track => track.Kind == MediaKind.Video);
-            await using HlsMisflaggedSyncPacketReader reader = new(container);
-            HlsRenditionPlan? result = await HlsCopyPlan.TryCreateAsync(reader, video, original.Segments, token);
+            await using HlsMisflaggedSyncPacketReader reader = new(container, (IIndexedPacketRangeReader)container);
+            HlsRenditionPlan? result = await HlsCopyPlan.TryCreateAsync(reader, video, original.Segments, input.Allocator, token);
 
+            Assert.That(reader.InspectedLaterPacket, Is.True);
             Assert.That(result, Is.Null);
         }
 
