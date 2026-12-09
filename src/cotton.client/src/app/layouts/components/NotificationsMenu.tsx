@@ -8,10 +8,11 @@ import {
   List,
   ListItem,
   ListItemText,
-  Menu,
+  Popover,
   Tooltip,
   Typography,
   useMediaQuery,
+  type SxProps,
 } from "@mui/material";
 import {
   Notifications as NotificationsIcon,
@@ -24,7 +25,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "material-ui-confirm";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTheme } from "@mui/material/styles";
+import { useTheme, type Theme } from "@mui/material/styles";
 import {
   useMarkAllAsReadMutation,
   useMarkAsReadMutation,
@@ -39,6 +40,30 @@ import {
 import { renderNotificationText } from "../../../shared/notifications/renderNotification";
 import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
 
+const notificationListSx: SxProps<Theme> = {
+  maxHeight: { sm: 420 },
+  minHeight: 0,
+  overflowY: "auto",
+  overscrollBehaviorY: "contain",
+};
+
+const notificationPaperSx: SxProps<Theme> = (theme) => ({
+  display: "flex",
+  flexDirection: "column",
+  overflow: "hidden",
+  width: 384,
+  py: 1,
+  [theme.breakpoints.down("sm")]: {
+    width: "100%",
+    maxWidth: "100%",
+    maxHeight: "calc(100% - 140px)",
+    borderRadius: 0,
+    left: "0 !important",
+    right: "0 !important",
+    mt: 0.5,
+  },
+});
+
 export const NotificationsMenu = () => {
   const { t } = useTranslation(["notifications", "common"]);
   const confirm = useConfirm();
@@ -47,7 +72,7 @@ export const NotificationsMenu = () => {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const open = Boolean(anchorEl);
   const listRef = useRef<HTMLUListElement | null>(null);
-  const sentinelRef = useRef<HTMLLIElement | null>(null);
+  const [sentinel, setSentinel] = useState<HTMLLIElement | null>(null);
 
   const soundEnabled = useUserPreferencesStore(selectNotificationSoundEnabled);
   const showOnlyUnread = useUserPreferencesStore(
@@ -113,10 +138,10 @@ export const NotificationsMenu = () => {
   }, [markAllAsRead]);
 
   useEffect(() => {
-    if (!open) return;
     const root = listRef.current;
-    const target = sentinelRef.current;
-    if (!root || !target) return;
+    if (!root || !sentinel) {
+      return;
+    }
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -127,30 +152,9 @@ export const NotificationsMenu = () => {
       { root, rootMargin: "160px 0px", threshold: 0 },
     );
 
-    observer.observe(target);
+    observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [open, fetchNextPage]);
-
-  const menuListSx = useMemo(
-    () => ({
-      maxHeight: isMobile ? undefined : 420,
-      overflowY: "auto" as const,
-    }),
-    [isMobile],
-  );
-
-  const menuPaperSx = useMemo(
-    () => ({
-      width: isMobile ? "100%" : 384,
-      maxWidth: isMobile ? "100%" : undefined,
-      maxHeight: isMobile ? "calc(100% - 140px)" : undefined,
-      borderRadius: isMobile ? 0 : undefined,
-      left: isMobile ? "0 !important" : undefined,
-      right: isMobile ? "0 !important" : undefined,
-      mt: isMobile ? 0.5 : 0,
-    }),
-    [isMobile],
-  );
+  }, [sentinel, fetchNextPage]);
 
   return (
     <>
@@ -162,7 +166,7 @@ export const NotificationsMenu = () => {
         </IconButton>
       </Tooltip>
 
-      <Menu
+      <Popover
         anchorEl={anchorEl}
         open={open}
         onClose={handleClose}
@@ -176,13 +180,14 @@ export const NotificationsMenu = () => {
             ? { vertical: "top", horizontal: "left" }
             : { vertical: "top", horizontal: "right" }
         }
-        slotProps={{ paper: { elevation: 3, sx: menuPaperSx } }}
+        slotProps={{ paper: { elevation: 3, sx: notificationPaperSx } }}
       >
         <Box
           sx={{
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
+            flexShrink: 0,
             px: 2,
             py: 1,
           }}
@@ -243,7 +248,7 @@ export const NotificationsMenu = () => {
 
         <Divider />
 
-        <List dense disablePadding ref={listRef} sx={menuListSx}>
+        <List dense disablePadding ref={listRef} sx={notificationListSx} tabIndex={0}>
           {notifications.length > 0 ? (
             notifications.map((n) => {
               const rendered = renderNotificationText(n, t);
@@ -377,12 +382,12 @@ export const NotificationsMenu = () => {
           {open && notifications.length > 0 && hasMore && (
             <Box
               component="li"
-              ref={sentinelRef}
-              sx={{ listStyle: "none", height: 1 }}
+              ref={setSentinel}
+              sx={{ listStyle: "none", height: "1px" }}
             />
           )}
         </List>
-      </Menu>
+      </Popover>
     </>
   );
 };
