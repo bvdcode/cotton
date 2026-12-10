@@ -6,6 +6,7 @@ import { getApiErrorMessage } from "../../../shared/api/httpClient";
 import { useSecurityDiagnosticsQuery } from "../../../shared/api/queries/admin";
 import { AdminPageHeader } from "../components/AdminPageHeader";
 import { AdminPageSurface } from "../components/AdminPageSurface";
+import { AuthenticationPolicySettings } from "./AuthenticationPolicySettings";
 import {
   ContainerDiagnosticsSection,
   InstanceDiagnosticsSection,
@@ -61,6 +62,8 @@ export const AdminSecurityDiagnosticsPage = () => {
           title={t("securityDiagnostics.title")}
           description={t("securityDiagnostics.description")}
         />
+
+        <AuthenticationPolicySettings />
 
         {diagnosticsQuery.isPending && (
           <Stack spacing={1.5}>
