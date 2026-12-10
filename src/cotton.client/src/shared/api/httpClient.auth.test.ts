@@ -19,6 +19,7 @@ vi.mock("../i18n/translateError", () => ({
 }));
 
 const refreshEnabledMock = vi.fn<() => boolean>();
+const needsSetupMock = vi.fn<(required: boolean) => void>();
 const logoutLocalMock = vi.fn<() => void>();
 
 vi.mock("../store/authStore", () => ({
@@ -26,6 +27,7 @@ vi.mock("../store/authStore", () => ({
   useAuthStore: {
     getState: () => ({
       user: null,
+      setNeedsFactorSetup: needsSetupMock,
       refreshEnabled: refreshEnabledMock(),
       logoutLocal: logoutLocalMock,
     }),
@@ -77,6 +79,7 @@ const buildAxiosError = (status: number): AxiosError => {
 beforeEach(() => {
   refreshEnabledMock.mockReturnValue(true);
   logoutLocalMock.mockClear();
+  needsSetupMock.mockClear();
   setAccessToken("reset");
   clearAccessToken();
 });
@@ -138,15 +141,18 @@ describe("refreshAccessToken", () => {
     expect(getAccessToken()).toBeNull();
   });
 
-  it("logs out only when the refresh session is absent", async () => {
-    vi.spyOn(httpClient, "post").mockRejectedValue(buildAxiosError(404));
-    setAccessToken("stale");
+  it.each([401, 404])(
+    "ends the session when refresh returns HTTP %i",
+    async (status) => {
+      vi.spyOn(httpClient, "post").mockRejectedValue(buildAxiosError(status));
+      setAccessToken("stale");
 
-    await expect(refreshAccessToken()).resolves.toBeNull();
+      await expect(refreshAccessToken()).resolves.toBeNull();
 
-    expect(getAccessToken()).toBeNull();
-    expect(logoutLocalMock).toHaveBeenCalledTimes(1);
-  });
+      expect(getAccessToken()).toBeNull();
+      expect(logoutLocalMock).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it.each([429, 500])(
     "keeps the local session when refresh fails with HTTP %i",
@@ -225,6 +231,32 @@ describe("401 response recovery", () => {
     status,
     statusText: status === 200 ? "OK" : "Unauthorized",
   });
+
+  it.each(["mfa_setup_required", "forbidden"])(
+    "keeps the session on %s",
+    async (code) => {
+      setAccessToken("existing");
+      const adapter: AxiosAdapter = async (config) => {
+        throw new AxiosError(
+          "Forbidden",
+          "ERR_BAD_REQUEST",
+          config,
+          undefined,
+          createResponse(config, 403, { code }),
+        );
+      };
+      const refresh = vi.spyOn(httpClient, "post");
+      await expect(
+        httpClient.get("auth/sessions", { adapter }),
+      ).rejects.toMatchObject({ response: { status: 403 } });
+      expect(needsSetupMock.mock.calls).toEqual(
+        code === "mfa_setup_required" ? [[true]] : [],
+      );
+      expect(logoutLocalMock).not.toHaveBeenCalled();
+      expect(refresh).not.toHaveBeenCalled();
+      expect(getAccessToken()).toBe("existing");
+    },
+  );
 
   it("retries the original request after a successful refresh", async () => {
     let requestCount = 0;

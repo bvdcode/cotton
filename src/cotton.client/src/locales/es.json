@@ -1663,6 +1663,9 @@
     "passwordLabel": "Contraseña",
     "rememberMe": "Confiar en este dispositivo",
     "twoFactor": {
+      "setupTitle": "Configura un segundo factor",
+      "verifyTitle": "Confirma el acceso",
+      "setupRequired": "Para continuar, configura una aplicación de autenticación o una clave de acceso.",
       "title": "Autenticación de dos factores",
       "caption": "Introduce el código de 6 dígitos de tu app de autenticación.",
       "digit": "Dígito",
@@ -1802,6 +1805,18 @@
       "neverExpiresWarning": "Los nuevos enlaces compartidos nunca caducan.",
       "neverExpiresDescription": "Use esta opción con cuidado: los enlaces sin uso nunca caducan. Revóquelos manualmente y revise periódicamente cuáles deben seguir activos.",
       "dismissWarning": "Ocultar"
+    },
+    "recovery": {
+      "title": "Códigos de recuperación",
+      "save": "Guarda estos códigos ahora. Cada uno se usa una sola vez.",
+      "replace": "Generar nuevos códigos",
+      "invalidate": "Se reemplazarán todos los códigos anteriores.",
+      "signIn": "Vuelve a iniciar sesión con una clave de acceso o un código de tu aplicación de autenticación.",
+      "failed": "No se pudo completar la solicitud.",
+      "use": "Usar un código de recuperación",
+      "code": "Código de recuperación",
+      "invalid": "Comprueba tus credenciales y el código de recuperación.",
+      "confirmFailed": "Comprueba el código de autenticación. Si la configuración ha caducado, vuelve a empezar."
     },
     "totp": {
       "adminWarning": "Su cuenta tiene permisos de administrador y está poco protegida porque la autenticación de dos factores está desactivada.",
@@ -3229,7 +3244,9 @@
     "authenticationPolicy": {
       "title": "Política de inicio de sesión",
       "requireTwoFactor": "Exigir autenticación de dos factores",
-      "enforcementPending": "El requisito aún no se aplica.",
+      "off": "Opcional",
+      "required": "Obligatoria",
+      "exceptOpenId": "Obligatoria excepto para OpenID Connect",
       "changeTitle": "¿Cambiar el requisito de autenticación de dos factores?",
       "sessionRequired": "Para activar este ajuste, inicia sesión con una clave de acceso o con un código de tu aplicación de autenticación."
     },

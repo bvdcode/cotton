@@ -1668,6 +1668,9 @@
     "passwordLabel": "Hasło",
     "rememberMe": "Zaufaj temu urządzeniu",
     "twoFactor": {
+      "setupTitle": "Skonfiguruj drugi składnik",
+      "verifyTitle": "Potwierdź logowanie",
+      "setupRequired": "Aby kontynuować, skonfiguruj aplikację uwierzytelniającą lub klucz dostępu.",
       "title": "Uwierzytelnianie dwuskładnikowe",
       "caption": "Wprowadź 6-cyfrowy kod z aplikacji uwierzytelniającej.",
       "digit": "Cyfra",
@@ -1807,6 +1810,18 @@
       "neverExpiresWarning": "Nowe linki udostępniania nigdy nie wygasają.",
       "neverExpiresDescription": "Używaj tej opcji ostrożnie: nieużywane linki nigdy nie wygasają. Unieważniaj je ręcznie i regularnie sprawdzaj, które powinny pozostać aktywne.",
       "dismissWarning": "Ukryj"
+    },
+    "recovery": {
+      "title": "Kody odzyskiwania",
+      "save": "Zapisz teraz te kody. Każdy działa tylko raz.",
+      "replace": "Wygeneruj nowe kody",
+      "invalidate": "Wszystkie poprzednie kody zostaną zastąpione.",
+      "signIn": "Zaloguj się ponownie kluczem dostępu lub kodem z aplikacji uwierzytelniającej.",
+      "failed": "Nie udało się wykonać żądania.",
+      "use": "Użyj kodu odzyskiwania",
+      "code": "Kod odzyskiwania",
+      "invalid": "Sprawdź dane logowania i kod odzyskiwania.",
+      "confirmFailed": "Sprawdź kod uwierzytelniający. Jeśli konfiguracja wygasła, zacznij od nowa."
     },
     "totp": {
       "adminWarning": "Twoje konto ma uprawnienia administratora i jest słabo chronione, ponieważ uwierzytelnianie dwuskładnikowe jest wyłączone.",
@@ -3526,7 +3541,9 @@
     "authenticationPolicy": {
       "title": "Zasady logowania",
       "requireTwoFactor": "Wymagaj uwierzytelniania dwuskładnikowego",
-      "enforcementPending": "Wymóg nie jest jeszcze egzekwowany.",
+      "off": "Opcjonalne",
+      "required": "Wymagane",
+      "exceptOpenId": "Wymagane z wyjątkiem OpenID Connect",
       "changeTitle": "Zmienić wymóg uwierzytelniania dwuskładnikowego?",
       "sessionRequired": "Aby włączyć to ustawienie, zaloguj się kluczem dostępu lub kodem z aplikacji uwierzytelniającej."
     },

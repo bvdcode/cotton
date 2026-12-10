@@ -1660,6 +1660,9 @@
     "passwordLabel": "Passwort",
     "rememberMe": "Diesem Gerät vertrauen",
     "twoFactor": {
+      "setupTitle": "Zweiten Faktor einrichten",
+      "verifyTitle": "Anmeldung bestätigen",
+      "setupRequired": "Richte eine Authenticator-App oder einen Passkey ein, um fortzufahren.",
       "title": "Zwei-Faktor-Authentifizierung",
       "caption": "Gib den 6-stelligen Code aus deiner Authenticator-App ein.",
       "digit": "Ziffer",
@@ -1799,6 +1802,18 @@
       "neverExpiresWarning": "Neue Freigabelinks laufen nie ab.",
       "neverExpiresDescription": "Verwenden Sie diese Option mit Bedacht: Ungenutzte Links laufen nie ab. Widerrufen Sie Links manuell und prüfen Sie regelmäßig, welche aktiv bleiben sollen.",
       "dismissWarning": "Ausblenden"
+    },
+    "recovery": {
+      "title": "Wiederherstellungscodes",
+      "save": "Speichere diese Codes jetzt. Jeder gilt einmal.",
+      "replace": "Neue Wiederherstellungscodes erstellen",
+      "invalidate": "Alle bisherigen Wiederherstellungscodes werden ersetzt.",
+      "signIn": "Melde dich erneut mit einem Passkey oder einem Authenticator-Code an.",
+      "failed": "Anfrage fehlgeschlagen.",
+      "use": "Wiederherstellungscode verwenden",
+      "code": "Wiederherstellungscode",
+      "invalid": "Prüfe deine Anmeldedaten und den Wiederherstellungscode.",
+      "confirmFailed": "Prüfe den Authenticator-Code. Starte bei abgelaufener Einrichtung erneut."
     },
     "totp": {
       "adminWarning": "Ihr Konto hat Administratorrechte und ist unzureichend geschützt, da die Zwei-Faktor-Authentifizierung deaktiviert ist.",
@@ -3478,7 +3493,9 @@
     "authenticationPolicy": {
       "title": "Anmelderichtlinie",
       "requireTwoFactor": "Zwei-Faktor-Authentifizierung verlangen",
-      "enforcementPending": "Die Anforderung wird noch nicht durchgesetzt.",
+      "off": "Optional",
+      "required": "Erforderlich",
+      "exceptOpenId": "Erforderlich außer bei OpenID Connect",
       "changeTitle": "Zwei-Faktor-Anforderung ändern?",
       "sessionRequired": "Melde dich mit einem Passkey oder einem Code aus deiner Authenticator-App an, um diese Einstellung zu aktivieren."
     },

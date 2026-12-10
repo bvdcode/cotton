@@ -1461,6 +1461,9 @@
     "passwordLabel": "Password",
     "rememberMe": "Trust this device",
     "twoFactor": {
+      "setupTitle": "Set up a sign-in factor",
+      "verifyTitle": "Confirm sign-in",
+      "setupRequired": "Set up an authenticator or passkey to continue.",
       "title": "Two-factor authentication",
       "caption": "Enter the 6-digit code from your authenticator app.",
       "digit": "Digit",
@@ -1600,6 +1603,18 @@
       "neverExpiresWarning": "New share links never expire.",
       "neverExpiresDescription": "Use this option carefully: unused links never expire. Revoke links manually and regularly review which ones should remain active.",
       "dismissWarning": "Dismiss"
+    },
+    "recovery": {
+      "title": "Recovery codes",
+      "save": "Save these codes now. Each works once.",
+      "replace": "Generate new recovery codes",
+      "invalidate": "This replaces all previous recovery codes.",
+      "signIn": "Sign in again with a passkey or an authenticator code.",
+      "failed": "Could not complete the request.",
+      "use": "Use a recovery code",
+      "code": "Recovery code",
+      "invalid": "Check your sign-in details and recovery code.",
+      "confirmFailed": "Check the authenticator code. If setup expired, start again."
     },
     "totp": {
       "adminWarning": "Your account has administrator access and is poorly protected because two-factor authentication is disabled.",
@@ -3279,7 +3294,9 @@
     "authenticationPolicy": {
       "title": "Sign-in policy",
       "requireTwoFactor": "Require two-factor authentication",
-      "enforcementPending": "Enforcement is pending.",
+      "off": "Optional",
+      "required": "Required",
+      "exceptOpenId": "Required except for OpenID Connect",
       "changeTitle": "Change the two-factor requirement?",
       "sessionRequired": "Sign in with a passkey or an authenticator code to enable this setting."
     },

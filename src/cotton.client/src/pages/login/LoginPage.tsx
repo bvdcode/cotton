@@ -13,7 +13,7 @@ import {
 import { KeyboardArrowRight, KeyOutlined } from "@mui/icons-material";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../features/auth";
 import { clearOidcSignInPending } from "../../features/auth/oidcSignInSession";
 import { useServerInfoStore } from "../../shared/store/serverInfoStore";
@@ -30,6 +30,7 @@ import { readStringProperty } from "../../shared/utils/typeGuards";
 type LoginFormState = ReturnType<typeof useLoginForm>;
 
 export const LoginPage = () => {
+  const { t } = useTranslation("profile");
   const location = useLocation();
   const returnUrl = getSafeAuthReturnPath(
     readStringProperty(location.state, "from") ?? "/",
@@ -73,6 +74,11 @@ export const LoginPage = () => {
           {showDemoAlert && <DemoInstanceNotice />}
           {showFirstRunAlert && <FirstRunNotice />}
           <LoginActions form={form} isFirstRunMode={isFirstRunMode} />
+          {!showFirstRunAlert && (
+            <Button component={Link} to="/login/recover" size="small">
+              {t("recovery.use")}
+            </Button>
+          )}
           <OidcProviderButtons
             disabled={form.loading || form.disabled}
             returnUrl={returnUrl}
@@ -158,7 +164,9 @@ const LoginFormFields = ({ form, isFirstRunMode }: LoginFormFieldsProps) => {
     <CredentialsFields
       username={form.username}
       password={form.password}
-      passwordAutoComplete={isFirstRunMode ? "new-password" : "current-password"}
+      passwordAutoComplete={
+        isFirstRunMode ? "new-password" : "current-password"
+      }
       onUsernameChange={form.setUsername}
       onUsernameBlur={form.markUsernameBlurred}
       onPasswordChange={form.setPassword}

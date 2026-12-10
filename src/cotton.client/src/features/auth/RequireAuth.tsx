@@ -1,3 +1,4 @@
+import { useAuthStore } from "@shared/store/authStore";
 import { useAuth } from "./useAuth";
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
@@ -13,6 +14,7 @@ type Props = {
 export function RequireAuth({ children }: Props) {
   const { phase, restoreSession } = useAuth();
   const location = useLocation();
+  const needsSetup = useAuthStore((state) => state.needsFactorSetup);
   const { t } = useTranslation("common");
 
   if (phase === "booting") {
@@ -54,5 +56,14 @@ export function RequireAuth({ children }: Props) {
     );
   }
 
+  if (needsSetup && location.pathname !== "/settings/factors") {
+    return (
+      <Navigate
+        to="/settings/factors"
+        state={{ from: location.pathname + location.search }}
+        replace
+      />
+    );
+  }
   return <>{children}</>;
 }

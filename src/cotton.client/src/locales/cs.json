@@ -1665,6 +1665,9 @@
     "passwordLabel": "Heslo",
     "rememberMe": "Důvěřovat tomuto zařízení",
     "twoFactor": {
+      "setupTitle": "Nastavte druhý faktor",
+      "verifyTitle": "Potvrďte přihlášení",
+      "setupRequired": "Pro pokračování nastavte ověřovací aplikaci nebo přístupový klíč.",
       "title": "Dvoufaktorové ověření",
       "caption": "Zadejte šestimístný kód z aplikace autentizátoru.",
       "digit": "Číslice",
@@ -1804,6 +1807,18 @@
       "neverExpiresWarning": "Nové odkazy ke sdílení nikdy nevyprší.",
       "neverExpiresDescription": "Používejte tuto možnost opatrně: nepoužívané odkazy nikdy nevyprší. Rušte je ručně a pravidelně kontrolujte, které mají zůstat aktivní.",
       "dismissWarning": "Skrýt"
+    },
+    "recovery": {
+      "title": "Záložní kódy",
+      "save": "Uložte si tyto kódy. Každý lze použít jednou.",
+      "replace": "Vytvořit nové záložní kódy",
+      "invalidate": "Všechny předchozí záložní kódy budou nahrazeny.",
+      "signIn": "Přihlaste se znovu pomocí přístupového klíče nebo kódu z ověřovací aplikace.",
+      "failed": "Požadavek se nezdařil.",
+      "use": "Použít záložní kód",
+      "code": "Záložní kód",
+      "invalid": "Zkontrolujte přihlašovací údaje a záložní kód.",
+      "confirmFailed": "Zkontrolujte ověřovací kód. Pokud platnost nastavení vypršela, začněte znovu."
     },
     "totp": {
       "adminWarning": "Váš účet má oprávnění správce a je nedostatečně chráněn, protože dvoufaktorové ověřování je vypnuté.",
@@ -3523,7 +3538,9 @@
     "authenticationPolicy": {
       "title": "Zásady přihlašování",
       "requireTwoFactor": "Vyžadovat dvoufaktorové ověření",
-      "enforcementPending": "Vynucování požadavku zatím není aktivní.",
+      "off": "Volitelné",
+      "required": "Povinné",
+      "exceptOpenId": "Povinné kromě OpenID Connect",
       "changeTitle": "Změnit požadavek na dvoufaktorové ověřování?",
       "sessionRequired": "Pro zapnutí tohoto nastavení se přihlaste pomocí přístupového klíče nebo kódu z ověřovací aplikace."
     },

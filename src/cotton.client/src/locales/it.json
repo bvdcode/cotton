@@ -1666,6 +1666,9 @@
     "passwordLabel": "Password",
     "rememberMe": "Considera questo dispositivo affidabile",
     "twoFactor": {
+      "setupTitle": "Configura un secondo fattore",
+      "verifyTitle": "Conferma l’accesso",
+      "setupRequired": "Per continuare, configura un’app di autenticazione o una passkey.",
       "title": "Autenticazione a due fattori",
       "caption": "Inserisca il codice a 6 cifre dalla Sua app di autenticazione.",
       "digit": "Cifra",
@@ -1805,6 +1808,18 @@
       "neverExpiresWarning": "I nuovi link di condivisione non scadono mai.",
       "neverExpiresDescription": "Usa questa opzione con attenzione: i link inutilizzati non scadono mai. Revocali manualmente e verifica regolarmente quali devono restare attivi.",
       "dismissWarning": "Nascondi"
+    },
+    "recovery": {
+      "title": "Codici di recupero",
+      "save": "Salva ora questi codici. Ognuno è monouso.",
+      "replace": "Genera nuovi codici di recupero",
+      "invalidate": "Tutti i codici precedenti saranno sostituiti.",
+      "signIn": "Accedi di nuovo con una passkey o un codice dell’app di autenticazione.",
+      "failed": "Richiesta non riuscita.",
+      "use": "Usa un codice di recupero",
+      "code": "Codice di recupero",
+      "invalid": "Controlla le credenziali e il codice di recupero.",
+      "confirmFailed": "Controlla il codice di autenticazione. Se la configurazione è scaduta, ricomincia."
     },
     "totp": {
       "adminWarning": "Il tuo account ha privilegi di amministratore ed è poco protetto perché l’autenticazione a due fattori è disattivata.",
@@ -3484,7 +3499,9 @@
     "authenticationPolicy": {
       "title": "Criteri di accesso",
       "requireTwoFactor": "Richiedi l’autenticazione a due fattori",
-      "enforcementPending": "Il requisito non è ancora applicato.",
+      "off": "Facoltativa",
+      "required": "Obbligatoria",
+      "exceptOpenId": "Obbligatoria tranne per OpenID Connect",
       "changeTitle": "Modificare il requisito di autenticazione a due fattori?",
       "sessionRequired": "Per attivare questa impostazione, accedi con una passkey o con un codice della tua app di autenticazione."
     },

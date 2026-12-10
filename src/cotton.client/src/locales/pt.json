@@ -1667,6 +1667,9 @@
     "passwordLabel": "Senha",
     "rememberMe": "Confiar neste dispositivo",
     "twoFactor": {
+      "setupTitle": "Configure um segundo fator",
+      "verifyTitle": "Confirme o acesso",
+      "setupRequired": "Para continuar, configure um aplicativo autenticador ou uma chave de acesso.",
       "title": "Autenticação de dois fatores",
       "caption": "Digite o código de 6 dígitos do seu aplicativo autenticador.",
       "digit": "Dígito",
@@ -1804,6 +1807,18 @@
       "neverExpiresWarning": "Os novos links de compartilhamento nunca expiram.",
       "neverExpiresDescription": "Use esta opção com cuidado: links não utilizados nunca expiram. Revogue-os manualmente e verifique regularmente quais devem permanecer ativos.",
       "dismissWarning": "Dispensar"
+    },
+    "recovery": {
+      "title": "Códigos de recuperação",
+      "save": "Guarde estes códigos agora. Cada um só funciona uma vez.",
+      "replace": "Gerar novos códigos de recuperação",
+      "invalidate": "Todos os códigos anteriores serão substituídos.",
+      "signIn": "Entre novamente com uma chave de acesso ou um código do aplicativo autenticador.",
+      "failed": "Não foi possível concluir o pedido.",
+      "use": "Usar um código de recuperação",
+      "code": "Código de recuperação",
+      "invalid": "Verifique os dados de acesso e o código de recuperação.",
+      "confirmFailed": "Verifique o código de autenticação. Se a configuração expirou, comece novamente."
     },
     "totp": {
       "adminWarning": "Sua conta tem acesso de administrador e está pouco protegida porque a autenticação de dois fatores está desativada.",
@@ -3485,7 +3500,9 @@
     "authenticationPolicy": {
       "title": "Política de início de sessão",
       "requireTwoFactor": "Exigir autenticação de dois fatores",
-      "enforcementPending": "O requisito ainda não é aplicado.",
+      "off": "Opcional",
+      "required": "Obrigatória",
+      "exceptOpenId": "Obrigatória exceto para OpenID Connect",
       "changeTitle": "Alterar o requisito de autenticação de dois fatores?",
       "sessionRequired": "Para ativar esta definição, inicie sessão com uma chave de acesso ou um código da aplicação de autenticação."
     },

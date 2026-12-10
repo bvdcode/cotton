@@ -1664,6 +1664,9 @@
     "passwordLabel": "Mot de passe",
     "rememberMe": "Faire confiance à cet appareil",
     "twoFactor": {
+      "setupTitle": "Configurer un second facteur",
+      "verifyTitle": "Confirmer la connexion",
+      "setupRequired": "Configurez une application d’authentification ou une clé d’accès pour continuer.",
       "title": "Authentification à deux facteurs",
       "caption": "Saisissez le code à 6 chiffres de votre application d'authentification.",
       "digit": "Chiffre",
@@ -1803,6 +1806,18 @@
       "neverExpiresWarning": "Les nouveaux liens de partage n’expirent jamais.",
       "neverExpiresDescription": "Utilisez cette option avec prudence : les liens inutilisés n’expirent jamais. Révoquez-les manuellement et vérifiez régulièrement lesquels doivent rester actifs.",
       "dismissWarning": "Masquer"
+    },
+    "recovery": {
+      "title": "Codes de récupération",
+      "save": "Enregistrez ces codes maintenant. Chacun est à usage unique.",
+      "replace": "Générer de nouveaux codes",
+      "invalidate": "Tous les anciens codes seront remplacés.",
+      "signIn": "Reconnectez-vous avec une clé d’accès ou un code de votre application d’authentification.",
+      "failed": "La demande a échoué.",
+      "use": "Utiliser un code de récupération",
+      "code": "Code de récupération",
+      "invalid": "Vérifiez vos identifiants et le code de récupération.",
+      "confirmFailed": "Vérifiez le code d’authentification. Si le délai a expiré, recommencez."
     },
     "totp": {
       "adminWarning": "Votre compte dispose de droits administrateur et est insuffisamment protégé car l’authentification à deux facteurs est désactivée.",
@@ -3482,7 +3497,9 @@
     "authenticationPolicy": {
       "title": "Politique de connexion",
       "requireTwoFactor": "Exiger l’authentification à deux facteurs",
-      "enforcementPending": "Cette exigence n’est pas encore appliquée.",
+      "off": "Facultatif",
+      "required": "Obligatoire",
+      "exceptOpenId": "Obligatoire sauf pour OpenID Connect",
       "changeTitle": "Modifier l’exigence d’authentification à deux facteurs ?",
       "sessionRequired": "Pour activer ce réglage, connectez-vous avec une clé d’accès ou un code de votre application d’authentification."
     },

@@ -95,10 +95,13 @@ export const settingsApi = {
   getPublicInfo: (): Promise<PublicServerInfo> =>
     getValidated("server/info", publicServerInfoSchema),
 
-  setTwoFactorRequirement: async (enabled: boolean): Promise<void> => {
+  setTwoFactorRequirement: async (requirement: {
+    enabled: boolean;
+    exemptOpenIdFromTwoFactor: boolean;
+  }): Promise<void> => {
     await httpClient.patch(
       "settings/authentication-policy/require-two-factor",
-      enabled,
+      requirement,
     );
   },
 

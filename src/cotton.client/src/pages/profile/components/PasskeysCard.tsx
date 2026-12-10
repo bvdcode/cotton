@@ -1,3 +1,4 @@
+import { needsRecentFactor } from "@shared/api/recoveryCodesApi";
 import {
   Alert,
   Box,
@@ -32,36 +33,14 @@ import {
   serializeAttestationCredential,
   toCredentialCreationOptions,
 } from "../../../shared/passkeys/webauthn";
-import { resolvePasskeyDisplayName } from "../../../shared/passkeys/passkeyDisplay";
+import {
+  formatPasskeyDateTime,
+  isPasskeyCreationCancelled,
+  resolvePasskeyDisplayName,
+} from "../../../shared/passkeys/passkeyDisplay";
+import { RecoveryCodeSettings } from "./RecoveryCodeSettings";
+import { RecoveryCodesDialog } from "./RecoveryCodesDialog";
 import { ProfileAccordionCard } from "./ProfileAccordionCard";
-
-const passkeyCancellationErrorNames = new Set([
-  "AbortError",
-  "NotAllowedError",
-]);
-
-const isPasskeyCreationCancelled = <T,>(error: T): boolean => {
-  return (
-    typeof DOMException !== "undefined" &&
-    error instanceof DOMException &&
-    passkeyCancellationErrorNames.has(error.name)
-  );
-};
-
-const formatDateTime = (iso: string): string => {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return iso;
-  }
-
-  return new Intl.DateTimeFormat(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-};
 
 const defaultNameKeys: Record<
   PasskeyAuthenticatorKind,
@@ -74,8 +53,13 @@ const defaultNameKeys: Record<
   Device: "passkeys.defaultNames.device",
 };
 
-export const PasskeysCard = () => {
+export const PasskeysCard = ({
+  showRecovery = true,
+}: {
+  showRecovery?: boolean;
+}) => {
   const { t } = useTranslation("profile");
+  const [codes, setCodes] = useState<string[]>([]);
   const theme = useTheme();
   const fullScreenRenameDialog = useMediaQuery(theme.breakpoints.down("sm"));
   const [credentials, setCredentials] = useState<PasskeyCredential[]>([]);
@@ -158,12 +142,18 @@ export const PasskeysCard = () => {
         null,
         serializedCredential,
       );
-      setCredentials((current) => [saved, ...current]);
+      const { recoveryCodes, ...credentialInfo } = saved;
+      setCodes(recoveryCodes ?? []);
+      setCredentials((current) => [credentialInfo, ...current]);
     } catch (caught) {
       setError(
         isPasskeyCreationCancelled(caught)
           ? t("passkeys.errors.cancelled")
-          : t("passkeys.errors.addFailed"),
+          : t(
+              needsRecentFactor(caught)
+                ? "recovery.signIn"
+                : "passkeys.errors.addFailed",
+            ),
       );
     } finally {
       setAdding(false);
@@ -202,8 +192,14 @@ export const PasskeysCard = () => {
       setCredentials((current) =>
         current.filter((credential) => credential.id !== credentialId),
       );
-    } catch {
-      setError(t("passkeys.errors.deleteFailed"));
+    } catch (caught) {
+      setError(
+        t(
+          needsRecentFactor(caught)
+            ? "recovery.signIn"
+            : "passkeys.errors.deleteFailed",
+        ),
+      );
     } finally {
       setDeletingId(null);
     }
@@ -211,6 +207,7 @@ export const PasskeysCard = () => {
 
   return (
     <>
+      <RecoveryCodesDialog codes={codes} onClose={() => setCodes([])} />
       <ProfileAccordionCard
         id="passkeys-header"
         ariaControls="passkeys-content"
@@ -307,10 +304,12 @@ export const PasskeysCard = () => {
                       >
                         {credential.lastUsedAt
                           ? t("passkeys.lastUsed", {
-                              date: formatDateTime(credential.lastUsedAt),
+                              date: formatPasskeyDateTime(
+                                credential.lastUsedAt,
+                              ),
                             })
                           : t("passkeys.created", {
-                              date: formatDateTime(credential.createdAt),
+                              date: formatPasskeyDateTime(credential.createdAt),
                             })}
                       </Typography>
                     </Box>
@@ -347,6 +346,7 @@ export const PasskeysCard = () => {
             </Stack>
           )}
         </Stack>
+        {showRecovery && credentials.length > 0 && <RecoveryCodeSettings />}
       </ProfileAccordionCard>
 
       <Dialog

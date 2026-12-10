@@ -1,4 +1,4 @@
-import { Alert, FormControlLabel, Switch } from "@mui/material";
+import { Alert, MenuItem, TextField } from "@mui/material";
 import { useMutation } from "@tanstack/react-query";
 import { useConfirm } from "material-ui-confirm";
 import { useEffect, useState } from "react";
@@ -8,10 +8,15 @@ import { settingsApi } from "../../../shared/api/settingsApi";
 import { useServerInfoStore } from "../../../shared/store/serverInfoStore";
 import { SettingsSection } from "../settings/SettingsSection";
 
+const options = ["off", "required", "exceptOpenId"] as const;
+
 export const TwoFactorRequirementSettings = () => {
   const { t } = useTranslation("admin");
   const confirm = useConfirm();
   const enabled = useServerInfoStore((state) => state.data?.requireTwoFactor);
+  const exemptOpenId = useServerInfoStore(
+    (state) => state.data?.exemptOpenIdFromTwoFactor,
+  );
   const loading = useServerInfoStore((state) => state.loading);
   const error = useServerInfoStore((state) => state.error);
   const fetchServerInfo = useServerInfoStore((state) => state.fetchServerInfo);
@@ -22,13 +27,13 @@ export const TwoFactorRequirementSettings = () => {
   }, [fetchServerInfo]);
 
   const save = useMutation({
-    mutationFn: (value: boolean) => settingsApi.setTwoFactorRequirement(value),
+    mutationFn: settingsApi.setTwoFactorRequirement,
     onSuccess: () => fetchServerInfo({ force: true }),
   });
   const sessionRequired =
     isAxiosError<{ code?: string }>(save.error) &&
     save.error.response?.data?.code === "two_factor_session_required";
-  const change = async (next: boolean) => {
+  const change = async (next: string) => {
     setConfirming(true);
     save.reset();
     try {
@@ -37,7 +42,10 @@ export const TwoFactorRequirementSettings = () => {
         confirmationText: t("settings.actions.save"),
       });
       if (confirmed) {
-        save.mutate(next);
+        save.mutate({
+          enabled: next !== "off",
+          exemptOpenIdFromTwoFactor: next === "exceptOpenId",
+        });
       }
     } finally {
       setConfirming(false);
@@ -53,23 +61,23 @@ export const TwoFactorRequirementSettings = () => {
       title={t("authenticationPolicy.title")}
       status={save.isPending ? "saving" : loading ? "loading" : "idle"}
     >
-      <FormControlLabel
+      <TextField
+        select
+        size="small"
+        fullWidth
         label={t("authenticationPolicy.requireTwoFactor")}
-        control={
-          <Switch
-            checked={enabled === true}
-            disabled={
-              enabled === undefined || loading || confirming || save.isPending
-            }
-            onChange={(_, checked) => void change(checked)}
-          />
+        value={enabled ? (exemptOpenId ? "exceptOpenId" : "required") : "off"}
+        disabled={
+          enabled === undefined || loading || confirming || save.isPending
         }
-      />
-      {enabled === true && (
-        <Alert severity="info">
-          {t("authenticationPolicy.enforcementPending")}
-        </Alert>
-      )}
+        onChange={(event) => void change(event.target.value)}
+      >
+        {options.map((option) => (
+          <MenuItem value={option} key={option}>
+            {t(`authenticationPolicy.${option}`)}
+          </MenuItem>
+        ))}
+      </TextField>
       {error && (
         <Alert severity="error">{t("settings.errors.loadFailed")}</Alert>
       )}

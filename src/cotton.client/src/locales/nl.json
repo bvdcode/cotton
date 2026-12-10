@@ -1665,6 +1665,9 @@
     "passwordLabel": "Wachtwoord",
     "rememberMe": "Dit apparaat vertrouwen",
     "twoFactor": {
+      "setupTitle": "Stel een tweede factor in",
+      "verifyTitle": "Bevestig je aanmelding",
+      "setupRequired": "Stel een authenticator-app of passkey in om door te gaan.",
       "title": "Tweestapsverificatie",
       "caption": "Voer de 6-cijferige code uit uw authenticator-app in.",
       "digit": "Cijfer",
@@ -1802,6 +1805,18 @@
       "neverExpiresWarning": "Nieuwe deellinks verlopen nooit.",
       "neverExpiresDescription": "Gebruik deze optie zorgvuldig: ongebruikte links verlopen nooit. Trek links handmatig in en controleer regelmatig welke actief moeten blijven.",
       "dismissWarning": "Verbergen"
+    },
+    "recovery": {
+      "title": "Herstelcodes",
+      "save": "Bewaar deze codes nu. Elke code werkt één keer.",
+      "replace": "Nieuwe herstelcodes maken",
+      "invalidate": "Alle eerdere herstelcodes worden vervangen.",
+      "signIn": "Meld je opnieuw aan met een passkey of een code uit je authenticator-app.",
+      "failed": "Het verzoek is mislukt.",
+      "use": "Een herstelcode gebruiken",
+      "code": "Herstelcode",
+      "invalid": "Controleer je inloggegevens en herstelcode.",
+      "confirmFailed": "Controleer de authenticatiecode. Begin opnieuw als de tijd is verstreken."
     },
     "totp": {
       "adminWarning": "Uw account heeft beheerdersrechten en is onvoldoende beveiligd omdat tweefactorauthenticatie is uitgeschakeld.",
@@ -3483,7 +3498,9 @@
     "authenticationPolicy": {
       "title": "Aanmeldbeleid",
       "requireTwoFactor": "Tweefactorauthenticatie verplichten",
-      "enforcementPending": "De vereiste wordt nog niet afgedwongen.",
+      "off": "Optioneel",
+      "required": "Verplicht",
+      "exceptOpenId": "Verplicht behalve voor OpenID Connect",
       "changeTitle": "Vereiste voor tweefactorauthenticatie wijzigen?",
       "sessionRequired": "Meld je aan met een passkey of een code uit je authenticator-app om deze instelling in te schakelen."
     },

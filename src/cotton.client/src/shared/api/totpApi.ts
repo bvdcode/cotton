@@ -19,9 +19,13 @@ export const totpApi = {
     return response.data;
   },
 
-  confirm: async (twoFactorCode: string): Promise<void> => {
+  confirm: async (twoFactorCode: string): Promise<string[]> => {
     const request: ConfirmTotpRequest = { twoFactorCode };
-    await httpClient.post("auth/totp/confirm", request);
+    const { data } = await httpClient.post<string[] | null>(
+      "auth/totp/confirm",
+      request,
+    );
+    return Array.isArray(data) ? data : [];
   },
 
   disable: async (password: string): Promise<void> => {

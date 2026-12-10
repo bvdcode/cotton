@@ -6,9 +6,11 @@ import {
   type FormEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "@shared/ui/notifications";
 import { useAuth } from "@features/auth";
+import { getSafeAuthReturnPath } from "@shared/utils/authReturnPath";
+import { readStringProperty } from "@shared/utils/typeGuards";
 import { authApi } from "@shared/api/authApi";
 import { passkeysApi } from "@shared/api/passkeysApi";
 import {
@@ -63,6 +65,10 @@ export const useLoginForm = ({
   disabled = false,
 }: UseLoginFormOptions = {}): UseLoginFormResult => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnPath = getSafeAuthReturnPath(
+    readStringProperty(location.state, "from") ?? "/",
+  );
   const { t } = useTranslation("login");
   const { setAuthenticated } = useAuth();
   const [searchParams] = useSearchParams();
@@ -135,9 +141,13 @@ export const useLoginForm = ({
       });
 
       setAuthenticated(true, user);
-      navigate("/");
+      navigate(returnPath);
     } catch (e) {
-      if (isAxiosError(e)) {
+      if (isAxiosError<{ code?: string }>(e)) {
+        if (e.response?.data?.code === "sign_in_factor_required") {
+          navigate("/login/factor", { state: location.state });
+          return;
+        }
         const status = e.response?.status;
         const serverMessage = getApiErrorMessage(e) ?? undefined;
         const hint = tryGetTwoFactorHint({ status, serverMessage });
@@ -176,9 +186,11 @@ export const useLoginForm = ({
     password,
     trustDevice,
     initialDemoCredentials,
+    location.state,
     t,
     showToast,
     setAuthenticated,
+    returnPath,
     navigate,
     disabled,
   ]);
@@ -219,7 +231,7 @@ export const useLoginForm = ({
       );
 
       setAuthenticated(true, user);
-      navigate("/");
+      navigate(returnPath);
     } catch (e) {
       if (isAxiosError(e) && hasApiErrorToastBeenDispatched(e)) {
         return;
@@ -235,6 +247,7 @@ export const useLoginForm = ({
     t,
     showToast,
     setAuthenticated,
+    returnPath,
     navigate,
     disabled,
   ]);
