@@ -134,6 +134,9 @@ namespace Cotton.Server.Handlers.Users
             await _dbContext.DownloadTokens.DeleteDownloadTokensForUserAsync(userId, cancellationToken);
             List<RoutineRun> runs = await _dbContext.RoutineRuns
                 .Where(x => x.Routine.OwnerId == userId).ToListAsync(cancellationToken);
+            List<UserRecoveryCode> codes = await _dbContext.UserRecoveryCodes
+                .Where(code => code.UserId == userId).ToListAsync(cancellationToken);
+            _dbContext.UserRecoveryCodes.RemoveRange(codes);
             _dbContext.RoutineRuns.RemoveRange(runs);
             await _dbContext.SaveChangesAsync(cancellationToken);
             List<Routine> routines = await _dbContext.Routines

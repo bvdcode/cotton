@@ -14,6 +14,7 @@ namespace Cotton.Database.Integrity
         [
             typeof(User),
             typeof(Routine),
+            typeof(UserRecoveryCode),
             typeof(UserPasskeyCredential),
             typeof(OidcProvider),
             typeof(UserExternalIdentity),

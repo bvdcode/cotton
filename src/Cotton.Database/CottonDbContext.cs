@@ -60,6 +60,8 @@ namespace Cotton.Database
         /// </summary>
         public DbSet<ChunkOwnership> ChunkOwnerships => Set<ChunkOwnership>();
 
+        public DbSet<UserRecoveryCode> UserRecoveryCodes => Set<UserRecoveryCode>();
+
         public DbSet<UserPasskeyCredential> UserPasskeyCredentials => Set<UserPasskeyCredential>();
 
         public DbSet<OidcProvider> OidcProviders => Set<OidcProvider>();
