@@ -4,6 +4,7 @@
 using Cotton.Auth;
 using Cotton.Database.Models;
 using Cotton.Server.Abstractions;
+using Cotton.Server.Auth;
 using Cotton.Server.Extensions;
 using Cotton.Server.Models.Results;
 using Cotton.Server.Models.Dto;
@@ -27,6 +28,7 @@ namespace Cotton.Server.Handlers.Auth
         IPasswordHashService hasher,
         INotificationsProvider notifications,
         IGeoLookupService geoLookup,
+        InstanceAuthenticationPolicy policy,
         AuthSessionIssuer sessionIssuer)
         : IRequestHandler<LoginWithPasswordRequest, ActionResult<AuthSessionResponseDto>>
     {
@@ -49,6 +51,13 @@ namespace Cotton.Server.Handlers.Auth
                     "Invalid username or password", "unauthorized");
             }
 
+            AuthType method = user.IsTotpEnabled ? AuthType.TimeBasedOneTimePassword : AuthType.Credentials;
+            if (!await policy.AllowsAsync(method, cancellationToken))
+            {
+                return new ApiProblemResult(StatusCodes.Status403Forbidden,
+                    "This sign-in method does not meet the server authentication policy.", "authentication_policy");
+            }
+
             string? totpError = await mediator.Send(new ValidateLoginTotpRequest(
                 user, credentials.TwoFactorCode, request.ClientIpAddress, request.UserAgent), cancellationToken);
             if (totpError is not null)
@@ -57,7 +66,7 @@ namespace Cotton.Server.Handlers.Auth
             }
 
             return await sessionIssuer.SignInAsync(user, credentials.TrustDevice,
-                AuthType.Credentials, cancellationToken);
+                method, cancellationToken);
         }
     }
 }

@@ -32,6 +32,15 @@ namespace Cotton.Server.Auth
                 .GetRequiredService<SessionAccessTokenRevocationStore>();
             try
             {
+                ISessionAuthenticationPolicy policy = context.HttpContext.RequestServices
+                    .GetRequiredService<ISessionAuthenticationPolicy>();
+                if (!await policy.AllowsAsync(InstanceAuthenticationPolicy.GetSessionMethod(context.Principal),
+                    context.HttpContext.RequestAborted))
+                {
+                    context.Fail("Session does not meet the server authentication policy.");
+                    return;
+                }
+
                 bool isRevoked = await revocations.IsRevokedAsync(
                     userId,
                     sessionId,

@@ -3,8 +3,10 @@
 
 using Cotton.Database;
 using Cotton.Database.Models;
+using Cotton.Database.Models.Enums;
 using Cotton.Localization;
 using Cotton.Server.Abstractions;
+using Cotton.Server.Auth;
 using Cotton.Server.Extensions;
 using Cotton.Server.Providers;
 using Cotton.Server.Services;
@@ -15,6 +17,7 @@ using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using System.Data;
 
 namespace Cotton.Server.Handlers.Users
 {
@@ -36,6 +39,7 @@ namespace Cotton.Server.Handlers.Users
         IDatabaseIntegrityVerifier _integrity,
         INotificationsProvider _notifications,
         SettingsProvider _settings,
+        InstanceAuthenticationPolicy _policy,
         ILogger<ConfirmPasswordResetRequestHandler> _logger) : IRequestHandler<ConfirmPasswordResetRequest>
     {
         private static readonly TimeSpan TokenExpiration = TimeSpan.FromHours(1);
@@ -67,15 +71,18 @@ namespace Cotton.Server.Handlers.Users
                 throw new BadRequestException<User>("Token has expired");
             }
 
-            await using IDbContextTransaction tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+            await using IDbContextTransaction tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 
             user.PasswordPhc = _hasher.Hash(request.NewPassword);
             user.PasswordResetToken = null;
             user.PasswordResetTokenSentAt = null;
 
-            user.IsTotpEnabled = false;
-            user.TotpSecretEncrypted = null;
-            user.TotpEnabledAt = null;
+            if (await _policy.GetAsync(cancellationToken) == AuthenticationPolicy.Optional)
+            {
+                user.IsTotpEnabled = false;
+                user.TotpSecretEncrypted = null;
+                user.TotpEnabledAt = null;
+            }
             user.TotpFailedAttempts = 0;
 
             await _dbContext.SaveChangesAsync(cancellationToken);

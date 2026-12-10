@@ -3,6 +3,7 @@
 
 using Cotton.Database;
 using Cotton.Database.Models;
+using Cotton.Server.Auth;
 using Cotton.Server.Models.Dto;
 using Cotton.Server.Services.DatabaseIntegrity;
 using Cotton.Server.Services.Passkeys;
@@ -27,6 +28,8 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
         IMemoryCache _cache,
         IPasskeyServerFactory _factory,
         IDatabaseIntegrityVerifier _integrity,
+        InstanceAuthenticationPolicy _policy,
+        HardwarePasskeyPolicy _hardware,
         AuthSessionIssuer _sessionIssuer,
         ILogger<FinishPasskeySignInRequestHandler> _logger)
         : IRequestHandler<FinishPasskeySignInRequest, ActionResult<AuthSessionResponseDto>>
@@ -82,12 +85,19 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
                 return new ApiProblemResult(StatusCodes.Status401Unauthorized, "Invalid passkey", "unauthorized");
             }
 
+            AuthType method = _hardware.Accepts(credential) ? AuthType.Fido2 : AuthType.WebAuthn;
+            if (!await _policy.AllowsAsync(method, ct))
+            {
+                return new ApiProblemResult(StatusCodes.Status403Forbidden,
+                    "This server requires an approved hardware security key.", "authentication_policy");
+            }
+
             credential.SignatureCounter = result.SignatureCounter;
             credential.IsBackedUp = result.IsBackedUp;
             credential.LastUsedAt = DateTime.UtcNow;
             await _dbContext.SaveChangesAsync(ct);
 
-            return await _sessionIssuer.SignInAsync(credential.User, request.TrustDevice, AuthType.Passkey, ct);
+            return await _sessionIssuer.SignInAsync(credential.User, request.TrustDevice, method, ct);
         }
     }
 }

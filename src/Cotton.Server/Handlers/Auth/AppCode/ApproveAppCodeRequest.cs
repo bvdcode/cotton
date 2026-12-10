@@ -23,7 +23,7 @@ using System.Net;
 
 namespace Cotton.Server.Handlers.Auth.AppCode
 {
-    public record ApproveAppCodeRequest(Guid Id, Guid UserId) : IRequest;
+    public record ApproveAppCodeRequest(Guid Id, Guid UserId, AuthType AuthenticationMethod) : IRequest;
 
     public class ApproveAppCodeRequestHandler(
         CottonDbContext dbContext,
@@ -47,10 +47,11 @@ namespace Cotton.Server.Handlers.Auth.AppCode
                 integrity.RequireValid(dbContext, user, "oauth.app-code.approve-user");
 
                 (ExtendedRefreshToken dbToken, string refreshToken) = await sessionIssuer
-                    .CreateRefreshTokenAsync(user, trustDevice: true, AuthType.Credentials);
+                    .CreateRefreshTokenAsync(user, trustDevice: true, request.AuthenticationMethod,
+                        cancellationToken: cancellationToken);
                 await ApplyApplicationSessionMetadataAsync(dbToken, state, cancellationToken);
 
-                string accessToken = sessionIssuer.CreateAccessToken(user, dbToken.SessionId!);
+                string accessToken = sessionIssuer.CreateAccessToken(user, dbToken.SessionId!, dbToken.AuthType);
                 await dbContext.RefreshTokens.AddAsync(dbToken, cancellationToken);
                 await dbContext.SaveChangesAsync(cancellationToken);
 
