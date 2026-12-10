@@ -166,64 +166,64 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
-        public async Task EnterProbeManifestAsync_SerializesSameManifestWithoutBlockingOthers()
+        public async Task EnterManifestAsync_SerializesSameManifestWithoutBlockingOthers()
         {
             HlsTranscodeCoordinator coordinator = CreateCoordinator();
             Guid manifestId = Guid.NewGuid();
             Task<IAsyncDisposable> sameManifest;
 
             await using (IAsyncDisposable first =
-                await coordinator.EnterProbeManifestAsync(manifestId, CancellationToken.None))
+                await coordinator.EnterManifestAsync(manifestId, CancellationToken.None))
             {
                 sameManifest = coordinator
-                    .EnterProbeManifestAsync(manifestId, CancellationToken.None)
+                    .EnterManifestAsync(manifestId, CancellationToken.None)
                     .AsTask();
                 await using IAsyncDisposable otherManifest =
-                    await coordinator.EnterProbeManifestAsync(Guid.NewGuid(), CancellationToken.None);
+                    await coordinator.EnterManifestAsync(Guid.NewGuid(), CancellationToken.None);
 
                 Assert.Multiple(() =>
                 {
                     Assert.That(sameManifest.IsCompleted, Is.False);
-                    Assert.That(coordinator.ProbeManifestGateCount, Is.EqualTo(2));
+                    Assert.That(coordinator.ManifestGateCount, Is.EqualTo(2));
                 });
             }
 
             await using (IAsyncDisposable admitted =
                 await sameManifest.WaitAsync(TimeSpan.FromSeconds(1)))
             {
-                Assert.That(coordinator.ProbeManifestGateCount, Is.EqualTo(1));
+                Assert.That(coordinator.ManifestGateCount, Is.EqualTo(1));
             }
 
-            Assert.That(coordinator.ProbeManifestGateCount, Is.Zero);
+            Assert.That(coordinator.ManifestGateCount, Is.Zero);
         }
 
         [Test]
-        public async Task EnterProbeManifestAsync_CancelledWaiterDoesNotPoisonManifest()
+        public async Task EnterManifestAsync_CancelledWaiterDoesNotPoisonManifest()
         {
             HlsTranscodeCoordinator coordinator = CreateCoordinator();
             Guid manifestId = Guid.NewGuid();
             using CancellationTokenSource cancellation = new();
 
             await using (IAsyncDisposable first =
-                await coordinator.EnterProbeManifestAsync(manifestId, CancellationToken.None))
+                await coordinator.EnterManifestAsync(manifestId, CancellationToken.None))
             {
                 Task<IAsyncDisposable> cancelled = coordinator
-                    .EnterProbeManifestAsync(manifestId, cancellation.Token)
+                    .EnterManifestAsync(manifestId, cancellation.Token)
                     .AsTask();
                 await cancellation.CancelAsync();
 
                 await Assert.CatchAsync<OperationCanceledException>(
                     async () => await cancelled.WaitAsync(TimeSpan.FromSeconds(1)));
-                Assert.That(coordinator.ProbeManifestGateCount, Is.EqualTo(1));
+                Assert.That(coordinator.ManifestGateCount, Is.EqualTo(1));
             }
 
             await using (IAsyncDisposable admitted =
-                await coordinator.EnterProbeManifestAsync(manifestId, CancellationToken.None))
+                await coordinator.EnterManifestAsync(manifestId, CancellationToken.None))
             {
-                Assert.That(coordinator.ProbeManifestGateCount, Is.EqualTo(1));
+                Assert.That(coordinator.ManifestGateCount, Is.EqualTo(1));
             }
 
-            Assert.That(coordinator.ProbeManifestGateCount, Is.Zero);
+            Assert.That(coordinator.ManifestGateCount, Is.Zero);
         }
 
         private static HlsTranscodeCoordinator CreateCoordinator(

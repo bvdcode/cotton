@@ -1,7 +1,10 @@
-﻿// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Server.Services;
+using Cotton.Server.Services.FileMetadata;
+using Mediana.Core.Video;
+using System.Globalization;
 using NUnit.Framework;
 
 namespace Cotton.Server.IntegrationTests
@@ -10,114 +13,57 @@ namespace Cotton.Server.IntegrationTests
     {
         [TestCase("source", HlsRendition.Source)]
         [TestCase("Source", HlsRendition.Source)]
-        [TestCase("ORIGINAL", HlsRendition.Source)]
+        [TestCase("ORIGINAL", HlsRendition.Original)]
         [TestCase("high", HlsRendition.High)]
         [TestCase("medium", HlsRendition.Medium)]
         [TestCase("med", HlsRendition.Medium)]
         [TestCase("low", HlsRendition.Low)]
-        [TestCase(null, HlsRendition.Source)]
-        [TestCase("", HlsRendition.Source)]
-        [TestCase("garbage", HlsRendition.Source)]
-        public void Parse_NormalizesKnownAliases(string? input, HlsRendition expected)
+        [TestCase(null, null)]
+        [TestCase("", null)]
+        [TestCase("garbage", null)]
+        public void Parse_NormalizesKnownAliases(string? input, HlsRendition? expected)
         {
             Assert.That(HlsRenditionProfile.Parse(input), Is.EqualTo(expected));
         }
 
-        [TestCase(HlsRendition.Source)]
-        [TestCase(HlsRendition.High)]
-        [TestCase(HlsRendition.Medium)]
-        [TestCase(HlsRendition.Low)]
-        public void Plan_WithoutProbeInfo_UsesBrowserCompatibleCodecs(HlsRendition rendition)
+        [TestCase(HlsRendition.Low, 854, 480, 96_000)]
+        [TestCase(HlsRendition.Medium, 1280, 720, 128_000)]
+        [TestCase(HlsRendition.High, 1920, 1080, 192_000)]
+        [TestCase(HlsRendition.Source, null, null, 192_000)]
+        public void Plan_UsesExpectedDimensionsAndAudioBitrate(
+            HlsRendition rendition, int? expectedWidth, int? expectedHeight, int expectedAudioBitRate)
         {
             HlsRenditionProfile.EncoderPlan plan = HlsRenditionProfile.Plan(rendition);
 
             Assert.Multiple(() =>
             {
-                Assert.That(plan.IsStreamCopy, Is.False);
-                Assert.That(plan.VideoCodecArgs, Does.Contain("libx264"));
-                Assert.That(plan.VideoCodecArgs, Does.Not.Contain("-c:v copy"));
-                Assert.That(plan.AudioCodecArgs, Does.Contain("-c:a aac"));
-                Assert.That(plan.AudioCodecArgs, Does.Not.Contain("-c:a copy"));
+                Assert.That(plan.MaximumWidth, Is.EqualTo(expectedWidth));
+                Assert.That(plan.MaximumHeight, Is.EqualTo(expectedHeight));
+                Assert.That(plan.AudioBitRate, Is.EqualTo(expectedAudioBitRate));
             });
         }
 
-        [TestCase("h264", "aac")]
-        [TestCase("H264", "AAC")]
-        [TestCase("h264", "mp3")]
-        public void Plan_Source_StreamCopiesH264WhenAudioIsCompatible(
-            string videoCodec,
-            string? audioCodec)
+        [TestCase(HlsRendition.Source, 64, 48, 30, true)]
+        [TestCase(HlsRendition.Source, 5472, 3648, 12, false)]
+        [TestCase(HlsRendition.Source, null, null, 30, false)]
+        [TestCase(HlsRendition.Source, 64, 48, null, false)]
+        [TestCase(HlsRendition.High, 5472, 3648, 12, true)]
+        [TestCase(HlsRendition.High, 5472, 3648, 60, false)]
+        [TestCase(HlsRendition.High, null, null, null, true)]
+        [TestCase(HlsRendition.Medium, 5472, 3648, 60, true)]
+        [TestCase(HlsRendition.Low, 5472, 3648, 120, true)]
+        public void CanAdvertise_RespectsKnownGeometryAndCadence(
+            HlsRendition rendition, int? width, int? height, int? framesPerSecond, bool expected)
         {
-            HlsRenditionProfile.EncoderPlan plan = HlsRenditionProfile.Plan(HlsRendition.Source, videoCodec, audioCodec);
-
-            Assert.Multiple(() =>
+            Dictionary<string, string> metadata = new()
             {
-                Assert.That(plan.IsStreamCopy, Is.True);
-                Assert.That(plan.VideoCodecArgs, Does.Contain("-c:v copy"));
-                Assert.That(plan.VideoCodecArgs, Does.Contain("h264_mp4toannexb"));
-                Assert.That(plan.AudioCodecArgs, Is.EqualTo("-c:a copy"));
-            });
-        }
+                [FileContentMetadataKeys.MediaWidth] = width?.ToString(CultureInfo.InvariantCulture) ?? "",
+                [FileContentMetadataKeys.MediaHeight] = height?.ToString(CultureInfo.InvariantCulture) ?? "",
+            };
 
-        [TestCase("hevc", "aac")]
-        [TestCase("h264", "opus")]
-        [TestCase("h264", null)]
-        [TestCase("vp9", "aac")]
-        [TestCase(null, "aac")]
-        public void Plan_Source_ReencodesWhenStreamCopyWouldBeRisky(
-            string? videoCodec,
-            string? audioCodec)
-        {
-            HlsRenditionProfile.EncoderPlan plan = HlsRenditionProfile.Plan(HlsRendition.Source, videoCodec, audioCodec);
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(plan.IsStreamCopy, Is.False);
-                Assert.That(plan.VideoCodecArgs, Does.Contain("libx264"));
-                Assert.That(plan.AudioCodecArgs, Does.Contain("-c:a aac"));
-            });
-        }
-
-        [Test]
-        public void Plan_NonSourceRenditionsAlwaysReencode()
-        {
-            HlsRenditionProfile.EncoderPlan plan = HlsRenditionProfile.Plan(HlsRendition.Medium, "h264", "aac");
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(plan.IsStreamCopy, Is.False);
-                Assert.That(plan.VideoCodecArgs, Does.Contain("libx264"));
-                Assert.That(plan.AudioCodecArgs, Does.Contain("-c:a aac"));
-            });
-        }
-
-        [Test]
-        public void Plan_Source_KeepsOriginalResolution()
-        {
-            HlsRenditionProfile.EncoderPlan plan = HlsRenditionProfile.Plan(HlsRendition.Source);
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(plan.VideoCodecArgs, Does.Contain("crf 20"));
-                Assert.That(plan.VideoCodecArgs, Does.Not.Contain("-vf"));
-            });
-        }
-
-        [TestCase(HlsRendition.Low, "854", "96k")]
-        [TestCase(HlsRendition.Medium, "1280", "128k")]
-        [TestCase(HlsRendition.High, "1920", "192k")]
-        public void Plan_QualityTiersApplyExpectedScaleAndAudioBitrate(
-            HlsRendition rendition,
-            string expectedWidth,
-            string expectedAudioBitrate)
-        {
-            HlsRenditionProfile.EncoderPlan plan = HlsRenditionProfile.Plan(rendition);
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(plan.VideoCodecArgs, Does.Contain($"min({expectedWidth}"));
-                Assert.That(plan.AudioCodecArgs, Does.Contain(expectedAudioBitrate));
-            });
+            FrameRate? frameRate = framesPerSecond is int rate ? new FrameRate(rate, 1) : null;
+            Assert.That(HlsRenditionProfile.CanAdvertise(rendition, frameRate, metadata),
+                Is.EqualTo(expected));
         }
     }
 }
