@@ -3052,7 +3052,7 @@
       "notificationsSettings": "Benachrichtigungen",
       "databaseBackup": "Datenbanksicherung",
       "storageStatistics": "Speicherstatistiken",
-      "securityDiagnostics": "Sicherheitsprüfung",
+      "securityDiagnostics": "Anmeldung und Diagnose",
       "identityProviders": "Identitätsanbieter"
     },
     "roles": {
@@ -3475,6 +3475,13 @@
         "triggerGcFailed": "Müllsammler konnte nicht gestartet werden."
       }
     },
+    "authenticationPolicy": {
+      "title": "Anmelderichtlinie",
+      "requireTwoFactor": "Zwei-Faktor-Authentifizierung verlangen",
+      "enforcementPending": "Die Anforderung wird noch nicht durchgesetzt.",
+      "changeTitle": "Zwei-Faktor-Anforderung ändern?",
+      "sessionRequired": "Melde dich mit einem Passkey oder einem Code aus deiner Authenticator-App an, um diese Einstellung zu aktivieren."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Vertrauenswürdiger Proxy",
@@ -3482,7 +3489,7 @@
         "fix": "Unter Allgemeine Einstellungen für eine direkte Bereitstellung Ohne Proxy wählen oder Automatisch verwenden bzw. die Adresse des unmittelbar verbundenen Proxys eingeben und anschließend prüfen und speichern. Ein Proxy muss Client-Forwarding-Header überschreiben.",
         "passed": "Der Vertrauensmodus für Clientadressen ist ausdrücklich konfiguriert"
       },
-      "title": "Sicherheitsprüfung",
+      "title": "Anmeldung und Diagnose",
       "description": "Serverseitige Prüfungen für Kontohygiene, Master-Key-Handhabung und Speicherexposition des Prozesses.",
       "errors": {
         "loadFailed": "Sicherheitsdiagnose konnte nicht geladen werden."

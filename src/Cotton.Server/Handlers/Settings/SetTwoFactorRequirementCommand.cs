@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
+
+using Cotton.Database.Models.Enums;
+using Cotton.Server.Models.Results;
+using Cotton.Server.Providers;
+using EasyExtensions.Mediator;
+using EasyExtensions.Mediator.Contracts;
+using EasyExtensions.Models.Enums;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Cotton.Server.Handlers.Settings
+{
+    public record SetTwoFactorRequirementCommand(bool Enabled, string? AuthenticationMethod, string BaseUrl) : IRequest<ActionResult>;
+
+    public class SetTwoFactorRequirementCommandHandler(SettingsProvider settings)
+        : IRequestHandler<SetTwoFactorRequirementCommand, ActionResult>
+    {
+        public async Task<ActionResult> Handle(SetTwoFactorRequirementCommand request, CancellationToken cancellationToken)
+        {
+            if (request.Enabled && request.AuthenticationMethod is not (nameof(AuthType.TimeBasedOneTimePassword) or nameof(AuthType.Passkey)))
+            {
+                return new ApiProblemResult(StatusCodes.Status403Forbidden,
+                    "Sign in with a passkey or an authenticator code to enable this setting.", "two_factor_session_required");
+            }
+
+            await settings.UpdateSettingsAsync(current =>
+            {
+                if (!request.Enabled)
+                {
+                    current.AuthenticationPolicy = AuthenticationPolicy.Optional;
+                }
+                else if (current.AuthenticationPolicy == AuthenticationPolicy.Optional)
+                {
+                    current.AuthenticationPolicy = AuthenticationPolicy.RequireTwoFactor;
+                }
+            }, request.BaseUrl, cancellationToken);
+            return new NoContentResult();
+        }
+    }
+}

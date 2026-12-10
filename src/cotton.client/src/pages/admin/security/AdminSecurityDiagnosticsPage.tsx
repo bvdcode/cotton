@@ -18,6 +18,7 @@ import {
   SecurityScoreSummary,
 } from "./SecurityDiagnosticsStatus";
 import { SecurityRiskSection } from "./SecurityRiskSection";
+import { TwoFactorRequirementSettings } from "./TwoFactorRequirementSettings";
 
 interface SecurityDiagnosticsContentProps {
   diagnostics: SecurityDiagnosticsDto;
@@ -61,6 +62,8 @@ export const AdminSecurityDiagnosticsPage = () => {
           title={t("securityDiagnostics.title")}
           description={t("securityDiagnostics.description")}
         />
+
+        <TwoFactorRequirementSettings />
 
         {diagnosticsQuery.isPending && (
           <Stack spacing={1.5}>

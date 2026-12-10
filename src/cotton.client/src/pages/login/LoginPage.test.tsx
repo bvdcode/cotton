@@ -26,6 +26,7 @@ it.each([
     loaded: true,
     data: {
       canCreateInitialAdmin: firstRun,
+      requireTwoFactor: false,
       isPublicInstance: false,
       instanceIdHash: "test-instance",
       product: "Cotton",

@@ -1,6 +1,7 @@
 ﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Database.Models.Enums;
 using Cotton.Models;
 using Cotton.Server.Handlers.Server;
 using Cotton.Server.Jobs;
@@ -36,11 +37,12 @@ namespace Cotton.Server.Controllers
         [HttpGet("info")]
         public async Task<IActionResult> GetServerInfo()
         {
-            string instanceIdHash = _settings.GetServerSettings().GetInstanceIdHash();
+            ServerSettingsSnapshot settings = _settings.GetServerSettings();
             bool serverHasUsers = await _settings.ServerHasUsersAsync();
             return Ok(new PublicServerInfo()
             {
-                InstanceIdHash = instanceIdHash,
+                InstanceIdHash = settings.GetInstanceIdHash(),
+                RequireTwoFactor = settings.AuthenticationPolicy is AuthenticationPolicy.RequireTwoFactor or AuthenticationPolicy.RequireHardwareKey,
                 CanCreateInitialAdmin = !Constants.IsPublicInstance && !serverHasUsers,
                 IsPublicInstance = Constants.IsPublicInstance,
                 Product = Constants.ProductName,

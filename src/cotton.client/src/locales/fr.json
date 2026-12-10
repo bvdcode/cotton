@@ -3056,7 +3056,7 @@
       "notificationsSettings": "Notifications",
       "databaseBackup": "Sauvegarde de la base de données",
       "storageStatistics": "Statistiques de stockage",
-      "securityDiagnostics": "Audit de sécurité",
+      "securityDiagnostics": "Connexion et diagnostic",
       "identityProviders": "Fournisseurs d’identité"
     },
     "roles": {
@@ -3479,6 +3479,13 @@
         "triggerGcFailed": "Échec du déclenchement du ramasse-miettes."
       }
     },
+    "authenticationPolicy": {
+      "title": "Politique de connexion",
+      "requireTwoFactor": "Exiger l’authentification à deux facteurs",
+      "enforcementPending": "Cette exigence n’est pas encore appliquée.",
+      "changeTitle": "Modifier l’exigence d’authentification à deux facteurs ?",
+      "sessionRequired": "Pour activer ce réglage, connectez-vous avec une clé d’accès ou un code de votre application d’authentification."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Proxy de confiance",
@@ -3486,7 +3493,7 @@
         "fix": "Dans les paramètres généraux, choisissez Sans proxy pour un déploiement direct, ou utilisez Auto ou saisissez l’adresse du proxy directement connecté, puis vérifiez et enregistrez. Le proxy doit remplacer les en-têtes transmis par le client.",
         "passed": "Le mode de confiance de l’adresse client est explicitement configuré"
       },
-      "title": "Audit de sécurité",
+      "title": "Connexion et diagnostic",
       "description": "Vérifications côté serveur pour l'hygiène des comptes, la gestion de la clé maître et l'exposition de la mémoire des processus.",
       "errors": {
         "loadFailed": "Échec du chargement du diagnostic de sécurité."

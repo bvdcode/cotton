@@ -3058,7 +3058,7 @@
       "notificationsSettings": "Notifiche",
       "databaseBackup": "Backup del database",
       "storageStatistics": "Statistiche di archiviazione",
-      "securityDiagnostics": "Controllo della sicurezza",
+      "securityDiagnostics": "Accesso e diagnostica",
       "identityProviders": "Provider di identità"
     },
     "roles": {
@@ -3481,6 +3481,13 @@
         "triggerGcFailed": "Impossibile avviare il garbage collector."
       }
     },
+    "authenticationPolicy": {
+      "title": "Criteri di accesso",
+      "requireTwoFactor": "Richiedi l’autenticazione a due fattori",
+      "enforcementPending": "Il requisito non è ancora applicato.",
+      "changeTitle": "Modificare il requisito di autenticazione a due fattori?",
+      "sessionRequired": "Per attivare questa impostazione, accedi con una passkey o con un codice della tua app di autenticazione."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Proxy attendibile",
@@ -3488,7 +3495,7 @@
         "fix": "Nelle impostazioni generali scegli Senza proxy per una distribuzione diretta, oppure usa Auto o inserisci l’indirizzo del proxy collegato direttamente, quindi verifica e salva. Il proxy deve sovrascrivere gli header di inoltro inviati dal client.",
         "passed": "La modalità di attendibilità dell’indirizzo client è configurata esplicitamente"
       },
-      "title": "Controllo della sicurezza",
+      "title": "Accesso e diagnostica",
       "description": "Controlli lato server per l'igiene degli account, la gestione della chiave master e l'esposizione della memoria del processo.",
       "errors": {
         "loadFailed": "Impossibile caricare la diagnostica di sicurezza."

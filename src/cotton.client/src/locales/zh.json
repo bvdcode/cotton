@@ -3065,7 +3065,7 @@
       "notificationsSettings": "通知",
       "databaseBackup": "数据库备份",
       "storageStatistics": "存储统计",
-      "securityDiagnostics": "安全检查",
+      "securityDiagnostics": "登录与诊断",
       "identityProviders": "身份提供商"
     },
     "roles": {
@@ -3488,6 +3488,13 @@
         "triggerGcFailed": "触发垃圾回收器失败。"
       }
     },
+    "authenticationPolicy": {
+      "title": "登录策略",
+      "requireTwoFactor": "要求双重身份验证",
+      "enforcementPending": "此要求尚未强制执行。",
+      "changeTitle": "更改双因素身份验证要求？",
+      "sessionRequired": "请使用通行密钥或身份验证器代码登录，以启用此设置。"
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "受信任代理",
@@ -3495,7 +3502,7 @@
         "fix": "在常规设置中，直接部署请选择“无代理”；否则使用“自动”或输入直接连接代理的地址，然后验证并保存。代理必须覆盖客户端提供的转发标头。",
         "passed": "客户端地址信任模式已明确配置"
       },
-      "title": "安全检查",
+      "title": "登录与诊断",
       "description": "对账户卫生、主密钥处理以及进程内存暴露进行的服务端检查。",
       "errors": {
         "loadFailed": "加载安全诊断信息失败。"

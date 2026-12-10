@@ -69,13 +69,7 @@ namespace Cotton.Server.IntegrationTests
         {
             AuthSessionResponseDto login = await LoginAsync("totpuser", "testpassword");
             _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
-            using HttpResponseMessage setupResponse = await _client.PostAsync("/api/v1/auth/totp/setup", null);
-            setupResponse.EnsureSuccessStatusCode();
-            TotpSetup setup = (await setupResponse.Content.ReadFromJsonAsync<TotpSetup>())!;
-            Totp totp = new(Base32Encoding.ToBytes(setup.SecretBase32));
-            using HttpResponseMessage confirm = await _client.PostAsJsonAsync(
-                "/api/v1/auth/totp/confirm", new ConfirmTotpRequestDto { TwoFactorCode = totp.ComputeTotp() });
-            confirm.EnsureSuccessStatusCode();
+            Totp totp = await SetUpTotpAsync();
             _client.DefaultRequestHeaders.Authorization = null;
 
             using HttpResponseMessage missing = await PostLoginAsync("totpuser", "testpassword", "8.8.8.8");
@@ -92,6 +86,56 @@ namespace Cotton.Server.IntegrationTests
             AuthSessionResponseDto signedIn = (await valid.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!;
             Assert.That(ReadAuthenticationMethod(signedIn), Is.EqualTo(AuthType.TimeBasedOneTimePassword.ToString()));
             Assert.That(await GetTotpFailedAttemptsAsync("totpuser"), Is.Zero);
+        }
+
+        [Test]
+        public async Task ChangingTwoFactorRequirement_PreservesCurrentSessionAndRefresh()
+        {
+            const string requirement = "/api/v1/settings/authentication-policy/require-two-factor";
+            const string info = "/api/v1/server/info";
+            AuthSessionResponseDto passwordSession = await LoginAsync("totpuser", "testpassword");
+            _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", passwordSession.AccessToken);
+            Totp totp = await SetUpTotpAsync();
+
+            using HttpResponseMessage forbidden = await _client.PatchAsJsonAsync(requirement, true);
+            await AssertProblemAsync(forbidden, HttpStatusCode.Forbidden,
+                "Sign in with a passkey or an authenticator code to enable this setting.", "two_factor_session_required", requirement);
+            Assert.That((await _client.GetFromJsonAsync<Cotton.Models.PublicServerInfo>(info))!.RequireTwoFactor, Is.False);
+
+            _client.DefaultRequestHeaders.Authorization = null;
+            using HttpResponseMessage login = await PostTotpLoginAsync(totp.ComputeTotp());
+            login.EnsureSuccessStatusCode();
+            AuthSessionResponseDto twoFactorSession = (await login.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!;
+            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", twoFactorSession.AccessToken);
+
+            using HttpResponseMessage enable = await _client.PatchAsJsonAsync(requirement, true);
+            Assert.That(enable.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            using HttpResponseMessage diagnostics = await _client.GetAsync("/api/v1/server/security/status");
+            Assert.That(diagnostics.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That((await _client.GetFromJsonAsync<Cotton.Models.PublicServerInfo>(info))!.RequireTwoFactor, Is.True);
+
+            using HttpResponseMessage refresh = await _client.PostAsync(
+                $"/api/v1/auth/refresh?refreshToken={Uri.EscapeDataString(twoFactorSession.RefreshToken)}", null);
+            refresh.EnsureSuccessStatusCode();
+            AuthSessionResponseDto renewed = (await refresh.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!;
+            Assert.That(ReadAuthenticationMethod(renewed), Is.EqualTo(AuthType.TimeBasedOneTimePassword.ToString()));
+
+            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", passwordSession.AccessToken);
+            using HttpResponseMessage disable = await _client.PatchAsJsonAsync(requirement, false);
+            Assert.That(disable.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            Assert.That((await _client.GetFromJsonAsync<Cotton.Models.PublicServerInfo>(info))!.RequireTwoFactor, Is.False);
+        }
+
+        private async Task<Totp> SetUpTotpAsync()
+        {
+            using HttpResponseMessage setupResponse = await _client!.PostAsync("/api/v1/auth/totp/setup", null);
+            setupResponse.EnsureSuccessStatusCode();
+            TotpSetup setup = (await setupResponse.Content.ReadFromJsonAsync<TotpSetup>())!;
+            Totp totp = new(Base32Encoding.ToBytes(setup.SecretBase32));
+            using HttpResponseMessage confirm = await _client.PostAsJsonAsync(
+                "/api/v1/auth/totp/confirm", new ConfirmTotpRequestDto { TwoFactorCode = totp.ComputeTotp() });
+            confirm.EnsureSuccessStatusCode();
+            return totp;
         }
 
         private static string ReadAuthenticationMethod(AuthSessionResponseDto session)

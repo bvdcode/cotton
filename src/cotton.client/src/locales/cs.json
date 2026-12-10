@@ -3097,7 +3097,7 @@
       "notificationsSettings": "Oznámení",
       "databaseBackup": "Záloha databáze",
       "storageStatistics": "Statistiky úložiště",
-      "securityDiagnostics": "Kontrola zabezpečení",
+      "securityDiagnostics": "Přihlašování a diagnostika",
       "identityProviders": "Poskytovatelé identity"
     },
     "roles": {
@@ -3520,6 +3520,13 @@
         "triggerGcFailed": "Spuštění garbage collectoru se nezdařilo."
       }
     },
+    "authenticationPolicy": {
+      "title": "Zásady přihlašování",
+      "requireTwoFactor": "Vyžadovat dvoufaktorové ověření",
+      "enforcementPending": "Vynucování požadavku zatím není aktivní.",
+      "changeTitle": "Změnit požadavek na dvoufaktorové ověřování?",
+      "sessionRequired": "Pro zapnutí tohoto nastavení se přihlaste pomocí přístupového klíče nebo kódu z ověřovací aplikace."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Důvěryhodný proxy server",
@@ -3527,7 +3534,7 @@
         "fix": "V Obecných nastaveních zvolte Bez proxy pro přímé nasazení, nebo použijte Automaticky či zadejte adresu přímého proxy serveru a poté ji ověřte a uložte. Proxy musí přepisovat klientské přeposílací hlavičky.",
         "passed": "Režim důvěry adresy klienta je výslovně nastaven"
       },
-      "title": "Kontrola zabezpečení",
+      "title": "Přihlašování a diagnostika",
       "description": "Serverové kontroly hygieny účtu, zacházení s hlavním klíčem a expozice paměti procesu.",
       "errors": {
         "loadFailed": "Načtení diagnostiky zabezpečení se nezdařilo."

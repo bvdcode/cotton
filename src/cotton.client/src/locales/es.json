@@ -3051,7 +3051,7 @@
       "users": "Usuarios",
       "databaseBackup": "Respaldo de base de datos",
       "storageStatistics": "Estadísticas de almacenamiento",
-      "securityDiagnostics": "Revisión de seguridad",
+      "securityDiagnostics": "Inicio de sesión y diagnóstico",
       "generalSettings": "Ajustes generales",
       "privacySettings": "Privacidad",
       "storageSettings": "Almacenamiento",
@@ -3226,6 +3226,13 @@
         "triggerGcFailed": "No se pudo ejecutar GC."
       }
     },
+    "authenticationPolicy": {
+      "title": "Política de inicio de sesión",
+      "requireTwoFactor": "Exigir autenticación de dos factores",
+      "enforcementPending": "El requisito aún no se aplica.",
+      "changeTitle": "¿Cambiar el requisito de autenticación de dos factores?",
+      "sessionRequired": "Para activar este ajuste, inicia sesión con una clave de acceso o con un código de tu aplicación de autenticación."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Proxy de confianza",
@@ -3233,7 +3240,7 @@
         "fix": "En Configuración general, elige Sin proxy para una instalación directa, o usa Automático o introduce la dirección del proxy inmediato y después verifica y guarda. El proxy debe sobrescribir los encabezados reenviados por el cliente.",
         "passed": "El modo de confianza de la dirección del cliente está configurado explícitamente"
       },
-      "title": "Revisión de seguridad",
+      "title": "Inicio de sesión y diagnóstico",
       "description": "Comprobaciones del servidor para cuentas, manejo de la clave maestra y exposición de memoria del proceso.",
       "errors": {
         "loadFailed": "No se pudo cargar el diagnóstico de seguridad."

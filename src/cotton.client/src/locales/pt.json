@@ -3059,7 +3059,7 @@
       "notificationsSettings": "Notificações",
       "databaseBackup": "Backup do banco de dados",
       "storageStatistics": "Estatísticas de armazenamento",
-      "securityDiagnostics": "Verificação de segurança",
+      "securityDiagnostics": "Início de sessão e diagnóstico",
       "identityProviders": "Fornecedores de identidade"
     },
     "roles": {
@@ -3482,6 +3482,13 @@
         "triggerGcFailed": "Falha ao acionar o coletor de lixo."
       }
     },
+    "authenticationPolicy": {
+      "title": "Política de início de sessão",
+      "requireTwoFactor": "Exigir autenticação de dois fatores",
+      "enforcementPending": "O requisito ainda não é aplicado.",
+      "changeTitle": "Alterar o requisito de autenticação de dois fatores?",
+      "sessionRequired": "Para ativar esta definição, inicie sessão com uma chave de acesso ou um código da aplicação de autenticação."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Proxy confiável",
@@ -3489,7 +3496,7 @@
         "fix": "Nas definições gerais, escolha Sem proxy para uma instalação direta, ou use Automático ou introduza o endereço do proxy ligado diretamente; depois verifique e guarde. O proxy deve substituir os cabeçalhos encaminhados pelo cliente.",
         "passed": "O modo de confiança do endereço do cliente está configurado explicitamente"
       },
-      "title": "Verificação de segurança",
+      "title": "Início de sessão e diagnóstico",
       "description": "Verificações no servidor sobre a higiene das contas, manuseio da chave-mestra e exposição da memória do processo.",
       "errors": {
         "loadFailed": "Falha ao carregar o diagnóstico de segurança."

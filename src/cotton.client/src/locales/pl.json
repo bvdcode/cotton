@@ -3100,7 +3100,7 @@
       "notificationsSettings": "Powiadomienia",
       "databaseBackup": "Kopia zapasowa bazy danych",
       "storageStatistics": "Statystyki magazynu",
-      "securityDiagnostics": "Przegląd bezpieczeństwa",
+      "securityDiagnostics": "Logowanie i diagnostyka",
       "identityProviders": "Dostawcy tożsamości"
     },
     "roles": {
@@ -3523,6 +3523,13 @@
         "triggerGcFailed": "Nie udało się uruchomić odśmiecania pamięci."
       }
     },
+    "authenticationPolicy": {
+      "title": "Zasady logowania",
+      "requireTwoFactor": "Wymagaj uwierzytelniania dwuskładnikowego",
+      "enforcementPending": "Wymóg nie jest jeszcze egzekwowany.",
+      "changeTitle": "Zmienić wymóg uwierzytelniania dwuskładnikowego?",
+      "sessionRequired": "Aby włączyć to ustawienie, zaloguj się kluczem dostępu lub kodem z aplikacji uwierzytelniającej."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Zaufany serwer proxy",
@@ -3530,7 +3537,7 @@
         "fix": "W ustawieniach ogólnych wybierz Bez proxy dla wdrożenia bezpośredniego albo użyj opcji Automatycznie lub wpisz adres bezpośredniego proxy, następnie sprawdź i zapisz. Proxy musi nadpisywać nagłówki przekazywane przez klienta.",
         "passed": "Tryb zaufania adresu klienta jest jawnie skonfigurowany"
       },
-      "title": "Przegląd bezpieczeństwa",
+      "title": "Logowanie i diagnostyka",
       "description": "Kontrole po stronie serwera dotyczące higieny konta, obsługi klucza głównego i ekspozycji pamięci procesu.",
       "errors": {
         "loadFailed": "Nie udało się załadować diagnostyki bezpieczeństwa."

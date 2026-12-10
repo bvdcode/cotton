@@ -2853,7 +2853,7 @@
       "notificationsSettings": "Notifications",
       "databaseBackup": "Database backup",
       "storageStatistics": "Storage statistics",
-      "securityDiagnostics": "Security checkup",
+      "securityDiagnostics": "Sign-in and diagnostics",
       "identityProviders": "Identity providers"
     },
     "roles": {
@@ -3276,6 +3276,13 @@
         "triggerGcFailed": "Failed to trigger garbage collector."
       }
     },
+    "authenticationPolicy": {
+      "title": "Sign-in policy",
+      "requireTwoFactor": "Require two-factor authentication",
+      "enforcementPending": "Enforcement is pending.",
+      "changeTitle": "Change the two-factor requirement?",
+      "sessionRequired": "Sign in with a passkey or an authenticator code to enable this setting."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Trusted proxy",
@@ -3283,7 +3290,7 @@
         "fix": "In General settings, choose No proxy for a direct deployment, or use Auto or enter the immediate proxy address and then verify and save it. Ensure a proxy overwrites client-supplied forwarding headers.",
         "passed": "Client-address trust mode is explicitly configured"
       },
-      "title": "Security checkup",
+      "title": "Sign-in and diagnostics",
       "description": "Server-side checks for account hygiene, master-key handling, and process-memory exposure.",
       "errors": {
         "loadFailed": "Failed to load security diagnostics."

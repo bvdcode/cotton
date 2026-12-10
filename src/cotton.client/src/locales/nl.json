@@ -3057,7 +3057,7 @@
       "notificationsSettings": "Meldingen",
       "databaseBackup": "Databaseback-up",
       "storageStatistics": "Opslagstatistieken",
-      "securityDiagnostics": "Beveiligingscontrole",
+      "securityDiagnostics": "Aanmelden en diagnostiek",
       "identityProviders": "Identiteitsproviders"
     },
     "roles": {
@@ -3480,6 +3480,13 @@
         "triggerGcFailed": "Starten van garbage collector mislukt."
       }
     },
+    "authenticationPolicy": {
+      "title": "Aanmeldbeleid",
+      "requireTwoFactor": "Tweefactorauthenticatie verplichten",
+      "enforcementPending": "De vereiste wordt nog niet afgedwongen.",
+      "changeTitle": "Vereiste voor tweefactorauthenticatie wijzigen?",
+      "sessionRequired": "Meld je aan met een passkey of een code uit je authenticator-app om deze instelling in te schakelen."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Vertrouwde proxy",
@@ -3487,7 +3494,7 @@
         "fix": "Kies bij Algemene instellingen Zonder proxy voor een directe installatie, of gebruik Automatisch of voer het adres van de direct verbonden proxy in en controleer en bewaar dit. Een proxy moet doorgestuurde clientheaders overschrijven.",
         "passed": "De vertrouwensmodus voor clientadressen is expliciet ingesteld"
       },
-      "title": "Beveiligingscontrole",
+      "title": "Aanmelden en diagnostiek",
       "description": "Controles aan de serverzijde voor accounthygiëne, behandeling van de hoofdsleutel en blootstelling van procesgeheugen.",
       "errors": {
         "loadFailed": "Laden van beveiligingsdiagnostiek mislukt."

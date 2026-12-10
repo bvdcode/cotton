@@ -33,6 +33,11 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(signedIn.User.Id, Is.EqualTo(login.User.Id));
             Assert.That(signedIn.AccessToken, Is.Not.Empty);
 
+            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", signedIn.AccessToken);
+            using HttpResponseMessage enable = await _client.PatchAsJsonAsync("/api/v1/settings/authentication-policy/require-two-factor", true);
+            Assert.That(enable.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            _client.DefaultRequestHeaders.Authorization = null;
+
             await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
             CottonDbContext db = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
             UserPasskeyCredential stored = await db.UserPasskeyCredentials.SingleAsync();
