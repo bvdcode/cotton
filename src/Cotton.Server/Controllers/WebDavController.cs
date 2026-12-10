@@ -15,6 +15,7 @@ using Microsoft.Net.Http.Headers;
 namespace Cotton.Server.Controllers
 {
     [ApiController]
+    [SkipTwoFactorRequirement]
     [Route("api/v1/webdav")]
     [Route("api/v1/webdav/{**path}")]
     public class WebDavController(

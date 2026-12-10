@@ -34,7 +34,7 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(signedIn.AccessToken, Is.Not.Empty);
 
             _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", signedIn.AccessToken);
-            using HttpResponseMessage enable = await _client.PatchAsJsonAsync("/api/v1/settings/authentication-policy/require-two-factor", true);
+            using HttpResponseMessage enable = await _client.PatchAsJsonAsync("/api/v1/settings/authentication-policy/require-two-factor", new { enabled = true, exemptOpenIdFromTwoFactor = false });
             Assert.That(enable.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
             _client.DefaultRequestHeaders.Authorization = null;
 

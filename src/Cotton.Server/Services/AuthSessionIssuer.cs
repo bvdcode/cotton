@@ -34,6 +34,7 @@ namespace Cotton.Server.Services
         IHttpContextAccessor _httpContextAccessor,
         INotificationsProvider _notifications,
         IGeoLookupService _geoLookup,
+        RecentFactorProof _factorProof,
         ILogger<AuthSessionIssuer> _logger)
     {
         internal const string AuthenticationMethodClaim = "cam";
@@ -51,6 +52,10 @@ namespace Cotton.Server.Services
             await _dbContext.RefreshTokens.AddAsync(dbToken, cancellationToken);
             await _dbContext.SaveChangesAsync(cancellationToken);
             AddRefreshTokenToCookies(refreshToken, trustDevice);
+            if (authType is AuthType.TimeBasedOneTimePassword or AuthType.Passkey)
+            {
+                _factorProof.Record(user.Id, dbToken.SessionId!);
+            }
 
             HttpRequest request = GetRequest();
             await _notifications.SendSuccessfulLoginAsync(

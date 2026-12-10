@@ -2,12 +2,16 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Database;
+using Cotton.Server.Handlers.Auth.Recovery;
+using Microsoft.EntityFrameworkCore.Storage;
+using System.Data;
 using Cotton.Database.Models;
 using Cotton.Localization;
 using Cotton.Server.Abstractions;
 using Cotton.Server.Extensions;
 using Cotton.Server.Models.Dto;
 using Cotton.Server.Providers;
+using Cotton.Server.Services;
 using Cotton.Server.Services.Passkeys;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Passkeys;
@@ -19,13 +23,14 @@ using EasyExtensions.Mediator.Contracts;
 
 namespace Cotton.Server.Handlers.Auth.Passkeys
 {
-    public record FinishPasskeyRegistrationRequest(Guid UserId, FinishPasskeyRegistrationRequestDto Credential) : IRequest<PasskeyCredentialDto>;
+    public record FinishPasskeyRegistrationRequest(Guid UserId, FinishPasskeyRegistrationRequestDto Credential, bool FirstFactorOnly = false) : IRequest<PasskeyCredentialDto>;
 
     public class FinishPasskeyRegistrationRequestHandler(
         CottonDbContext _dbContext,
         IMemoryCache _cache,
         IPasskeyServerFactory _factory,
         SettingsProvider _settings,
+        TwoFactorEnrollmentCache _enrollment,
         INotificationsProvider _notifications,
         ILogger<FinishPasskeyRegistrationRequestHandler> _logger)
         : IRequestHandler<FinishPasskeyRegistrationRequest, PasskeyCredentialDto>
@@ -76,8 +81,18 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
                 AttestationFormat = result.AttestationFormat
             };
 
+            await using IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            bool firstFactor = !await _dbContext.Users.AnyAsync(user => user.Id == userId && user.IsTotpEnabled, ct)
+                && !await _dbContext.UserPasskeyCredentials.AnyAsync(key => key.UserId == userId, ct);
+            if (command.FirstFactorOnly && !firstFactor)
+            {
+                throw new BadRequestException<UserPasskeyCredential>("Use an existing sign-in factor.");
+            }
+            string[]? codes = firstFactor ? await RecoveryCodeBatch.ReplaceAsync(_dbContext, userId, ct) : null;
             await _dbContext.UserPasskeyCredentials.AddAsync(credential, ct);
             await _dbContext.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            await _enrollment.InvalidateAsync(userId);
             await _notifications.SendSecurityEmailAsync(
                 _settings,
                 _logger,
@@ -86,7 +101,9 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
                 NotificationTemplates.PasskeyAddedContent(PasskeyProtocolMapper.GetAuditName(credential)),
                 DateTime.UtcNow);
 
-            return PasskeyProtocolMapper.ToDto(credential);
+            PasskeyCredentialDto response = PasskeyProtocolMapper.ToDto(credential);
+            response.RecoveryCodes = codes;
+            return response;
         }
     }
 }

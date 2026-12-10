@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Server.Auth;
 using Cotton.Server.Hubs;
 using EasyExtensions.AspNetCore.Extensions;
 
@@ -17,7 +18,8 @@ namespace Cotton.Server.Extensions
             app.MapStaticAssets();
             app.UseAuthentication()
                 .UseEndpointRateLimiting()
-                .UseAuthorization();
+                .UseAuthorization()
+                .UseMiddleware<TwoFactorRequirementMiddleware>();
             app.MapStartupStatusEndpoint(null);
             app.MapControllers();
             app.MapFallbackToFile("/index.html");

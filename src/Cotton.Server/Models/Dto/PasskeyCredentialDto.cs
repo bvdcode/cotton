@@ -24,6 +24,9 @@ namespace Cotton.Server.Models.Dto
 
         public bool IsBackedUp { get; set; }
 
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string[]? RecoveryCodes { get; set; }
+
         public DateTime? LastUsedAt { get; set; }
     }
 }

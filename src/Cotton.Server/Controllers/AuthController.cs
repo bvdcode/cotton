@@ -42,6 +42,10 @@ namespace Cotton.Server.Controllers
         }
 
         [Authorize]
+        [HttpGet("factor-status")]
+        public IActionResult FactorStatus() => NoContent();
+
+        [Authorize]
         [HttpGet("sessions")]
         public async Task<IActionResult> GetSessions(CancellationToken cancellationToken)
         {
@@ -53,6 +57,7 @@ namespace Cotton.Server.Controllers
         }
 
         [Authorize]
+        [SkipTwoFactorRequirement]
         [HttpGet("me")]
         public async Task<IActionResult> Me(CancellationToken cancellationToken)
         {
@@ -82,10 +87,11 @@ namespace Cotton.Server.Controllers
         }
 
         [HttpPost("logout")]
-        public async Task<IActionResult> Logout([FromQuery] string? refreshToken = null)
+        public async Task<IActionResult> Logout([FromServices] SignInFactorChallenge pendingSignIn, [FromQuery] string? refreshToken = null)
         {
             await mediator.Send(new LogoutSessionRequest(ResolveRefreshToken(refreshToken)),
                 HttpContext.RequestAborted);
+            pendingSignIn.Cancel();
             Response.Cookies.Delete(AuthConstants.RefreshTokenCookie);
             Response.Cookies.Delete(AuthConstants.AccessTokenCookie);
             return Ok();

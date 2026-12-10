@@ -8,6 +8,9 @@ namespace Cotton.Server.Models.Dto
 {
     public class AuthSessionResponseDto : TokenPairResponseDto
     {
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string[]? RecoveryCodes { get; set; }
+
         public UserDto User { get; set; } = null!;
     }
 }

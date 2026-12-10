@@ -97,7 +97,7 @@ namespace Cotton.Server.IntegrationTests
             _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", passwordSession.AccessToken);
             Totp totp = await SetUpTotpAsync();
 
-            using HttpResponseMessage forbidden = await _client.PatchAsJsonAsync(requirement, true);
+            using HttpResponseMessage forbidden = await _client.PatchAsJsonAsync(requirement, new { enabled = true, exemptOpenIdFromTwoFactor = false });
             await AssertProblemAsync(forbidden, HttpStatusCode.Forbidden,
                 "Sign in with a passkey or an authenticator code to enable this setting.", "two_factor_session_required", requirement);
             Assert.That((await _client.GetFromJsonAsync<Cotton.Models.PublicServerInfo>(info))!.RequireTwoFactor, Is.False);
@@ -108,7 +108,7 @@ namespace Cotton.Server.IntegrationTests
             AuthSessionResponseDto twoFactorSession = (await login.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!;
             _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", twoFactorSession.AccessToken);
 
-            using HttpResponseMessage enable = await _client.PatchAsJsonAsync(requirement, true);
+            using HttpResponseMessage enable = await _client.PatchAsJsonAsync(requirement, new { enabled = true, exemptOpenIdFromTwoFactor = false });
             Assert.That(enable.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
             using HttpResponseMessage diagnostics = await _client.GetAsync("/api/v1/server/security/status");
             Assert.That(diagnostics.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -121,7 +121,7 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(ReadAuthenticationMethod(renewed), Is.EqualTo(AuthType.TimeBasedOneTimePassword.ToString()));
 
             _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", passwordSession.AccessToken);
-            using HttpResponseMessage disable = await _client.PatchAsJsonAsync(requirement, false);
+            using HttpResponseMessage disable = await _client.PatchAsJsonAsync(requirement, new { enabled = false, exemptOpenIdFromTwoFactor = false });
             Assert.That(disable.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
             Assert.That((await _client.GetFromJsonAsync<Cotton.Models.PublicServerInfo>(info))!.RequireTwoFactor, Is.False);
         }

@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
+
+using Cotton.Database;
+using Cotton.Database.Models;
+using Cotton.Database.Models.Enums;
+using Cotton.Server.Providers;
+using Cotton.Server.Services.DatabaseIntegrity;
+using EasyExtensions.AspNetCore.Exceptions;
+using EasyExtensions.Models.Enums;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Caching.Memory;
+using System.Security.Cryptography;
+
+namespace Cotton.Server.Auth
+{
+    public class SignInFactorChallenge(SettingsProvider settings, IHttpContextAccessor accessor, IMemoryCache cache,
+        CottonDbContext database, IDatabaseIntegrityVerifier integrity)
+    {
+        private const string CookieName = "__Host-Cotton.Factor";
+        private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
+        private HttpContext Context => accessor.HttpContext ?? throw new InvalidOperationException("A sign-in request is required.");
+
+        public bool BeginIfRequired(User user, AuthType method, bool trustDevice, string returnUrl)
+        {
+            Cancel();
+            AuthenticationPolicy policy = settings.GetServerSettings().AuthenticationPolicy;
+            bool recovery = method == AuthType.OpenIdConnect && returnUrl == "/login/recover";
+            if (!recovery && (user.Role == UserRole.Admin || policy == AuthenticationPolicy.Optional
+                || (method == AuthType.OpenIdConnect && policy == AuthenticationPolicy.RequireTwoFactorExceptOpenId)))
+            {
+                return false;
+            }
+            string id = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
+            cache.Set((typeof(PendingFactorSignIn), id), new PendingFactorSignIn(user.Id, user.PasswordPhc, trustDevice, recovery ? "/settings" : returnUrl), Lifetime);
+            Context.Response.Cookies.Append(CookieName, id, new CookieOptions
+            {
+                HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/", MaxAge = Lifetime
+            });
+            return true;
+        }
+
+        internal async Task<(PendingFactorSignIn Challenge, User User)> ReadAsync(CancellationToken ct)
+        {
+            string? id = Context.Request.Cookies[CookieName];
+            if (id is null || !cache.TryGetValue((typeof(PendingFactorSignIn), id), out PendingFactorSignIn? pending) || pending is null)
+            {
+                throw new BadRequestException("Sign-in expired. Sign in again.");
+            }
+            User? user = await database.Users.FindAsync([pending.UserId], ct);
+            if (user is null || user.PasswordPhc != pending.PasswordHash)
+            {
+                throw new BadRequestException("Sign-in expired. Sign in again.");
+            }
+            integrity.RequireValid(database, user, "auth.sign-in-factor");
+            return (pending, user);
+        }
+
+        internal void Finish(PendingFactorSignIn pending)
+        {
+            if (!pending.TryFinish())
+            {
+                throw new BadRequestException("Sign-in already completed.");
+            }
+            Cancel();
+        }
+
+        public void Cancel()
+        {
+            if (Context.Request.Cookies[CookieName] is not string id)
+            {
+                return;
+            }
+            if (cache.TryGetValue((typeof(PendingFactorSignIn), id), out PendingFactorSignIn? cancelled))
+            {
+                cancelled?.TryFinish();
+                cache.Remove((typeof(PendingFactorSignIn), id));
+            }
+            Context.Response.Cookies.Delete(CookieName, new CookieOptions { Path = "/", Secure = true });
+        }
+    }
+}

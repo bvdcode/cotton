@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Database;
+using Cotton.Server.Auth;
 using Cotton.Database.Models;
 using Cotton.Server.Models.Dto;
 using Cotton.Server.Services.DatabaseIntegrity;
@@ -20,7 +21,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Cotton.Server.Handlers.Auth.Passkeys
 {
-    public record FinishPasskeySignInRequest(FinishPasskeyAssertionRequestDto Credential) : IRequest<ActionResult<AuthSessionResponseDto>>;
+    public record FinishPasskeySignInRequest(FinishPasskeyAssertionRequestDto Credential, bool CompletePendingSignIn = false) : IRequest<ActionResult<AuthSessionResponseDto>>;
 
     public class FinishPasskeySignInRequestHandler(
         CottonDbContext _dbContext,
@@ -28,6 +29,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
         IPasskeyServerFactory _factory,
         IDatabaseIntegrityVerifier _integrity,
         AuthSessionIssuer _sessionIssuer,
+        SignInFactorChallenge challenge,
         ILogger<FinishPasskeySignInRequestHandler> _logger)
         : IRequestHandler<FinishPasskeySignInRequest, ActionResult<AuthSessionResponseDto>>
     {
@@ -56,7 +58,12 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
             UserPasskeyCredential? credential = await _dbContext.UserPasskeyCredentials
                 .Include(x => x.User)
                 .FirstOrDefaultAsync(x => x.CredentialId == credentialId, ct);
-            if (credential is null)
+            PendingFactorSignIn? pending = null;
+            if (command.CompletePendingSignIn)
+            {
+                (pending, _) = await challenge.ReadAsync(ct);
+            }
+            if (credential is null || (pending is not null && credential.UserId != pending.UserId))
             {
                 return new ApiProblemResult(StatusCodes.Status401Unauthorized, "Invalid passkey", "unauthorized");
             }
@@ -87,7 +94,11 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
             credential.LastUsedAt = DateTime.UtcNow;
             await _dbContext.SaveChangesAsync(ct);
 
-            return await _sessionIssuer.SignInAsync(credential.User, request.TrustDevice, AuthType.Passkey, ct);
+            if (pending is not null)
+            {
+                challenge.Finish(pending);
+            }
+            return await _sessionIssuer.SignInAsync(credential.User, pending?.TrustDevice ?? request.TrustDevice, AuthType.Passkey, ct);
         }
     }
 }

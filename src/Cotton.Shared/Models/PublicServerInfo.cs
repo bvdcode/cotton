@@ -33,5 +33,8 @@ namespace Cotton.Models
 
         /// <summary>The instance has enabled the two-factor authentication setting.</summary>
         public bool RequireTwoFactor { get; set; }
+
+        /// <summary>Sessions authenticated through OpenID Connect are exempt from the two-factor requirement.</summary>
+        public bool ExemptOpenIdFromTwoFactor { get; set; }
     }
 }

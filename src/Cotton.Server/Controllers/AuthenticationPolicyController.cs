@@ -3,6 +3,7 @@
 
 using Cotton.Server.Handlers.Settings;
 using Cotton.Server.Models;
+using Cotton.Server.Models.Requests;
 using Cotton.Server.Providers;
 using Cotton.Server.Services;
 using EasyExtensions.Mediator;
@@ -20,10 +21,11 @@ namespace Cotton.Server.Controllers
     {
         [HttpPatch("require-two-factor")]
         public async Task<IActionResult> SetTwoFactorRequirement(
-            [FromBody] bool enabled, CancellationToken cancellationToken)
+            TwoFactorRequirementRequest request, CancellationToken cancellationToken)
         {
             return await mediator.Send(new SetTwoFactorRequirementCommand(
-                enabled, User.FindFirstValue(AuthSessionIssuer.AuthenticationMethodClaim), GetFallbackPublicBaseUrl()), cancellationToken);
+                request.Enabled, request.ExemptOpenIdFromTwoFactor,
+                User.FindFirstValue(AuthSessionIssuer.AuthenticationMethodClaim), GetFallbackPublicBaseUrl()), cancellationToken);
         }
     }
 }

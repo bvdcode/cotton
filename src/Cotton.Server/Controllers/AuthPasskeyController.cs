@@ -17,6 +17,7 @@ namespace Cotton.Server.Controllers
     public class AuthPasskeyController(IMediator mediator) : ControllerBase
     {
         [Authorize]
+        [SkipTwoFactorRequirement]
         [HttpGet("passkeys")]
         public async Task<IActionResult> Get(CancellationToken cancellationToken)
         {
@@ -24,6 +25,8 @@ namespace Cotton.Server.Controllers
         }
 
         [Authorize]
+        [SkipTwoFactorRequirement]
+        [RequireFactorProof(allowFirstEnrollment: true)]
         [HttpPost("passkeys/registration/options")]
         public async Task<IActionResult> BeginRegistration(
             [FromBody] BeginPasskeyRegistrationRequestDto request, CancellationToken cancellationToken)
@@ -32,11 +35,15 @@ namespace Cotton.Server.Controllers
         }
 
         [Authorize]
+        [SkipTwoFactorRequirement]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        [RequireFactorProof(allowFirstEnrollment: true)]
         [HttpPost("passkeys/registration/verify")]
         public async Task<IActionResult> FinishRegistration(
             [FromBody] FinishPasskeyRegistrationRequestDto request, CancellationToken cancellationToken)
         {
-            return Ok(await mediator.Send(new FinishPasskeyRegistrationRequest(User.GetUserId(), request), cancellationToken));
+            return Ok(await mediator.Send(new FinishPasskeyRegistrationRequest(User.GetUserId(), request,
+                FirstFactorOnly: RequireFactorProofAttribute.IsFirstEnrollment(HttpContext)), cancellationToken));
         }
 
         [Authorize]
@@ -48,6 +55,7 @@ namespace Cotton.Server.Controllers
         }
 
         [Authorize]
+        [RequireFactorProof]
         [HttpDelete("passkeys/{credentialId:guid}")]
         public async Task<IActionResult> Delete([FromRoute] Guid credentialId, CancellationToken cancellationToken)
         {

@@ -11,7 +11,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Cotton.Server.Handlers.Settings
 {
-    public record SetTwoFactorRequirementCommand(bool Enabled, string? AuthenticationMethod, string BaseUrl) : IRequest<ActionResult>;
+    public record SetTwoFactorRequirementCommand(bool Enabled, bool ExemptOpenIdFromTwoFactor,
+        string? AuthenticationMethod, string BaseUrl) : IRequest<ActionResult>;
 
     public class SetTwoFactorRequirementCommandHandler(SettingsProvider settings)
         : IRequestHandler<SetTwoFactorRequirementCommand, ActionResult>
@@ -30,9 +31,11 @@ namespace Cotton.Server.Handlers.Settings
                 {
                     current.AuthenticationPolicy = AuthenticationPolicy.Optional;
                 }
-                else if (current.AuthenticationPolicy == AuthenticationPolicy.Optional)
+                else
                 {
-                    current.AuthenticationPolicy = AuthenticationPolicy.RequireTwoFactor;
+                    current.AuthenticationPolicy = request.ExemptOpenIdFromTwoFactor
+                        ? AuthenticationPolicy.RequireTwoFactorExceptOpenId
+                        : AuthenticationPolicy.RequireTwoFactor;
                 }
             }, request.BaseUrl, cancellationToken);
             return new NoContentResult();

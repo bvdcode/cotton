@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
+
+using Cotton.Server.Models;
+using OtpNet;
+using System.Net.Http.Headers;
+
+namespace Cotton.Server.IntegrationTests
+{
+    public class RecoveryCodeTests : AuthEndpointTestBase
+    {
+        private const string Login = "/api/v1/auth/login";
+        private const string Codes = "/api/v1/auth/recovery-codes";
+
+        [Test]
+        public async Task Recovery_RequiresPrimaryProofAndConsumesOneCodeAfterNewFactorConfirmation()
+        {
+            AuthSessionResponseDto session = await LoginAsync("alice", "oldpassword");
+            _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+            (Totp original, string[] first) = await EnrollAsync();
+            Assert.That(first.Distinct().Count(), Is.EqualTo(10));
+
+            using HttpResponseMessage weak = await _client.PostAsync(Codes, null);
+            Assert.That(weak.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            using HttpResponseMessage signIn = await _client.PostAsJsonAsync(Login,
+                new { username = "alice", password = "oldpassword", twoFactorCode = original.ComputeTotp() });
+            signIn.EnsureSuccessStatusCode();
+            AuthSessionResponseDto strong = (await signIn.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!;
+            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", strong.AccessToken);
+            using HttpResponseMessage replacement = await _client.PostAsync(Codes, null);
+            replacement.EnsureSuccessStatusCode();
+            string[] batch = (await replacement.Content.ReadFromJsonAsync<string[]>())!;
+            Assert.That(batch.Intersect(first), Is.Empty);
+            _client.DefaultRequestHeaders.Authorization = null;
+
+            Assert.That((await BeginAsync(first[0])).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That((await BeginAsync(batch[0], "badpassword")).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            using HttpResponseMessage valid = await BeginAsync(batch[0]);
+            valid.EnsureSuccessStatusCode();
+            FactorRecoverySetup setup = (await valid.Content.ReadFromJsonAsync<FactorRecoverySetup>())!;
+            string otp = new Totp(Base32Encoding.ToBytes(setup.Setup.SecretBase32)).ComputeTotp();
+            using HttpResponseMessage invalid = await FinishAsync(setup.Ticket, "abc");
+            Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            HttpResponseMessage[] results = await Task.WhenAll(FinishAsync(setup.Ticket, otp), FinishAsync(setup.Ticket, otp));
+            Assert.That(results.Select(result => result.StatusCode), Is.EquivalentTo(new[] { HttpStatusCode.NoContent, HttpStatusCode.Conflict }));
+            Assert.That((await BeginAsync(batch[0])).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+
+            using HttpResponseMessage after = await _client.PostAsJsonAsync(Login, new { username = "alice", password = "oldpassword", twoFactorCode = otp });
+            after.EnsureSuccessStatusCode();
+            await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
+            CottonDbContext db = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
+            List<UserRecoveryCode> rows = await db.UserRecoveryCodes.ToListAsync();
+            Assert.That(rows, Has.Count.EqualTo(9));
+            Assert.That(rows.All(row => row.CodeHash.Length == SHA256.HashSizeInBytes && row.UserId == session.User.Id), Is.True);
+        }
+
+        [Test]
+        public async Task PasswordReset_RetainsEnrolledFactorAndInvalidatesPendingRecovery()
+        {
+            AuthSessionResponseDto session = await LoginAsync("alice", "oldpassword");
+            _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+            (Totp original, string[] codes) = await EnrollAsync();
+            using HttpResponseMessage otherUser = await _client.PostAsJsonAsync("/api/v1/users",
+                new { username = "other", email = "other@example.test", password = "DifferentPass_123", role = UserRole.User });
+            otherUser.EnsureSuccessStatusCode();
+            using HttpResponseMessage wrongOwner = await _client.PostAsJsonAsync(Codes + "/setup",
+                new { username = "other", password = "DifferentPass_123", recoveryCode = codes[0] });
+            Assert.That(wrongOwner.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            using HttpResponseMessage pending = await BeginAsync(codes[0]);
+            pending.EnsureSuccessStatusCode();
+            FactorRecoverySetup setup = (await pending.Content.ReadFromJsonAsync<FactorRecoverySetup>())!;
+            string resetToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            await using (AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope())
+            {
+                CottonDbContext db = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
+                User alice = await db.Users.SingleAsync(user => user.Id == session.User.Id);
+                alice.PasswordResetToken = AuthSessionIssuer.HashRefreshToken(resetToken);
+                alice.PasswordResetTokenSentAt = DateTime.UtcNow;
+                await db.SaveChangesAsync();
+            }
+            _client.DefaultRequestHeaders.Authorization = null;
+            using HttpResponseMessage reset = await _client.PostAsJsonAsync("/api/v1/auth/reset-password",
+                new { token = resetToken, newPassword = "ReplacementPass_234" });
+            reset.EnsureSuccessStatusCode();
+            string newOtp = new Totp(Base32Encoding.ToBytes(setup.Setup.SecretBase32)).ComputeTotp();
+            using HttpResponseMessage outdated = await FinishAsync(setup.Ticket, newOtp);
+            Assert.That(outdated.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            using HttpResponseMessage weak = await PostLoginAsync("alice", "ReplacementPass_234", "8.8.8.8");
+            Assert.That(weak.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            using HttpResponseMessage strong = await _client.PostAsJsonAsync(Login,
+                new { username = "alice", password = "ReplacementPass_234", twoFactorCode = original.ComputeTotp() });
+            strong.EnsureSuccessStatusCode();
+            using HttpResponseMessage usable = await BeginAsync(codes[0], "ReplacementPass_234");
+            usable.EnsureSuccessStatusCode();
+        }
+
+        private Task<HttpResponseMessage> BeginAsync(string recoveryCode, string password = "oldpassword") =>
+            _client!.PostAsJsonAsync(Codes + "/setup", new { username = "alice", password, recoveryCode });
+
+        private Task<HttpResponseMessage> FinishAsync(string ticket, string twoFactorCode) =>
+            _client!.PostAsJsonAsync(Codes + "/confirm", new { ticket, twoFactorCode });
+
+        private async Task<(Totp, string[])> EnrollAsync()
+        {
+            using HttpResponseMessage start = await _client!.PostAsync("/api/v1/auth/totp/setup", null);
+            start.EnsureSuccessStatusCode();
+            TotpSetup setup = (await start.Content.ReadFromJsonAsync<TotpSetup>())!;
+            Totp totp = new(Base32Encoding.ToBytes(setup.SecretBase32));
+            using HttpResponseMessage confirmed = await _client.PostAsJsonAsync("/api/v1/auth/totp/confirm", new { twoFactorCode = totp.ComputeTotp() });
+            confirmed.EnsureSuccessStatusCode();
+            return (totp, (await confirmed.Content.ReadFromJsonAsync<string[]>())!);
+        }
+    }
+}

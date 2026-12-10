@@ -2,10 +2,15 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Database;
+using Cotton.Server.Handlers.Auth.Recovery;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.EntityFrameworkCore;
+using System.Data;
 using Cotton.Database.Models;
 using Cotton.Server.Abstractions;
 using Cotton.Server.Extensions;
 using Cotton.Server.Providers;
+using Cotton.Server.Services;
 using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions.Abstractions;
 using EasyExtensions.Mediator;
@@ -27,6 +32,7 @@ namespace Cotton.Server.Handlers.Auth
         INotificationsProvider _notifications,
         IGeoLookupService _geoLookup,
         SettingsProvider _settings,
+        TwoFactorEnrollmentCache _enrollment,
         ILogger<DisableTotpRequestHandler> _logger) : IRequestHandler<DisableTotpRequest, TotpOperationResult>
     {
         public async Task<TotpOperationResult> Handle(
@@ -38,6 +44,7 @@ namespace Cotton.Server.Handlers.Auth
                 return new TotpOperationResult(TotpOperationStatus.BadRequest, "Password is required");
             }
 
+            await using IDbContextTransaction tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
             User? user = await _dbContext.Users.FindAsync([request.UserId], cancellationToken);
             if (user is null)
             {
@@ -55,11 +62,17 @@ namespace Cotton.Server.Handlers.Auth
                 return new TotpOperationResult(TotpOperationStatus.Conflict, "TOTP is not enabled for this user");
             }
 
+            if (!await _dbContext.UserPasskeyCredentials.AnyAsync(key => key.UserId == user.Id, cancellationToken))
+            {
+                await RecoveryCodeBatch.ClearAsync(_dbContext, user.Id, cancellationToken);
+            }
             user.IsTotpEnabled = false;
             user.TotpSecretEncrypted = null;
             user.TotpEnabledAt = null;
             user.TotpFailedAttempts = 0;
             await _dbContext.SaveChangesAsync(cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+            await _enrollment.InvalidateAsync(user.Id);
             await _notifications.SendOtpDisabledAsync(
                 _geoLookup,
                 _settings,

@@ -18,7 +18,14 @@ namespace Cotton.Server.IntegrationTests
             AuthSessionResponseDto login = await LoginAsync("totpuser", "testpassword");
             _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
 
-            await SetupAndConfirmTotpAsync();
+            Totp factor = await SetupAndConfirmTotpAsync();
+            using HttpResponseMessage proof = await _client.PostAsJsonAsync("/api/v1/auth/login", new
+            {
+                username = "totpuser", password = "testpassword", twoFactorCode = factor.ComputeTotp()
+            });
+            proof.EnsureSuccessStatusCode();
+            AuthSessionResponseDto verified = (await proof.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!;
+            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", verified.AccessToken);
 
             await SetTotpFailedAttemptsAsync("totpuser", 1);
             using HttpRequestMessage disableRequest = new(HttpMethod.Delete, "/api/v1/auth/totp/disable")
@@ -34,7 +41,7 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(await GetTotpFailedAttemptsAsync("totpuser"), Is.Zero);
         }
 
-        private async Task SetupAndConfirmTotpAsync()
+        private async Task<Totp> SetupAndConfirmTotpAsync()
         {
             using HttpResponseMessage setupResponse = await _client!.PostAsync(
                 "/api/v1/auth/totp/setup",
@@ -57,6 +64,7 @@ namespace Cotton.Server.IntegrationTests
                 "/api/v1/auth/totp/confirm",
                 new ConfirmTotpRequestDto { TwoFactorCode = totp.ComputeTotp() });
             Assert.That(confirmResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            return totp;
         }
 
         private async Task SetTotpFailedAttemptsAsync(string username, int failedAttempts)

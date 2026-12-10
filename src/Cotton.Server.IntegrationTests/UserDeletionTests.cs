@@ -199,6 +199,7 @@ namespace Cotton.Server.IntegrationTests
                 Title = "Delete me",
                 Priority = NotificationPriority.None,
             });
+            dbContext.UserRecoveryCodes.Add(new UserRecoveryCode { UserId = userId, CodeHash = RandomNumberGenerator.GetBytes(32) });
             dbContext.UserPasskeyCredentials.Add(new UserPasskeyCredential
             {
                 UserId = userId,
@@ -306,6 +307,7 @@ namespace Cotton.Server.IntegrationTests
             int shareTokens = await dbContext.NodeShareTokens.CountAsync(x => x.CreatedByUserId == userId);
             int chunkOwnerships = await dbContext.ChunkOwnerships.CountAsync(x => x.OwnerId == userId);
             int notifications = await dbContext.Notifications.CountAsync(x => x.UserId == userId);
+            int recoveryCodes = await dbContext.UserRecoveryCodes.CountAsync(x => x.UserId == userId);
             int passkeys = await dbContext.UserPasskeyCredentials.CountAsync(x => x.UserId == userId);
             int externalIdentities = await dbContext.UserExternalIdentities.CountAsync(x => x.UserId == userId);
             int oidcStates = await dbContext.OidcLoginStates.CountAsync(x => x.LinkUserId == userId);
@@ -332,6 +334,7 @@ namespace Cotton.Server.IntegrationTests
                 Assert.That(chunkOwnerships, Is.Zero);
                 Assert.That(notifications, Is.Zero);
                 Assert.That(passkeys, Is.Zero);
+                Assert.That(recoveryCodes, Is.Zero);
                 Assert.That(externalIdentities, Is.Zero);
                 Assert.That(oidcStates, Is.Zero);
                 Assert.That(refreshTokens, Is.Zero);

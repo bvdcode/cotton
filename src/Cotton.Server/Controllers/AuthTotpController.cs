@@ -21,6 +21,7 @@ namespace Cotton.Server.Controllers
     public class AuthTotpController(IMediator _mediator) : ControllerBase
     {
         [EnableRateLimiting(AuthRateLimitPolicies.PasswordVerification)]
+        [RequireFactorProof]
         [HttpDelete("totp/disable")]
         public async Task<IActionResult> Disable(
             [FromBody] DisableTotpRequestDto request,
@@ -35,6 +36,9 @@ namespace Cotton.Server.Controllers
             return ToActionResult(result);
         }
 
+        [SkipTwoFactorRequirement]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        [RequireFactorProof(allowFirstEnrollment: true)]
         [HttpPost("totp/confirm")]
         public async Task<IActionResult> Confirm(
             [FromBody] ConfirmTotpRequestDto request,
@@ -44,11 +48,14 @@ namespace Cotton.Server.Controllers
                 User.GetUserId(),
                 request.TwoFactorCode,
                 Request.GetTrustedClientIPAddress(),
-                Request.Headers.UserAgent.ToString());
+                Request.Headers.UserAgent.ToString(),
+                FirstFactorOnly: RequireFactorProofAttribute.IsFirstEnrollment(HttpContext));
             TotpOperationResult result = await _mediator.Send(command, cancellationToken);
             return ToActionResult(result);
         }
 
+        [SkipTwoFactorRequirement]
+        [RequireFactorProof(allowFirstEnrollment: true)]
         [HttpPost("totp/setup")]
         public async Task<IActionResult> Setup(CancellationToken cancellationToken)
         {
@@ -62,6 +69,7 @@ namespace Cotton.Server.Controllers
             return result.Status switch
             {
                 TotpOperationStatus.Success when result.Setup is not null => Ok(result.Setup),
+                TotpOperationStatus.Success when result.RecoveryCodes is not null => Ok(result.RecoveryCodes),
                 TotpOperationStatus.Success => Ok(),
                 TotpOperationStatus.BadRequest => this.ApiBadRequest(result.Error!),
                 TotpOperationStatus.Unauthorized => this.ApiUnauthorized(result.Error!),

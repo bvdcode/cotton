@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Database;
+using Cotton.Server.Auth;
 using Cotton.Database.Models;
 using Cotton.Localization;
 using Cotton.Server.Abstractions;
@@ -29,6 +30,7 @@ namespace Cotton.Server.Handlers.Auth.Oidc
         IMediator _mediator,
         INotificationsProvider _notifications,
         AuthSessionIssuer _sessionIssuer,
+        SignInFactorChallenge challenge,
         ILogger<CompleteOidcAuthenticationRequestHandler> _logger)
         : IRequestHandler<CompleteOidcAuthenticationRequest, string>
     {
@@ -107,6 +109,10 @@ namespace Cotton.Server.Handlers.Auth.Oidc
             }
             else
             {
+                if (challenge.BeginIfRequired(user, AuthType.OpenIdConnect, loginState.TrustDevice, loginState.ReturnUrl))
+                {
+                    return "/login/factor";
+                }
                 await _sessionIssuer.SignInAsync(user, loginState.TrustDevice, AuthType.OpenIdConnect, ct);
             }
 

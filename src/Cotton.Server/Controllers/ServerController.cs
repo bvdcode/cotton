@@ -42,7 +42,8 @@ namespace Cotton.Server.Controllers
             return Ok(new PublicServerInfo()
             {
                 InstanceIdHash = settings.GetInstanceIdHash(),
-                RequireTwoFactor = settings.AuthenticationPolicy is AuthenticationPolicy.RequireTwoFactor or AuthenticationPolicy.RequireHardwareKey,
+                RequireTwoFactor = settings.AuthenticationPolicy != AuthenticationPolicy.Optional,
+                ExemptOpenIdFromTwoFactor = settings.AuthenticationPolicy == AuthenticationPolicy.RequireTwoFactorExceptOpenId,
                 CanCreateInitialAdmin = !Constants.IsPublicInstance && !serverHasUsers,
                 IsPublicInstance = Constants.IsPublicInstance,
                 Product = Constants.ProductName,
