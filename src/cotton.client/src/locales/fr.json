@@ -3479,17 +3479,6 @@
         "triggerGcFailed": "Échec du déclenchement du ramasse-miettes."
       }
     },
-    "authenticationPolicy": {
-      "errors": {
-        "mfa_enrollment_required": "Configurez une application d’authentification ou enregistrez une clé d’accès avant d’exiger l’authentification à deux facteurs.",
-        "hardware_key_enrollment_required": "Enregistrez une clé de sécurité matérielle approuvée avant d’activer cette politique."
-      },
-      "title": "Politique de connexion",
-      "requireTwoFactor": "Exiger l’authentification à deux facteurs",
-      "requireHardwareKey": "Exiger une clé de sécurité matérielle",
-      "hardwareConfiguration": "Configurez les modèles FIDO2 approuvés et les certificats racines d’attestation sur le serveur.",
-      "accessChanges": "Configurez un second facteur avant l’activation. La connexion par SSO et WebDAV est indisponible dans ce mode."
-    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Proxy de confiance",

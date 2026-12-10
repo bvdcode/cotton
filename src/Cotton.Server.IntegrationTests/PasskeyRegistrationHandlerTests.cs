@@ -39,7 +39,7 @@ namespace Cotton.Server.IntegrationTests
             using MemoryCache cache = new(new MemoryCacheOptions());
             ExceptionRecordingLogger<FinishPasskeyRegistrationRequestHandler> logger = new();
             FinishPasskeyRegistrationRequest request = CreateRequest(cache);
-            FinishPasskeyRegistrationRequestHandler handler = new(null!, cache, new FailingPasskeyServer(cause), null!, null!, null!, logger);
+            FinishPasskeyRegistrationRequestHandler handler = new(null!, cache, new FailingPasskeyServer(cause), null!, null!, logger);
 
             await Assert.ThrowsAsync<BadRequestException<UserPasskeyCredential>>(() => handler.Handle(request, CancellationToken.None));
             Assert.That(logger.Exceptions, Is.EqualTo(new[] { cause }));
@@ -61,7 +61,7 @@ namespace Cotton.Server.IntegrationTests
             using MemoryCache cache = new(new MemoryCacheOptions());
             ExceptionRecordingLogger<FinishPasskeyRegistrationRequestHandler> logger = new();
             FinishPasskeyRegistrationRequest request = CreateRequest(cache);
-            FinishPasskeyRegistrationRequestHandler handler = new(null!, cache, new FailingPasskeyServer(cause), null!, null!, null!, logger);
+            FinishPasskeyRegistrationRequestHandler handler = new(null!, cache, new FailingPasskeyServer(cause), null!, null!, logger);
 
             Exception? result = await Assert.CatchAsync(() => handler.Handle(request, CancellationToken.None));
             Assert.That(result, Is.SameAs(cause));

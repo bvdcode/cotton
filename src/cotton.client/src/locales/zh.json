@@ -3488,17 +3488,6 @@
         "triggerGcFailed": "触发垃圾回收器失败。"
       }
     },
-    "authenticationPolicy": {
-      "errors": {
-        "mfa_enrollment_required": "要求双重身份验证前，请先设置身份验证器应用或注册通行密钥。",
-        "hardware_key_enrollment_required": "启用此策略前，请先注册获准使用的硬件安全密钥。"
-      },
-      "title": "登录策略",
-      "requireTwoFactor": "要求双重身份验证",
-      "requireHardwareKey": "要求硬件安全密钥",
-      "hardwareConfiguration": "在服务器上配置受信任的 FIDO2 型号和证明根证书。",
-      "accessChanges": "启用前请设置第二个验证因素。此模式下无法通过 SSO 或 WebDAV 登录。"
-    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "受信任代理",

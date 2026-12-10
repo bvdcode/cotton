@@ -5,7 +5,6 @@ using Cotton.Autoconfig.Extensions;
 using Cotton.Database;
 using Cotton.Database.Integrity;
 using Cotton.Server.Abstractions;
-using Cotton.Server.Auth;
 using Cotton.Server.Logging;
 using Cotton.Server.Mappings;
 using Cotton.Server.Models.Configuration;
@@ -134,9 +133,6 @@ namespace Cotton.Server.Extensions
                 .AddScoped<SecurityDiagnosticsService>()
                 .AddScoped<StoragePipelineProbeService>()
                 .AddScoped<IPasskeyServerFactory, PasskeyServerFactory>()
-                .AddSingleton<HardwarePasskeyPolicy>()
-                .AddScoped<InstanceAuthenticationPolicy>()
-                .AddScoped<ISessionAuthenticationPolicy>(sp => sp.GetRequiredService<InstanceAuthenticationPolicy>())
                 .AddScoped<AuthSessionIssuer>()
                 .AddScoped(sp => new OidcDiscoveryService(sp.GetRequiredService<IHttpClientFactory>().CreateClient(OidcDiscoveryService.HttpClientName)))
                 .AddScoped<RefreshTokenRevocationService>()

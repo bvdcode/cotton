@@ -8,7 +8,6 @@ using Cotton.Server.Extensions;
 using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions.Abstractions;
 using EasyExtensions.AspNetCore.Extensions;
-using EasyExtensions.Models.Enums;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -32,7 +31,6 @@ namespace Cotton.Server.Auth
         WebDavAuthenticationFailureLimiter authenticationFailureLimiter,
         INotificationsProvider notifications,
         IGeoLookupService geoLookup,
-        InstanceAuthenticationPolicy policy,
         IDatabaseIntegrityVerifier integrity)
         : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {
@@ -51,11 +49,6 @@ namespace Cotton.Server.Auth
             if (!TryGetBasicAuthParameter(authHeader, out string encodedCredentials, out AuthenticateResult headerFailure))
             {
                 return headerFailure;
-            }
-
-            if (!await policy.AllowsAsync(AuthType.Credentials, Context.RequestAborted))
-            {
-                return AuthenticateResult.Fail("WebDAV access is unavailable under the server authentication policy.");
             }
 
             if (!TryParseAndValidateCredentials(

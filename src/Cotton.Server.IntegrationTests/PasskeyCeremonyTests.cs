@@ -2,55 +2,12 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using System.Net.Http.Headers;
-using Cotton.Server.Handlers.Auth.Passkeys;
-using Cotton.Server.Models;
-using Cotton.Server.Models.Requests;
-using EasyExtensions.AspNetCore.Exceptions;
-using EasyExtensions.Mediator;
 using Microsoft.AspNetCore.WebUtilities;
-using OtpNet;
 
 namespace Cotton.Server.IntegrationTests
 {
     public class PasskeyCeremonyTests : AuthEndpointTestBase
     {
-        [Test]
-        public async Task RequiredMfa_PreservesLastPasskeyWhenTotpIsLocked()
-        {
-            AuthSessionResponseDto login = await LoginAsync("passkey-user", "testpassword");
-            using PasskeyTestAuthenticator authenticator = new();
-            await RegisterAsync(login, authenticator);
-
-            _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
-            using HttpResponseMessage setup = await _client.PostAsync("/api/v1/auth/totp/setup", null);
-            setup.EnsureSuccessStatusCode();
-            TotpSetup factor = (await setup.Content.ReadFromJsonAsync<TotpSetup>())!;
-            Totp totp = new(Base32Encoding.ToBytes(factor.SecretBase32));
-            using HttpResponseMessage confirm = await _client.PostAsJsonAsync("/api/v1/auth/totp/confirm",
-                new ConfirmTotpRequestDto { TwoFactorCode = totp.ComputeTotp() });
-            confirm.EnsureSuccessStatusCode();
-
-            await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
-            CottonDbContext database = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
-            SettingsProvider settings = scope.ServiceProvider.GetRequiredService<SettingsProvider>();
-            await settings.SetPropertyAsync(row => row.AuthenticationPolicy, AuthenticationPolicy.RequireTwoFactor);
-            User user = await database.Users.SingleAsync(user => user.Id == login.User.Id);
-            UserPasskeyCredential passkey = await database.UserPasskeyCredentials.SingleAsync();
-            int attemptLimit = settings.GetServerSettings().TotpMaxFailedAttempts;
-            user.TotpFailedAttempts = attemptLimit;
-            await database.SaveChangesAsync();
-
-            IMediator mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
-            DeletePasskeyRequest delete = new(user.Id, passkey.Id);
-            await Assert.ThrowsAsync<BadRequestException<UserPasskeyCredential>>(() => mediator.Send(delete));
-            Assert.That(await database.UserPasskeyCredentials.AnyAsync(), Is.True);
-
-            user.TotpFailedAttempts = attemptLimit - 1;
-            await database.SaveChangesAsync();
-            await mediator.Send(delete);
-            Assert.That(await database.UserPasskeyCredentials.AnyAsync(), Is.False);
-        }
-
         [TestCase(false)]
         [TestCase(true)]
         public async Task RegistrationAndSignInPreserveBrowserContractAndStoredKey(bool withUsername)

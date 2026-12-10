@@ -3,17 +3,14 @@
 
 using Cotton.Autoconfig.Extensions;
 using Cotton.Crypto;
-using Cotton.Server.Auth;
 using Cotton.Server.Controllers;
 using Cotton.Server.Handlers.Auth.Oidc;
 using Cotton.Server.IntegrationTests.Helpers;
 using Cotton.Server.Models;
-using Cotton.Server.Services.Passkeys;
 using EasyExtensions.Mediator;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Net.Http.Headers;
 
 namespace Cotton.Server.IntegrationTests
@@ -50,10 +47,8 @@ namespace Cotton.Server.IntegrationTests
             await dbContext.SaveChangesAsync();
             using HttpClient httpClient = new(new OidcDiscoveryTestTransport());
             SettingsProvider settings = new(dbContext, new ServerSettingsCache());
-            NoopDatabaseIntegrityVerifier integrity = new();
-            InstanceAuthenticationPolicy policy = new(dbContext, integrity, new HardwarePasskeyPolicy(new ConfigurationBuilder().Build()));
             BeginOidcAuthenticationRequestHandler handler = new(
-                dbContext, new OidcDiscoveryService(httpClient), settings, policy, integrity);
+                dbContext, new OidcDiscoveryService(httpClient), settings, new NoopDatabaseIntegrityVerifier());
             ServiceCollection services = new();
             services.AddLogging();
             services.AddMediator();

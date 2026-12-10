@@ -3276,17 +3276,6 @@
         "triggerGcFailed": "Failed to trigger garbage collector."
       }
     },
-    "authenticationPolicy": {
-      "errors": {
-        "mfa_enrollment_required": "Set up an authenticator app or register a passkey before requiring two-factor authentication.",
-        "hardware_key_enrollment_required": "Register an approved hardware security key before enabling this policy."
-      },
-      "title": "Sign-in policy",
-      "requireTwoFactor": "Require two-factor authentication",
-      "requireHardwareKey": "Require a hardware security key",
-      "hardwareConfiguration": "Configure trusted FIDO2 models and attestation roots on the server.",
-      "accessChanges": "Enroll a sign-in factor before enabling this policy. SSO and WebDAV sign-in are unavailable while it is enforced."
-    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Trusted proxy",

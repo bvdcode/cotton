@@ -25,7 +25,6 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
         CottonDbContext _dbContext,
         IMemoryCache _cache,
         IPasskeyServerFactory _factory,
-        HardwarePasskeyPolicy _hardware,
         SettingsProvider _settings,
         INotificationsProvider _notifications,
         ILogger<FinishPasskeyRegistrationRequestHandler> _logger)
@@ -74,8 +73,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
                 AaGuid = result.AaGuid,
                 IsBackupEligible = result.IsBackupEligible,
                 IsBackedUp = result.IsBackedUp,
-                AttestationFormat = result.AttestationFormat,
-                HardwareAttestationVerified = _hardware.IsVerified(result),
+                AttestationFormat = result.AttestationFormat
             };
 
             await _dbContext.UserPasskeyCredentials.AddAsync(credential, ct);

@@ -3523,17 +3523,6 @@
         "triggerGcFailed": "Nie udało się uruchomić odśmiecania pamięci."
       }
     },
-    "authenticationPolicy": {
-      "errors": {
-        "mfa_enrollment_required": "Skonfiguruj aplikację uwierzytelniającą lub zarejestruj klucz dostępu przed włączeniem obowiązkowego uwierzytelniania dwuskładnikowego.",
-        "hardware_key_enrollment_required": "Zarejestruj zatwierdzony sprzętowy klucz bezpieczeństwa przed włączeniem tych zasad."
-      },
-      "title": "Zasady logowania",
-      "requireTwoFactor": "Wymagaj uwierzytelniania dwuskładnikowego",
-      "requireHardwareKey": "Wymagaj sprzętowego klucza bezpieczeństwa",
-      "hardwareConfiguration": "Skonfiguruj na serwerze zaufane modele FIDO2 i główne certyfikaty atestacji.",
-      "accessChanges": "Przed włączeniem skonfiguruj drugi składnik. Logowanie przez SSO i WebDAV jest w tym trybie niedostępne."
-    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Zaufany serwer proxy",

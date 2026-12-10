@@ -1,7 +1,6 @@
 ﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
-using Cotton.Database.Models;
 using Cotton.Server.Models;
 using OtpNet;
 
@@ -9,13 +8,6 @@ namespace Cotton.Server.Helpers
 {
     public class TotpHelpers
     {
-        public static bool CanSignIn(User user, int maximumFailedAttempts)
-        {
-            return user.IsTotpEnabled && user.TotpSecretEncrypted is not null
-                && user.TotpFailedAttempts < maximumFailedAttempts
-                && !string.IsNullOrEmpty(user.PasswordPhc);
-        }
-
         public static TotpSetup CreateSetup(
             string issuer,
             string accountName,

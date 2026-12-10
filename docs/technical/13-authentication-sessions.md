@@ -43,14 +43,6 @@ TOTP setup creates a pending secret and requires a valid code before activation.
 
 Disabling TOTP is an authenticated security mutation and must not leave stale pending setup state.
 
-## Instance authentication policy
-
-In **Admin → Security**, **Require two-factor authentication** requires password plus TOTP or a WebAuthn sign-in with user verification. **Require a hardware security key** narrows this to an approved, attested FIDO2 key with user verification. An administrator must enroll a qualifying method before saving a stricter policy. Users should enroll a qualifying method before the policy takes effect. Access and refresh sessions issued with weaker methods require sign-in again. App-code approval carries the authentication method of the approving session.
-
-SSO sign-in and WebDAV Basic authentication are unavailable while either requirement is enabled. Password recovery retains an enrolled TOTP factor under an enforced policy.
-
-For the hardware-key setting, configure `Authentication__HardwareFido2__AllowedAaguids__0` with an approved FIDO2 model's AAGUID and `Authentication__HardwareFido2__AttestationTrustRoots__0` with a base64-encoded DER attestation root certificate from a trusted source. Add indexed entries for additional models and roots. Users register their keys in their profiles after the trust configuration is active. Enrollment requires a trusted attestation from an approved model and device-bound credentials. Previously registered credentials can be enrolled again with the configured trust policy.
-
 ## Password and email recovery
 
 Forgot-password and email-verification flows use random, expiring, single-purpose tokens. The server never emails a password or reusable session credential.

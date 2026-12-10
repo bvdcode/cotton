@@ -36,10 +36,6 @@ vi.mock("../../../shared/api/queries/admin", () => ({
   useSecurityDiagnosticsQuery: () => queryState.current,
 }));
 
-vi.mock("./AuthenticationPolicySettings", () => ({
-  AuthenticationPolicySettings: () => null,
-}));
-
 const availableFeature: CpuFeatureAvailabilityDto = {
   runtimeSupported: true,
   linuxFlagPresent: true,

@@ -5,7 +5,6 @@ using Cotton.Database;
 using Cotton.Database.Models;
 using Cotton.Localization;
 using Cotton.Server.Abstractions;
-using Cotton.Server.Auth;
 using Cotton.Server.Extensions;
 using Cotton.Server.Providers;
 using Cotton.Server.Services.DatabaseIntegrity;
@@ -26,7 +25,6 @@ namespace Cotton.Server.Handlers.Auth.Oidc
         CottonDbContext _dbContext,
         OidcDiscoveryService _discovery,
         SettingsProvider _settings,
-        InstanceAuthenticationPolicy _policy,
         IDatabaseIntegrityVerifier _integrity,
         IMediator _mediator,
         INotificationsProvider _notifications,
@@ -56,11 +54,6 @@ namespace Cotton.Server.Handlers.Auth.Oidc
             if (!loginState.Provider.IsEnabled)
             {
                 throw new BadRequestException<OidcProvider>("OIDC provider is disabled.");
-            }
-
-            if (!loginState.LinkUserId.HasValue && !await _policy.AllowsAsync(AuthType.Credentials, ct))
-            {
-                throw new BadRequestException<OidcProvider>("SSO does not meet the server authentication policy.");
             }
 
             OpenIdConnectConfiguration configuration = await _discovery.GetConfigurationAsync(loginState.Provider, ct);

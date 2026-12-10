@@ -4,7 +4,6 @@
 using Cotton.Auth;
 using Cotton.Database;
 using Cotton.Database.Models;
-using Cotton.Server.Auth;
 using Cotton.Server.Models.Dto;
 using Cotton.Server.Models.Results;
 using Cotton.Server.Services;
@@ -23,7 +22,6 @@ namespace Cotton.Server.Handlers.Auth
     public class RefreshAuthSessionRequestHandler(
         CottonDbContext _dbContext,
         AuthSessionIssuer _sessionIssuer,
-        InstanceAuthenticationPolicy _policy,
         IDatabaseIntegrityVerifier _integrity)
         : IRequestHandler<RefreshAuthSessionRequest, ActionResult<AuthSessionResponseDto>>
     {
@@ -44,26 +42,19 @@ namespace Cotton.Server.Handlers.Auth
                 return new ApiProblemResult(StatusCodes.Status404NotFound, "Refresh token not found or revoked.", "not_found");
             }
             _integrity.RequireValid(_dbContext, dbToken, "auth.refresh-token");
-            if (!await _policy.AllowsAsync(dbToken.AuthType, cancellationToken))
-            {
-                return new ApiProblemResult(StatusCodes.Status401Unauthorized,
-                    "Sign in again to meet the server authentication policy.", "authentication_policy");
-            }
-
             User? user = await _dbContext.Users.FindAsync([dbToken.UserId], cancellationToken);
             if (user is null)
             {
                 return new ApiProblemResult(StatusCodes.Status404NotFound, "Refresh token user not found.", "not_found");
             }
             _integrity.RequireValid(_dbContext, user, "auth.refresh-user");
-            string accessToken = _sessionIssuer.CreateAccessToken(user, dbToken.SessionId!, dbToken.AuthType);
+            string accessToken = _sessionIssuer.CreateAccessToken(user, dbToken.SessionId!);
             dbToken.RevokedAt = DateTime.UtcNow;
             var (newDbToken, newRefreshToken) = await _sessionIssuer.CreateRefreshTokenAsync(
                 user,
                 dbToken.IsTrusted,
                 dbToken.AuthType,
-                dbToken.SessionId,
-                cancellationToken);
+                dbToken.SessionId);
             await _dbContext.RefreshTokens.AddAsync(newDbToken, cancellationToken);
             await _dbContext.SaveChangesAsync(cancellationToken);
             _sessionIssuer.AddRefreshTokenToCookies(newRefreshToken, dbToken.IsTrusted);

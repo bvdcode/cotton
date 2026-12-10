@@ -3,11 +3,10 @@
 
 using Cotton.Server.Providers;
 using EasyExtensions.Passkeys;
-using EasyExtensions.Passkeys.Models;
 
 namespace Cotton.Server.Services.Passkeys
 {
-    public class PasskeyServerFactory(SettingsProvider settings, HardwarePasskeyPolicy hardware) : IPasskeyServerFactory
+    public class PasskeyServerFactory(SettingsProvider settings) : IPasskeyServerFactory
     {
         public async Task<IPasskeyServer> CreateAsync(CancellationToken cancellationToken)
         {
@@ -15,11 +14,7 @@ namespace Cotton.Server.Services.Passkeys
             return new PasskeyServer(new PasskeyServerOptions(
                 publicBaseUri.IdnHost,
                 Constants.ProductName,
-                [publicBaseUri.GetLeftPart(UriPartial.Authority)])
-            {
-                UserVerification = UserVerificationRequirement.Required,
-                AttestationTrustRoots = hardware.TrustRoots,
-            });
+                [publicBaseUri.GetLeftPart(UriPartial.Authority)]));
         }
     }
 }

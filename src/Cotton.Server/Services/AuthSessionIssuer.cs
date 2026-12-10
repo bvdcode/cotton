@@ -16,7 +16,6 @@ using EasyExtensions;
 using EasyExtensions.Abstractions;
 using EasyExtensions.AspNetCore.Authorization.Abstractions;
 using EasyExtensions.AspNetCore.Extensions;
-using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.EntityFrameworkCore.Database;
 using EasyExtensions.Helpers;
 using EasyExtensions.Models.Enums;
@@ -32,7 +31,6 @@ namespace Cotton.Server.Services
         CottonDbContext _dbContext,
         ITokenProvider _tokens,
         SettingsProvider _settings,
-        InstanceAuthenticationPolicy _authenticationPolicy,
         IHttpContextAccessor _httpContextAccessor,
         INotificationsProvider _notifications,
         IGeoLookupService _geoLookup,
@@ -46,8 +44,8 @@ namespace Cotton.Server.Services
             AuthType authType,
             CancellationToken cancellationToken = default)
         {
-            var (dbToken, refreshToken) = await CreateRefreshTokenAsync(user, trustDevice, authType, cancellationToken: cancellationToken);
-            string accessToken = CreateAccessToken(user, dbToken.SessionId!, authType);
+            var (dbToken, refreshToken) = await CreateRefreshTokenAsync(user, trustDevice, authType);
+            string accessToken = CreateAccessToken(user, dbToken.SessionId!);
             await _dbContext.RefreshTokens.AddAsync(dbToken, cancellationToken);
             await _dbContext.SaveChangesAsync(cancellationToken);
             AddRefreshTokenToCookies(refreshToken, trustDevice);
@@ -69,14 +67,13 @@ namespace Cotton.Server.Services
             };
         }
 
-        public string CreateAccessToken(User user, string sessionId, AuthType authType)
+        public string CreateAccessToken(User user, string sessionId)
         {
             return _tokens.CreateToken(x =>
             {
                 return x.Add(JwtRegisteredClaimNames.Sub, user.Id.ToString())
                     .Add(JwtRegisteredClaimNames.Name, user.Username)
                     .Add(JwtRegisteredClaimNames.Sid, sessionId)
-                    .Add(InstanceAuthenticationPolicy.AuthenticationMethodClaim, authType.ToString())
                     .Add(ClaimTypes.Name, user.Username)
                     .Add(ClaimTypes.Role, user.Role.ToString());
             });
@@ -86,14 +83,8 @@ namespace Cotton.Server.Services
             User user,
             bool trustDevice,
             AuthType authType,
-            string? sessionId = null,
-            CancellationToken cancellationToken = default)
+            string? sessionId = null)
         {
-            if (!await _authenticationPolicy.AllowsAsync(authType, cancellationToken))
-            {
-                throw new BadRequestException<User>("This sign-in method does not meet the server authentication policy.");
-            }
-
             HttpRequest request = GetRequest();
             IPAddress ipAddress = request.GetTrustedClientIPAddress();
             GeoLookupResult? lookup = await _geoLookup.TryLookupAsync(ipAddress);
