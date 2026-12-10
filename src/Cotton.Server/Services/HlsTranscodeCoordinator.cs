@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 namespace Cotton.Server.Services
 {
     /// <summary>
-    /// Coordinates HLS work ownership and process-wide ffmpeg/ffprobe concurrency.
+    /// Coordinates HLS work ownership and process-wide media processing concurrency.
     /// </summary>
     public class HlsTranscodeCoordinator
     {
@@ -15,7 +15,7 @@ namespace Cotton.Server.Services
         private readonly SemaphoreSlim _probeGate;
         private readonly KeyedAsyncGate<string> _segmentGates =
             new(StringComparer.Ordinal);
-        private readonly KeyedAsyncGate<Guid> _probeManifestGates = new();
+        private readonly KeyedAsyncGate<Guid> _manifestGates = new();
 
         public HlsTranscodeCoordinator(IOptions<ResourceConcurrencyOptions> options)
         {
@@ -41,11 +41,11 @@ namespace Cotton.Server.Services
             return new AsyncGateLease(() => _transcodeGate.Release());
         }
 
-        public ValueTask<IAsyncDisposable> EnterProbeManifestAsync(
+        public ValueTask<IAsyncDisposable> EnterManifestAsync(
             Guid manifestId,
             CancellationToken cancellationToken)
         {
-            return _probeManifestGates.EnterAsync(manifestId, cancellationToken);
+            return _manifestGates.EnterAsync(manifestId, cancellationToken);
         }
 
         public async ValueTask<IAsyncDisposable> EnterProbeAsync(
@@ -57,6 +57,6 @@ namespace Cotton.Server.Services
 
         internal int SegmentGateCount => _segmentGates.Count;
 
-        internal int ProbeManifestGateCount => _probeManifestGates.Count;
+        internal int ManifestGateCount => _manifestGates.Count;
     }
 }

@@ -1,149 +1,186 @@
-﻿// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Previews;
-using Cotton.Previews.Http;
-using System.Diagnostics;
-using System.Globalization;
+using Mediana;
+using Mediana.Codecs.Aac;
+using Mediana.Codecs.H264;
+using Mediana.Containers;
+using Mediana.Containers.MpegTs;
+using Mediana.Core;
+using Mediana.Core.Audio;
+using Mediana.Core.Memory;
+using Mediana.Core.Timing;
+using Mediana.Core.Video;
+using Mediana.Execution;
+using Mediana.Processing;
 
 namespace Cotton.Server.Services
 {
-    public class VideoTranscoder(ILogger<VideoTranscoder> logger)
+    public class VideoTranscoder
     {
         public const string SegmentContentType = "video/mp2t";
 
-        private const int PipeBufferSize = 64 * 1024;
+        private const int BufferBudgetBytes = 256 * 1024 * 1024;
+        private static readonly MediaDuration TargetDuration = new(HlsManifestBuilder.SegmentDurationSeconds, new TimeBase(1, 1));
 
-        public async Task TranscodeSegmentAsync(
-            Stream source,
-            Stream destination,
-            double startSeconds,
-            double durationSeconds,
-            HlsRenditionProfile.EncoderPlan encoder,
-            CancellationToken cancellationToken)
+        private static readonly (HlsRendition Rendition, string Name, int Bandwidth)[] EncodedRenditions =
+        [
+            (HlsRendition.Source, "Source", 12_000_000),
+            (HlsRendition.High, "1080p", 7_000_000),
+            (HlsRendition.Medium, "720p", 3_000_000),
+            (HlsRendition.Low, "480p", 1_400_000),
+        ];
+
+        private static readonly MediaEngine Engine = MediaDecoderRegistry.CreateBuilder()
+            .AddContainerWriter(new MpegTsWriterFactory())
+            .Build();
+
+        internal async Task<HlsIndexedInput> OpenInputAsync(HlsByteSource source, CancellationToken cancellationToken)
         {
-            ArgumentNullException.ThrowIfNull(source);
-            ArgumentNullException.ThrowIfNull(destination);
-            ArgumentNullException.ThrowIfNull(encoder);
-            ArgumentOutOfRangeException.ThrowIfNegative(startSeconds);
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(durationSeconds);
-
-            if (!source.CanSeek)
-            {
-                throw new InvalidOperationException("Video transcoding requires a seekable source stream.");
-            }
-
-            await FfmpegBinary.EnsureAvailableAsync(cancellationToken).ConfigureAwait(false);
-
+            MediaBufferAllocator allocator = new(BufferBudgetBytes);
+            IIndexedPacketTimingReader? index = null;
             try
             {
-                source.Seek(0, SeekOrigin.Begin);
+                index = await MediaDecoderRegistry.OpenIndexedSourceAsync(source, allocator, cancellationToken);
+                return new HlsIndexedInput(source, index, allocator);
             }
-            catch
+            finally
             {
-                // The source already reported CanSeek; ffmpeg range reads will fail if this is untrue.
+                if (index is null)
+                {
+                    await source.DisposeAsync();
+                }
             }
-
-            await using RangeStreamServer rangeServer = new RangeStreamServer(source, logger);
-            string arguments = BuildSegmentArguments(rangeServer.Url, startSeconds, durationSeconds, encoder);
-            await RunFfmpegAsync(arguments, destination, cancellationToken).ConfigureAwait(false);
         }
 
-        private static string BuildSegmentArguments(
-            Uri sourceUrl,
-            double startSeconds,
-            double durationSeconds,
-            HlsRenditionProfile.EncoderPlan encoder)
+        internal async Task<HlsVideoPlan> PlanAsync(HlsIndexedInput input, CancellationToken cancellationToken,
+            IReadOnlyDictionary<string, string>? metadata = null)
         {
-            string ss = startSeconds.ToString("F3", CultureInfo.InvariantCulture);
-            string t = durationSeconds.ToString("F3", CultureInfo.InvariantCulture);
-            string offset = startSeconds.ToString("F3", CultureInfo.InvariantCulture);
+            IIndexedPacketTimingReader container = input.Container;
+            EncodedStreamInfo video = container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video)
+                ?? throw new NotSupportedException("The container has no video track.");
+            using VideoSegmentPlan segments = VideoSegmentPlanner.Create(container, video.StreamIndex, TargetDuration, input.Allocator, cancellationToken);
+            if (segments.Count == 0)
+            {
+                throw new InvalidDataException("The video track contains no playable segments.");
+            }
 
-            return
-                "-hide_banner -loglevel error -nostdin " +
-                "-fflags +genpts " +
-                $"-ss {ss} -i \"{sourceUrl}\" -t {t} " +
-                encoder.CombinedArgs + " " +
-                $"-output_ts_offset {offset} " +
-                "-muxdelay 0 -muxpreload 0 " +
-                "-f mpegts pipe:1";
+            HlsRenditionPlan? original = await HlsCopyPlan.TryCreateAsync(container, video, segments, input.Allocator, cancellationToken);
+            IReadOnlyList<HlsRenditionPlan> renditions;
+            if (original is not null)
+            {
+                renditions = [original];
+            }
+            else
+            {
+                RequireDecoder(video);
+                ContainerStreamInfo? videoInfo = container.Info.StreamInfo?.GetValueOrDefault(video.StreamIndex);
+                FrameRate? frameRate = videoInfo?.NominalFrameRate ?? videoInfo?.AverageFrameRate;
+                IReadOnlyList<MediaTimeRange> windows = Array.AsReadOnly(segments.ToArray());
+                renditions = EncodedRenditions
+                    .Where(rendition => HlsRenditionProfile.CanAdvertise(rendition.Rendition, frameRate, metadata))
+                    .Select(rendition => new HlsRenditionPlan(rendition.Rendition, rendition.Name, rendition.Bandwidth, windows))
+                    .ToArray();
+            }
+
+            if (renditions.Count == 0)
+            {
+                throw new NotSupportedException("The video cannot be encoded at an available resolution.");
+            }
+
+            return new HlsVideoPlan(video.StreamIndex, await PlanAudioAsync(input, cancellationToken), renditions);
         }
 
-        private async Task RunFfmpegAsync(
-            string arguments,
-            Stream destination,
-            CancellationToken cancellationToken)
+        private static async Task<(int StreamIndex, AudioFormat? Format)?> PlanAudioAsync(
+            HlsIndexedInput input, CancellationToken cancellationToken)
         {
-            ProcessStartInfo startInfo = new ProcessStartInfo
+            IIndexedPacketTimingReader container = input.Container;
+            EncodedStreamInfo? audio = container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Audio);
+            if (audio is null || container.GetPacketCount(audio.StreamIndex) == 0)
             {
-                FileName = FfmpegBinary.GetFfmpegPath(),
-                Arguments = arguments,
-                UseShellExecute = false,
-                RedirectStandardInput = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
+                return null;
+            }
+            if (HlsCopyPlan.CanCopyAudio(container, audio))
+            {
+                return (audio.StreamIndex, null);
+            }
+
+            await using AudioSession session = Engine.OpenAudio(new BorrowedContainerReader(container), input.Allocator,
+                audio.StreamIndex, cancellationToken: cancellationToken);
+            using AudioFrame first = await session.ReadFrameAsync(cancellationToken)
+                ?? throw new InvalidDataException("The audio track contains no decoded samples.");
+            return (audio.StreamIndex, first.Format);
+        }
+
+        internal async Task<byte[]> TranscodeSegmentAsync(
+            HlsIndexedInput input, HlsVideoPlan plan, HlsRenditionPlan rendition, int segmentIndex, CancellationToken cancellationToken)
+        {
+            MediaTimeRange interval = rendition.Segments[segmentIndex];
+            List<MediaTrackRequest> tracks = [];
+            int audioBitRate;
+            if (rendition.Rendition == HlsRendition.Original)
+            {
+                tracks.Add(new PacketCopyRequest(plan.VideoStreamIndex, 0, PacketCopyAlignment.PresentationStarts));
+                audioBitRate = HlsRenditionProfile.Plan(HlsRendition.Source).AudioBitRate;
+            }
+            else
+            {
+                HlsRenditionProfile.EncoderPlan profile = HlsRenditionProfile.Plan(rendition.Rendition);
+                tracks.Add(CreateVideoEncoder(plan.VideoStreamIndex, profile, interval));
+                audioBitRate = profile.AudioBitRate;
+            }
+
+            if (plan.Audio is { } audio)
+            {
+                tracks.Add(CreateAudioTrack(audio.StreamIndex, audio.Format, audioBitRate, interval));
+            }
+
+            using HlsSegmentBuffer output = new();
+            await using MediaProcessingSession session = await Engine.OpenProcessingAsync(input.Container, tracks,
+                input.Allocator, new MediaProcessingOptions { Selection = interval }, cancellationToken);
+            await using IContainerWriter writer = Engine.CreateContainerWriter("mpegts", output, session.Streams, input.Allocator);
+            await session.WriteAsync(writer, cancellationToken);
+            return output.ToArray();
+        }
+
+        private static MediaTrackRequest CreateAudioTrack(int streamIndex, AudioFormat? format, int bitRate, MediaTimeRange interval)
+        {
+            if (format is null)
+            {
+                return new PacketCopyRequest(streamIndex, 1, PacketCopyAlignment.PresentationStarts);
+            }
+            AacEncoderFactory encoder = new(new AacEncoderOptions { BitRate = bitRate });
+            return new AudioEncodingRequest(streamIndex, 1, encoder, channels: 2, packetSelection: interval)
+            {
+                GapFill = new AudioGapFillOptions(format),
             };
-
-            using Process process = new Process { StartInfo = startInfo };
-            if (!process.Start())
-            {
-                throw new InvalidOperationException("Failed to start ffmpeg for video transcoding.");
-            }
-
-            Task<string> stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-
-            try
-            {
-                await using Stream stdout = process.StandardOutput.BaseStream;
-                await stdout.CopyToAsync(destination, PipeBufferSize, cancellationToken).ConfigureAwait(false);
-                await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-
-                string stderr = await ReadStderrAsync(stderrTask).ConfigureAwait(false);
-                if (process.ExitCode != 0)
-                {
-                    throw new InvalidOperationException(
-                        $"Video transcoding failed (exitCode={process.ExitCode}). stderr: {stderr}");
-                }
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                TryKill(process);
-                logger.LogDebug("Transcode cancelled by caller.");
-                throw;
-            }
-            catch (Exception ex)
-            {
-                TryKill(process);
-                string stderr = await ReadStderrAsync(stderrTask).ConfigureAwait(false);
-                logger.LogWarning(ex, "ffmpeg pipeline failed. stderr: {Stderr}", stderr);
-                throw;
-            }
         }
 
-        private static async Task<string> ReadStderrAsync(Task<string> stderrTask)
+        private static VideoEncodingRequest CreateVideoEncoder(int streamIndex, HlsRenditionProfile.EncoderPlan profile, MediaTimeRange interval)
         {
-            try
+            H264EncoderFactory encoder = new(new H264EncoderOptions
             {
-                return await stderrTask.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
-            }
-            catch
+                Quantizer = profile.Quantizer,
+                EntropyCoding = H264EntropyCoding.Cabac,
+            });
+            return new VideoEncodingRequest(streamIndex, 0, encoder, new VideoPreparationOptions
             {
-                return string.Empty;
-            }
+                MaximumWidth = profile.MaximumWidth,
+                MaximumHeight = profile.MaximumHeight,
+                OutputPixelFormat = VideoPixelFormat.Yuv420P8,
+                RgbConversion = new(),
+            }, outputTimeBase: interval.Start.TimeBase, intervalAlignment: VideoIntervalAlignment.CompleteFrames)
+            {
+                OverlapPreparation = Environment.ProcessorCount > 1,
+            };
         }
 
-        private static void TryKill(Process process)
+        private static void RequireDecoder(EncodedStreamInfo stream)
         {
-            try
+            if (!MediaDecoderRegistry.SupportsDecoding(stream))
             {
-                if (!process.HasExited)
-                {
-                    process.Kill(entireProcessTree: true);
-                }
-            }
-            catch
-            {
+                throw new NotSupportedException($"The codec '{stream.CodecId}' is not supported for streaming.");
             }
         }
     }

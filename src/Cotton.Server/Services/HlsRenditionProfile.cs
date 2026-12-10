@@ -1,81 +1,66 @@
-﻿// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Server.Services.FileMetadata;
+using Mediana.Codecs.H264;
+using Mediana.Core.Video;
 using System.Globalization;
 
 namespace Cotton.Server.Services
 {
     public static class HlsRenditionProfile
     {
-        private static readonly HashSet<string> StreamCopyableAudioCodecs =
-            new(StringComparer.OrdinalIgnoreCase) { "aac", "mp3" };
+        public record EncoderPlan(int? MaximumWidth, int? MaximumHeight, int Quantizer, int AudioBitRate);
 
-        public record EncoderPlan(string VideoCodecArgs, string AudioCodecArgs, bool IsStreamCopy)
-        {
-            public string CombinedArgs => $"{VideoCodecArgs} {AudioCodecArgs}";
-        }
-
-        public static HlsRendition Parse(string? value)
-        {
-            if (string.IsNullOrWhiteSpace(value))
+        public static HlsRendition? Parse(string? value) =>
+            value?.Trim().ToLowerInvariant() switch
             {
-                return HlsRendition.Source;
-            }
-
-            return value.Trim().ToLowerInvariant() switch
-            {
-                "source" or "original" => HlsRendition.Source,
+                "source" => HlsRendition.Source,
+                "original" => HlsRendition.Original,
                 "high" => HlsRendition.High,
                 "medium" or "med" => HlsRendition.Medium,
                 "low" => HlsRendition.Low,
-                _ => HlsRendition.Source,
+                _ => null,
             };
-        }
 
         public static EncoderPlan Plan(HlsRendition rendition) =>
-            Plan(rendition, videoCodec: null, audioCodec: null);
-
-        public static EncoderPlan Plan(HlsRendition rendition, string? videoCodec, string? audioCodec)
-        {
-            if (rendition == HlsRendition.Source && CanStreamCopy(videoCodec, audioCodec))
+            rendition switch
             {
-                return new EncoderPlan(
-                    VideoCodecArgs: "-c:v copy -bsf:v h264_mp4toannexb",
-                    AudioCodecArgs: "-c:a copy",
-                    IsStreamCopy: true);
+                HlsRendition.Source => new(null, null, 30, 192_000),
+                HlsRendition.High => new(1920, 1080, 32, 192_000),
+                HlsRendition.Medium => new(1280, 720, 31, 128_000),
+                HlsRendition.Low => new(854, 480, 34, 96_000),
+                _ => throw new ArgumentOutOfRangeException(nameof(rendition)),
+            };
+
+        internal static bool CanAdvertise(
+            HlsRendition rendition, FrameRate? frameRate, IReadOnlyDictionary<string, string>? metadata)
+        {
+            EncoderPlan profile = Plan(rendition);
+            if (profile.MaximumWidth is int maximumWidth && profile.MaximumHeight is int maximumHeight)
+            {
+                return frameRate is not FrameRate rate || FitsEncoder(maximumWidth, maximumHeight, rate);
             }
 
-            var (preset, crf, videoFilter) = rendition switch
-            {
-                HlsRendition.Low => ("veryfast", 28, "scale=w=trunc(min(854\\,iw)/2)*2:h=-2"),
-                HlsRendition.Medium => ("veryfast", 25, "scale=w=trunc(min(1280\\,iw)/2)*2:h=-2"),
-                HlsRendition.High => ("veryfast", 23, "scale=w=trunc(min(1920\\,iw)/2)*2:h=-2"),
-                _ => ("veryfast", 20, ""),
-            };
-
-            string filterArg = string.IsNullOrEmpty(videoFilter)
-                ? string.Empty
-                : $"-vf \"{videoFilter}\" ";
-
-            int audioBitrateKbps = rendition switch
-            {
-                HlsRendition.Low => 96,
-                HlsRendition.Medium => 128,
-                _ => 192,
-            };
-
-            return new EncoderPlan(
-                VideoCodecArgs:
-                    $"{filterArg}-c:v libx264 -preset {preset} -crf {crf.ToString(CultureInfo.InvariantCulture)} "
-                    + "-pix_fmt yuv420p -profile:v high -level 4.1",
-                AudioCodecArgs:
-                    $"-c:a aac -b:a {audioBitrateKbps.ToString(CultureInfo.InvariantCulture)}k -ac 2",
-                IsStreamCopy: false);
+            return frameRate is FrameRate sourceRate
+                && metadata is not null
+                && int.TryParse(metadata.GetValueOrDefault(FileContentMetadataKeys.MediaWidth),
+                    NumberStyles.None, CultureInfo.InvariantCulture, out int width)
+                && int.TryParse(metadata.GetValueOrDefault(FileContentMetadataKeys.MediaHeight),
+                    NumberStyles.None, CultureInfo.InvariantCulture, out int height)
+                && FitsEncoder(width, height, sourceRate);
         }
 
-        public static bool CanStreamCopy(string? videoCodec, string? audioCodec) =>
-            string.Equals(videoCodec, "h264", StringComparison.OrdinalIgnoreCase)
-            && !string.IsNullOrWhiteSpace(audioCodec)
-            && StreamCopyableAudioCodecs.Contains(audioCodec);
+        private static bool FitsEncoder(int width, int height, FrameRate frameRate)
+        {
+            if (width <= 0 || height <= 0 || (width & 1) != 0 || (height & 1) != 0)
+            {
+                return false;
+            }
+
+            VideoFormat format = new(width, height, VideoPixelFormat.Yuv420P8);
+            H264VideoPlan plan = H264VideoPlanner.Plan(format, frameRate);
+            return plan.IsSupported && plan.Width == width && plan.Height == height;
+        }
     }
 }
