@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Server.Services;
+using EasyExtensions.Models.Enums;
+using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using Cotton.Server.Models;
 using Cotton.Server.Models.Requests;
@@ -32,6 +35,8 @@ namespace Cotton.Server.IntegrationTests
             refresh.EnsureSuccessStatusCode();
             AuthSessionResponseDto? renewed = await refresh.Content.ReadFromJsonAsync<AuthSessionResponseDto>();
             Assert.That(renewed?.RefreshToken, Is.Not.Null.And.Not.EqualTo(login.RefreshToken));
+            Assert.That(ReadAuthenticationMethod(login), Is.EqualTo(AuthType.Credentials.ToString()));
+            Assert.That(ReadAuthenticationMethod(renewed!), Is.EqualTo(ReadAuthenticationMethod(login)));
 
             using HttpResponseMessage replay = await _client.PostAsync(
                 $"/api/v1/auth/refresh?refreshToken={Uri.EscapeDataString(login.RefreshToken)}", null);
@@ -84,7 +89,15 @@ namespace Cotton.Server.IntegrationTests
 
             using HttpResponseMessage valid = await PostTotpLoginAsync(totp.ComputeTotp());
             Assert.That(valid.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            AuthSessionResponseDto signedIn = (await valid.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!;
+            Assert.That(ReadAuthenticationMethod(signedIn), Is.EqualTo(AuthType.TimeBasedOneTimePassword.ToString()));
             Assert.That(await GetTotpFailedAttemptsAsync("totpuser"), Is.Zero);
+        }
+
+        private static string ReadAuthenticationMethod(AuthSessionResponseDto session)
+        {
+            return new JwtSecurityTokenHandler().ReadJwtToken(session.AccessToken)
+                .Claims.Single(claim => claim.Type == AuthSessionIssuer.AuthenticationMethodClaim).Value;
         }
 
         private Task<HttpResponseMessage> PostTotpLoginAsync(string code)

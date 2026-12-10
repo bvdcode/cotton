@@ -107,7 +107,7 @@ namespace Cotton.Server.Handlers.Auth.Oidc
             }
             else
             {
-                await _sessionIssuer.SignInAsync(user, loginState.TrustDevice, AuthType.Credentials, ct);
+                await _sessionIssuer.SignInAsync(user, loginState.TrustDevice, AuthType.OpenIdConnect, ct);
             }
 
             return loginState.ReturnUrl;

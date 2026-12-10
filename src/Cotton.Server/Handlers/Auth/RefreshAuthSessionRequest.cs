@@ -48,7 +48,7 @@ namespace Cotton.Server.Handlers.Auth
                 return new ApiProblemResult(StatusCodes.Status404NotFound, "Refresh token user not found.", "not_found");
             }
             _integrity.RequireValid(_dbContext, user, "auth.refresh-user");
-            string accessToken = _sessionIssuer.CreateAccessToken(user, dbToken.SessionId!);
+            string accessToken = _sessionIssuer.CreateAccessToken(user, dbToken.SessionId!, dbToken.AuthType);
             dbToken.RevokedAt = DateTime.UtcNow;
             var (newDbToken, newRefreshToken) = await _sessionIssuer.CreateRefreshTokenAsync(
                 user,

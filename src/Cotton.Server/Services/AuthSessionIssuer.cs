@@ -36,6 +36,8 @@ namespace Cotton.Server.Services
         IGeoLookupService _geoLookup,
         ILogger<AuthSessionIssuer> _logger)
     {
+        internal const string AuthenticationMethodClaim = "cam";
+
         private const string UnknownGeoLabel = "Unknown";
 
         public async Task<AuthSessionResponseDto> SignInAsync(
@@ -45,7 +47,7 @@ namespace Cotton.Server.Services
             CancellationToken cancellationToken = default)
         {
             var (dbToken, refreshToken) = await CreateRefreshTokenAsync(user, trustDevice, authType);
-            string accessToken = CreateAccessToken(user, dbToken.SessionId!);
+            string accessToken = CreateAccessToken(user, dbToken.SessionId!, dbToken.AuthType);
             await _dbContext.RefreshTokens.AddAsync(dbToken, cancellationToken);
             await _dbContext.SaveChangesAsync(cancellationToken);
             AddRefreshTokenToCookies(refreshToken, trustDevice);
@@ -67,13 +69,14 @@ namespace Cotton.Server.Services
             };
         }
 
-        public string CreateAccessToken(User user, string sessionId)
+        public string CreateAccessToken(User user, string sessionId, AuthType method)
         {
             return _tokens.CreateToken(x =>
             {
                 return x.Add(JwtRegisteredClaimNames.Sub, user.Id.ToString())
                     .Add(JwtRegisteredClaimNames.Name, user.Username)
                     .Add(JwtRegisteredClaimNames.Sid, sessionId)
+                    .Add(AuthenticationMethodClaim, method.ToString())
                     .Add(ClaimTypes.Name, user.Username)
                     .Add(ClaimTypes.Role, user.Role.ToString());
             });

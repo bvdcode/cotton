@@ -56,8 +56,8 @@ namespace Cotton.Server.Handlers.Auth
                 return new ApiProblemResult(StatusCodes.Status403Forbidden, totpError, "forbidden");
             }
 
-            return await sessionIssuer.SignInAsync(user, credentials.TrustDevice,
-                AuthType.Credentials, cancellationToken);
+            AuthType method = user.IsTotpEnabled ? AuthType.TimeBasedOneTimePassword : AuthType.Credentials;
+            return await sessionIssuer.SignInAsync(user, credentials.TrustDevice, method, cancellationToken);
         }
     }
 }

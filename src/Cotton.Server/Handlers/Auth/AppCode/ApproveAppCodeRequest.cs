@@ -47,10 +47,10 @@ namespace Cotton.Server.Handlers.Auth.AppCode
                 integrity.RequireValid(dbContext, user, "oauth.app-code.approve-user");
 
                 (ExtendedRefreshToken dbToken, string refreshToken) = await sessionIssuer
-                    .CreateRefreshTokenAsync(user, trustDevice: true, AuthType.Credentials);
+                    .CreateRefreshTokenAsync(user, trustDevice: true, AuthType.OAuth);
                 await ApplyApplicationSessionMetadataAsync(dbToken, state, cancellationToken);
 
-                string accessToken = sessionIssuer.CreateAccessToken(user, dbToken.SessionId!);
+                string accessToken = sessionIssuer.CreateAccessToken(user, dbToken.SessionId!, dbToken.AuthType);
                 await dbContext.RefreshTokens.AddAsync(dbToken, cancellationToken);
                 await dbContext.SaveChangesAsync(cancellationToken);
 
