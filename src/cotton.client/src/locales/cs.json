@@ -2752,7 +2752,7 @@
         "switchToPreview": "Přepnout na náhled"
       },
       "video": {
-        "transcodeNotice": "Připravujeme toto video pro přehrávání v prohlížeči. První spuštění nebo přetočení může chvíli trvat.",
+        "hlsHelp": "Prohlížeč tento soubor nepřehraje přímo. Cotton připravuje video po malých částech, abyste si ho mohli prohlédnout.",
         "transcodeError": "Tento prohlížeč nedokáže přehrát připravený video stream."
       },
       "errors": {
@@ -3519,6 +3519,17 @@
         "loadFailed": "Načtení statistik úložiště se nezdařilo.",
         "triggerGcFailed": "Spuštění garbage collectoru se nezdařilo."
       }
+    },
+    "authenticationPolicy": {
+      "errors": {
+        "mfa_enrollment_required": "Než začnete vyžadovat dvoufaktorové ověření, nastavte ověřovací aplikaci nebo zaregistrujte přístupový klíč.",
+        "hardware_key_enrollment_required": "Před zapnutím těchto zásad zaregistrujte schválený hardwarový bezpečnostní klíč."
+      },
+      "title": "Zásady přihlašování",
+      "requireTwoFactor": "Vyžadovat dvoufaktorové ověření",
+      "requireHardwareKey": "Vyžadovat hardwarový bezpečnostní klíč",
+      "hardwareConfiguration": "Nastavte na serveru důvěryhodné modely FIDO2 a kořenové certifikáty atestace.",
+      "accessChanges": "Před zapnutím nastavte druhý faktor. V tomto režimu není přihlášení přes SSO a WebDAV dostupné."
     },
     "securityDiagnostics": {
       "trustedProxy": {

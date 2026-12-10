@@ -2736,7 +2736,7 @@
         "switchToPreview": "Wissel naar voorvertoning"
       },
       "video": {
-        "transcodeNotice": "Deze video wordt voorbereid voor weergave in de browser. De eerste start of het terugspoelen kan even duren.",
+        "hlsHelp": "Je browser kan dit bestand niet rechtstreeks afspelen. Cotton bereidt de video in kleine delen voor, zodat je hem hier kunt bekijken.",
         "transcodeError": "Deze browser kan de voorbereide videostream niet afspelen."
       },
       "errors": {
@@ -3479,6 +3479,17 @@
         "loadFailed": "Laden van opslagstatistieken mislukt.",
         "triggerGcFailed": "Starten van garbage collector mislukt."
       }
+    },
+    "authenticationPolicy": {
+      "errors": {
+        "mfa_enrollment_required": "Stel een authenticator-app in of registreer een toegangssleutel voordat je tweefactorauthenticatie verplicht.",
+        "hardware_key_enrollment_required": "Registreer een goedgekeurde hardwarebeveiligingssleutel voordat je dit beleid inschakelt."
+      },
+      "title": "Aanmeldbeleid",
+      "requireTwoFactor": "Tweefactorauthenticatie verplichten",
+      "requireHardwareKey": "Een hardwarebeveiligingssleutel verplichten",
+      "hardwareConfiguration": "Configureer vertrouwde FIDO2-modellen en hoofdcertificaten voor attestatie op de server.",
+      "accessChanges": "Stel vóór activering een tweede factor in. Aanmelden via SSO en WebDAV is in deze modus niet beschikbaar."
     },
     "securityDiagnostics": {
       "trustedProxy": {

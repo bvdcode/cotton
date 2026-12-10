@@ -2744,7 +2744,7 @@
         "switchToPreview": "切换到预览"
       },
       "video": {
-        "transcodeNotice": "正在为浏览器播放准备此视频。首次启动或拖动进度时可能需要稍候。",
+        "hlsHelp": "浏览器无法直接播放此文件。Cotton 会将视频分成小段处理，让你可以在这里观看。",
         "transcodeError": "此浏览器无法播放已准备的视频流。"
       },
       "errors": {
@@ -3487,6 +3487,17 @@
         "loadFailed": "加载存储统计失败。",
         "triggerGcFailed": "触发垃圾回收器失败。"
       }
+    },
+    "authenticationPolicy": {
+      "errors": {
+        "mfa_enrollment_required": "要求双重身份验证前，请先设置身份验证器应用或注册通行密钥。",
+        "hardware_key_enrollment_required": "启用此策略前，请先注册获准使用的硬件安全密钥。"
+      },
+      "title": "登录策略",
+      "requireTwoFactor": "要求双重身份验证",
+      "requireHardwareKey": "要求硬件安全密钥",
+      "hardwareConfiguration": "在服务器上配置受信任的 FIDO2 型号和证明根证书。",
+      "accessChanges": "启用前请设置第二个验证因素。此模式下无法通过 SSO 或 WebDAV 登录。"
     },
     "securityDiagnostics": {
       "trustedProxy": {

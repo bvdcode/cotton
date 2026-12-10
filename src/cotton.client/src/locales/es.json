@@ -2734,7 +2734,7 @@
         "switchToPreview": "Cambiar a vista previa"
       },
       "video": {
-        "transcodeNotice": "Preparando este video para reproducirlo en el navegador. El primer inicio o la búsqueda pueden tardar un momento.",
+        "hlsHelp": "Tu navegador no puede reproducir este archivo directamente. Cotton prepara el vídeo en partes pequeñas para que puedas verlo aquí.",
         "transcodeError": "Este navegador no puede reproducir el flujo de video preparado."
       },
       "errors": {
@@ -3225,6 +3225,17 @@
         "loadFailed": "No se pudieron cargar las estadísticas de almacenamiento.",
         "triggerGcFailed": "No se pudo ejecutar GC."
       }
+    },
+    "authenticationPolicy": {
+      "errors": {
+        "mfa_enrollment_required": "Configura una aplicación de autenticación o registra una clave de acceso antes de exigir la autenticación de dos factores.",
+        "hardware_key_enrollment_required": "Registra una llave de seguridad física aprobada antes de activar esta política."
+      },
+      "title": "Política de inicio de sesión",
+      "requireTwoFactor": "Exigir autenticación de dos factores",
+      "requireHardwareKey": "Exigir una llave de seguridad física",
+      "hardwareConfiguration": "Configura en el servidor los modelos FIDO2 y los certificados raíz de atestación de confianza.",
+      "accessChanges": "Configura un segundo factor antes de activar esta política. El inicio de sesión por SSO y WebDAV no está disponible en este modo."
     },
     "securityDiagnostics": {
       "trustedProxy": {

@@ -2737,7 +2737,7 @@
         "switchToPreview": "Passa all'anteprima"
       },
       "video": {
-        "transcodeNotice": "Preparazione del video per la riproduzione nel browser. Il primo avvio o l'avanzamento potrebbero richiedere qualche istante.",
+        "hlsHelp": "Il browser non può riprodurre direttamente questo file. Cotton prepara il video in piccole parti, così puoi guardarlo qui.",
         "transcodeError": "Questo browser non può riprodurre il flusso video preparato."
       },
       "errors": {
@@ -3480,6 +3480,17 @@
         "loadFailed": "Impossibile caricare le statistiche di archiviazione.",
         "triggerGcFailed": "Impossibile avviare il garbage collector."
       }
+    },
+    "authenticationPolicy": {
+      "errors": {
+        "mfa_enrollment_required": "Configura un’app di autenticazione o registra una passkey prima di richiedere l’autenticazione a due fattori.",
+        "hardware_key_enrollment_required": "Registra una chiave di sicurezza hardware approvata prima di attivare questo criterio."
+      },
+      "title": "Criteri di accesso",
+      "requireTwoFactor": "Richiedi l’autenticazione a due fattori",
+      "requireHardwareKey": "Richiedi una chiave di sicurezza hardware",
+      "hardwareConfiguration": "Configura sul server i modelli FIDO2 attendibili e i certificati radice di attestazione.",
+      "accessChanges": "Configura un secondo fattore prima dell’attivazione. L’accesso tramite SSO e WebDAV non è disponibile in questa modalità."
     },
     "securityDiagnostics": {
       "trustedProxy": {
