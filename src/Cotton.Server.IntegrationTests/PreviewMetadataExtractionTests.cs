@@ -7,6 +7,26 @@ namespace Cotton.Server.IntegrationTests
 {
     public class PreviewMetadataExtractionTests : PreviewTestBase
     {
+        [TestCase("hevc.mp4", "video/mp4", "hevc", "96", "48")]
+        [TestCase("video-1.webm", "video/webm", "vp9", "64", "64")]
+        public async Task MetadataExtraction_StoresVideoDimensions(string file, string contentType, string codec,
+            string width, string height)
+        {
+            Pipeline.SetBearer(await Pipeline.LoginAsync());
+            NodeDto root = await Pipeline.GetRootNodeAsync();
+            byte[] video = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", file));
+            NodeFileManifestDto created = await Pipeline.UploadAndCreateFileAsync(root.Id, file, contentType, video);
+
+            await Pipeline.ExecuteExtractFileMetadataJobAsync();
+            Dictionary<string, string> metadata = (await Pipeline.GetFileManifestMetadataStateAsync(created.Id)).Metadata!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(metadata.GetValueOrDefault(FileContentMetadataKeys.MediaVideoCodec), Is.EqualTo(codec));
+                Assert.That(metadata.GetValueOrDefault(FileContentMetadataKeys.MediaWidth), Is.EqualTo(width));
+                Assert.That(metadata.GetValueOrDefault(FileContentMetadataKeys.MediaHeight), Is.EqualTo(height));
+            });
+        }
+
         [Test]
         public async Task MetadataExtraction_ImageFile_StoresManifestMetadataAndReturnsMergedDto()
         {
