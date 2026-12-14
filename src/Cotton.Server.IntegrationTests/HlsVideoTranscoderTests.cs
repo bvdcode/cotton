@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Cotton.Previews;
+using Cotton.Previews.Tests.TestInfrastructure;
 using Cotton.Server.Services;
 using Mediana;
 using Mediana.Containers;
@@ -21,8 +22,11 @@ namespace Cotton.Server.IntegrationTests
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-avc-aac.mkv");
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
             VideoTranscoder transcoder = new();
-            await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token);
+            using ReadTrackingStream videoFile = new(File.OpenRead(path));
+            await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(videoFile), token);
+            long indexReads = videoFile.BytesRead;
             HlsVideoPlan plan = await transcoder.PlanAsync(input, token);
+            Assert.That(videoFile.BytesRead - indexReads, Is.LessThan(videoFile.Length));
             HlsRenditionPlan rendition = plan.Renditions.Single();
             Assert.That(rendition.Rendition, Is.EqualTo(HlsRendition.Original));
             Assert.That(plan.Audio is { Format: null }, Is.True);
@@ -65,16 +69,55 @@ namespace Cotton.Server.IntegrationTests
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
             VideoTranscoder transcoder = new();
             await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token);
-            HlsRenditionPlan original = (await transcoder.PlanAsync(input, token)).Renditions.Single();
+            HlsVideoPlan plan = await transcoder.PlanAsync(input, token);
+            HlsRenditionPlan original = plan.Renditions.Single();
             Assert.That(original.Segments.Count, Is.GreaterThan(1));
 
             IIndexedPacketTimingReader container = input.Container;
             EncodedStreamInfo video = container.Streams.Single(track => track.Kind == MediaKind.Video);
-            await using HlsMisflaggedSyncPacketReader reader = new(container, (IIndexedPacketRangeReader)container);
-            HlsRenditionPlan? result = await HlsCopyPlan.TryCreateAsync(reader, video, original.Segments, input.Allocator, token);
+            await using HlsTestPacketReader reader = new(container, (IIndexedPacketRangeReader)container) { ReplaceLaterKeyFrames = true };
+            HlsRenditionPlan? result = await HlsCopyPlan.TryCreateAsync(reader, video, plan.Audio, original.Segments, input.Allocator, token);
 
             Assert.That(reader.InspectedLaterPacket, Is.True);
             Assert.That(result, Is.Null);
+        }
+
+        private const int NearLimit = (int)(HlsSegmentBuffer.MaximumBytes * 184L / 188) - 256 * 1024;
+
+        [TestCase(65 * 1024 * 1024, false, false)]
+        [TestCase(63 * 1024 * 1024, false, false)]
+        [TestCase(null, false, false)]
+        [TestCase(NearLimit, false, true)]
+        [TestCase(NearLimit, true, false)]
+        public async Task Original_RequiresEverySegmentToFitAfterTransportFraming(int? lastPacketBytes,
+            bool largerAudio, bool expectOriginal)
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-avc-aac.mkv");
+            CancellationToken token = TestContext.CurrentContext.CancellationToken;
+            VideoTranscoder transcoder = new();
+            await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token);
+            IIndexedPacketTimingReader container = input.Container;
+            int video = container.Streams.Single(track => track.Kind == MediaKind.Video).StreamIndex;
+            long count = container.GetPacketCount(video);
+            HlsTestPacketReader reader = new(container, (IIndexedPacketRangeReader)container)
+            {
+                Info = new ContainerInfo(container.Info.FormatId, streamInfo:
+                    [new ContainerStreamInfo(video, packetIndex: new(count, HlsSegmentBuffer.MaximumBytes + 1024))]),
+            };
+            reader.Sizes[(video, count - 1)] = lastPacketBytes;
+            if (largerAudio)
+            {
+                int audio = container.Streams.Single(track => track.Kind == MediaKind.Audio).StreamIndex;
+                for (long i = 0; i < reader.GetPacketCount(audio); i++)
+                {
+                    reader.Sizes[(audio, i)] = 1400;
+                }
+            }
+            await using HlsIndexedInput variable = new(new HlsByteSource(Stream.Null), reader, input.Allocator);
+
+            HlsVideoPlan plan = await transcoder.PlanAsync(variable, token);
+            Assert.That(plan.ResolveRendition("original") is not null, Is.EqualTo(expectOriginal));
+            Assert.That(plan.ResolveRendition("high") is not null, Is.EqualTo(!expectOriginal));
         }
 
         [TestCase(0)]

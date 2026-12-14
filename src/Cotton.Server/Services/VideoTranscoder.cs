@@ -66,7 +66,9 @@ namespace Cotton.Server.Services
                 throw new InvalidDataException("The video track contains no playable segments.");
             }
 
-            HlsRenditionPlan? original = await HlsCopyPlan.TryCreateAsync(container, video, segments, input.Allocator, cancellationToken);
+            (int StreamIndex, AudioFormat? Format)? audio = await PlanAudioAsync(input, cancellationToken);
+            HlsRenditionPlan? original = await input.Source.ReadSparseAsync(() => HlsCopyPlan.TryCreateAsync(
+                container, video, audio, segments, input.Allocator, cancellationToken), cancellationToken);
             IReadOnlyList<HlsRenditionPlan> renditions;
             if (original is not null)
             {
@@ -89,7 +91,7 @@ namespace Cotton.Server.Services
                 throw new NotSupportedException("The video cannot be encoded at an available resolution.");
             }
 
-            return new HlsVideoPlan(video.StreamIndex, await PlanAudioAsync(input, cancellationToken), renditions);
+            return new HlsVideoPlan(video.StreamIndex, audio, renditions);
         }
 
         private static async Task<(int StreamIndex, AudioFormat? Format)?> PlanAudioAsync(

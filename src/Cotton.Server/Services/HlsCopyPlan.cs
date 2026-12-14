@@ -6,6 +6,7 @@ using Mediana.Codecs.Aac;
 using Mediana.Codecs.H264;
 using Mediana.Containers;
 using Mediana.Core;
+using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Metadata;
 using Mediana.Core.Timing;
@@ -37,9 +38,10 @@ namespace Cotton.Server.Services
             });
 
         public static async Task<HlsRenditionPlan?> TryCreateAsync(IIndexedPacketTimingReader reader,
-            EncodedStreamInfo video, IReadOnlyList<MediaTimeRange> encoded, MediaBufferAllocator allocator, CancellationToken token)
+            EncodedStreamInfo video, (int StreamIndex, AudioFormat? Format)? audio, IReadOnlyList<MediaTimeRange> encoded,
+            MediaBufferAllocator allocator, CancellationToken token)
         {
-            if (encoded.Count == 0 || !CanCopyVideo(video))
+            if (encoded.Count == 0 || !CanCopyVideo(video) || reader is not IIndexedPacketRangeReader ranges)
             {
                 return null;
             }
@@ -60,7 +62,8 @@ namespace Cotton.Server.Services
             {
                 return null;
             }
-            int? bandwidth = EstimateBandwidth(reader.Info, start, end, segments);
+            HlsCopyBudget budget = new(reader, ranges, video, audio);
+            int? bandwidth = await budget.GetBandwidthAsync(firstPackets, segments, token);
             if (bandwidth is not int bitsPerSecond)
             {
                 return null;
@@ -93,7 +96,7 @@ namespace Cotton.Server.Services
                     return false;
                 }
                 if (index > 0 && timing.IsKeyFrame == true && pts.CompareTo(latest) > 0
-                    && Seconds(start, pts) >= HlsManifestBuilder.SegmentDurationSeconds)
+                    && HlsManifestBuilder.Seconds(new(start, pts)) >= HlsManifestBuilder.SegmentDurationSeconds)
                 {
                     firstPackets.Add(index);
                     segments.Add(new(start, pts));
@@ -106,28 +109,6 @@ namespace Cotton.Server.Services
             }
             segments.Add(new(start, end));
             return true;
-        }
-
-        private static int? EstimateBandwidth(ContainerInfo info, MediaTimestamp start, MediaTimestamp end, List<MediaTimeRange> segments)
-        {
-            double totalSeconds = Seconds(start, end);
-            long bytes = info.StreamInfo?.Values.Sum(info => info.PacketIndex?.PayloadBytes ?? 0) ?? 0;
-            if (bytes <= 0 || totalSeconds <= 0)
-            {
-                return null;
-            }
-            double bandwidth = bytes * 8d / totalSeconds + HlsRenditionProfile.Plan(HlsRendition.Source).AudioBitRate;
-            if (segments.Any(segment => Seconds(segment.Start, segment.End) * bandwidth / 8 >= HlsSegmentBuffer.MaximumBytes))
-            {
-                return null;
-            }
-            return (int)Math.Clamp(Math.Ceiling(bandwidth), 1, int.MaxValue);
-        }
-
-        private static double Seconds(MediaTimestamp start, MediaTimestamp end)
-        {
-            MediaDuration duration = new MediaTimeRange(start, end).Duration;
-            return duration.Value * (double)duration.TimeBase.Numerator / duration.TimeBase.Denominator;
         }
     }
 }

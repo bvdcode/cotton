@@ -9,7 +9,7 @@ namespace Cotton.Server.Services
     {
         private const int BufferSize = 256 * 1024;
         private readonly long _length = stream.Length;
-        private BufferedStream? _input = new(stream, BufferSize);
+        private Stream? _input = new BufferedStream(stream, BufferSize);
         private long _position;
 
         public long? Length => _length;
@@ -40,7 +40,7 @@ namespace Cotton.Server.Services
                 return ValueTask.FromResult(0);
             }
 
-            BufferedStream input = _input ?? throw new InvalidOperationException("The HLS input has no attached stream.");
+            Stream input = _input ?? throw new InvalidOperationException("The HLS input has no attached stream.");
             if (input.Position != offset)
             {
                 input.Position = offset;
@@ -49,9 +49,28 @@ namespace Cotton.Server.Services
             return input.ReadAsync(destination, cancellationToken);
         }
 
+        internal async Task<T> ReadSparseAsync<T>(Func<Task<T>> read, CancellationToken cancellationToken)
+        {
+            if (_input is not BufferedStream buffered)
+            {
+                throw new InvalidOperationException("HLS packet inspection requires an attached buffered stream.");
+            }
+
+            await buffered.FlushAsync(cancellationToken);
+            _input = buffered.UnderlyingStream;
+            try
+            {
+                return await read();
+            }
+            finally
+            {
+                _input = buffered;
+            }
+        }
+
         internal ValueTask DetachAsync()
         {
-            BufferedStream? input = _input;
+            Stream? input = _input;
             _input = null;
             return input?.DisposeAsync() ?? ValueTask.CompletedTask;
         }

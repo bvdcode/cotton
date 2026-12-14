@@ -64,7 +64,7 @@ namespace Cotton.Server.Services
             return sb.ToString();
         }
 
-        private static double Seconds(MediaTimeRange segment)
+        internal static double Seconds(MediaTimeRange segment)
         {
             MediaDuration duration = segment.Duration;
             return duration.Value * (double)duration.TimeBase.Numerator / duration.TimeBase.Denominator;

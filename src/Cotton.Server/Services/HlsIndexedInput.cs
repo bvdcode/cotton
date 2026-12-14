@@ -8,13 +8,14 @@ namespace Cotton.Server.Services
 {
     internal class HlsIndexedInput(HlsByteSource source, IIndexedPacketTimingReader container, MediaBufferAllocator allocator) : IAsyncDisposable
     {
+        public HlsByteSource Source { get; } = source;
         public IIndexedPacketTimingReader Container { get; } = container;
         public MediaBufferAllocator Allocator { get; } = allocator;
         public long SizeBytes => Math.Max(1, Allocator.AllocatedBytes);
 
-        public void Attach(Stream stream) => source.Attach(stream);
+        public void Attach(Stream stream) => Source.Attach(stream);
 
-        public ValueTask DetachAsync() => source.DetachAsync();
+        public ValueTask DetachAsync() => Source.DetachAsync();
 
         public async ValueTask DisposeAsync()
         {
@@ -24,7 +25,7 @@ namespace Cotton.Server.Services
             }
             finally
             {
-                await source.DisposeAsync();
+                await Source.DisposeAsync();
                 GC.SuppressFinalize(this);
             }
         }
