@@ -20,7 +20,8 @@ namespace Cotton.TextExtraction
         {
             try
             {
-                await ReadTextAsync(source, text, cancellationToken);
+                await using SeekableReadStream seekable = await SeekableReadStream.OpenAsync(source, cancellationToken);
+                await ReadTextAsync(seekable.Stream, text, cancellationToken);
             }
             catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or XmlException)
             {

@@ -19,10 +19,9 @@ namespace Cotton.TextExtraction
 
         public override IEnumerable<string> SupportedContentTypes => [ContentType];
 
-        protected override async Task ReadTextAsync(Stream source, TextExtractionBuffer text, CancellationToken cancellationToken)
+        protected override Task ReadTextAsync(Stream source, TextExtractionBuffer text, CancellationToken cancellationToken)
         {
-            await using SeekableReadStream seekable = await SeekableReadStream.OpenAsync(source, cancellationToken);
-            using XlsxWorkbook workbook = XlsxReader.Open(seekable.Stream, ReaderOptions, cancellationToken);
+            using XlsxWorkbook workbook = XlsxReader.Open(source, ReaderOptions, cancellationToken);
             foreach (SpreadsheetSheet sheet in workbook.Sheets)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -34,7 +33,7 @@ namespace Cotton.TextExtraction
                 text.AppendLineBreak();
                 if (text.IsTruncated)
                 {
-                    return;
+                    return Task.CompletedTask;
                 }
                 foreach (SpreadsheetRow row in workbook.ReadRows(sheet.Index, cancellationToken))
                 {
@@ -43,13 +42,14 @@ namespace Cotton.TextExtraction
                         text.AppendNormalized(cell.Value.ToString());
                         if (text.IsTruncated)
                         {
-                            return;
+                            return Task.CompletedTask;
                         }
                         text.AppendNormalized("\t");
                     }
                     text.AppendLineBreak();
                 }
             }
+            return Task.CompletedTask;
         }
     }
 }

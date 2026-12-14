@@ -17,8 +17,7 @@ namespace Cotton.TextExtraction
 
         protected override async Task ReadTextAsync(Stream source, TextExtractionBuffer text, CancellationToken cancellationToken)
         {
-            await using SeekableReadStream seekable = await SeekableReadStream.OpenAsync(source, cancellationToken);
-            await using RandomAccessStreamByteSource input = new(seekable.Stream, leaveOpen: true);
+            await using RandomAccessStreamByteSource input = new(source, leaveOpen: true);
             using PdfDocument document = await PdfReader.OpenAsync(input, cancellationToken: cancellationToken);
             await foreach (DocumentTextBlock block in document.ReadTextAsync(cancellationToken: cancellationToken))
             {

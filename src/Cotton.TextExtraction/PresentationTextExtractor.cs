@@ -14,8 +14,7 @@ namespace Cotton.TextExtraction
 
         protected override async Task ReadTextAsync(Stream source, TextExtractionBuffer text, CancellationToken cancellationToken)
         {
-            await using SeekableReadStream seekable = await SeekableReadStream.OpenAsync(source, cancellationToken);
-            await using PresentationDocument document = await PresentationReader.OpenAsync(seekable.Stream,
+            await using PresentationDocument document = await PresentationReader.OpenAsync(source,
                 new() { Package = PackageLimits }, leaveOpen: true, cancellationToken: cancellationToken);
             text.AppendLines(document.ReadText(new() { IncludeSpeakerNotes = true }, cancellationToken)
                 .Select(block => block.Text), cancellationToken);

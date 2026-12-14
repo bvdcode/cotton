@@ -78,19 +78,32 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
+        public async Task WordExtractor_SkipsLargeEmbeddedMedia()
+        {
+            using MemoryStream document = CreateWordDocument("Body text");
+            WordDocumentTextExtractor extractor = new(NullLogger<WordDocumentTextExtractor>.Instance);
+            await AssertSkipsMediaAsync(document, extractor, "word/media/image.png", "Body text");
+        }
+
+        [Test]
         public async Task SpreadsheetExtractor_SkipsLargeEmbeddedMedia()
         {
             using MemoryStream workbook = CreateSpreadsheet();
+            SpreadsheetTextExtractor extractor = new(NullLogger<SpreadsheetTextExtractor>.Instance);
+            await AssertSkipsMediaAsync(workbook, extractor, "xl/media/image.png", "Alice 42");
+        }
+
+        private static async Task AssertSkipsMediaAsync(Stream package, FileTextExtractor extractor, string path, string expected)
+        {
             await using FileStream file = new(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite,
                 FileShare.None, 4096, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
-            await AddLargeMediaAsync(workbook, file, "xl/media/image.png");
+            await AddLargeMediaAsync(package, file, path);
             using ReadTrackingStream source = new(file);
-            TextExtractionResult result = await new SpreadsheetTextExtractor(
-                NullLogger<SpreadsheetTextExtractor>.Instance).ExtractAsync(source);
+            TextExtractionResult result = await extractor.ExtractAsync(source);
 
             Assert.Multiple(() =>
             {
-                Assert.That(result.Text, Does.Contain("Alice 42"));
+                Assert.That(result.Text, Does.Contain(expected));
                 Assert.That(source.BytesRead, Is.LessThan(1024 * 1024));
                 Assert.That(source.CanRead, Is.True);
             });
