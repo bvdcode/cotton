@@ -15,6 +15,10 @@ namespace Cotton.Previews
     public static class MediaMetadataReader
     {
         private static readonly MediaEngine Engine = MediaDecoderRegistry.CreateMetadataEngine();
+        private static readonly MediaOpenOptions ProbeOptions = new()
+        {
+            BufferBudgetBytes = 384L * 1024 * 1024,
+        };
 
         public static async Task<MediaMetadataInfo> ReadAsync(Stream stream, CancellationToken cancellationToken)
         {
@@ -26,7 +30,7 @@ namespace Cotton.Previews
 
             stream.Position = 0;
             await using RandomAccessStreamByteSource source = new(stream, leaveOpen: true);
-            MediaInfo info = await Engine.ProbeAsync(source, cancellationToken: cancellationToken).ConfigureAwait(false);
+            MediaInfo info = await Engine.ProbeAsync(source, ProbeOptions, cancellationToken).ConfigureAwait(false);
             return Describe(info, stream.Length);
         }
 

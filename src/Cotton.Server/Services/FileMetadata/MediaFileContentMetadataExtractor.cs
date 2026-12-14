@@ -2,12 +2,15 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Previews;
+using Mediana.Core.Memory;
 using System.Globalization;
 
 namespace Cotton.Server.Services.FileMetadata
 {
     internal class MediaFileContentMetadataExtractor(ILogger<MediaFileContentMetadataExtractor> _logger) : IFileContentMetadataExtractor
     {
+        private const int MaxConcurrentProbes = 2;
+        private static readonly SemaphoreSlim ProbeSlots = new(MaxConcurrentProbes, MaxConcurrentProbes);
         private static readonly string[] TitleAliases = ["title"];
         private static readonly string[] ArtistAliases = ["artist", "album_artist", "album artist", "albumartist", "composer", "performer"];
         private static readonly string[] AlbumAliases = ["album"];
@@ -31,14 +34,15 @@ namespace Cotton.Server.Services.FileMetadata
             ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
 
             using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(30));
             MediaMetadataInfo metadata;
+            await ProbeSlots.WaitAsync(cancellationToken);
             try
             {
+                timeout.CancelAfter(TimeSpan.FromSeconds(30));
                 metadata = await MediaMetadataReader.ReadAsync(stream, timeout.Token);
             }
             catch (Exception ex) when (ex is NotSupportedException or InvalidDataException or EndOfStreamException
-                or MediaMetadataLimitExceededException)
+                or MediaMetadataLimitExceededException or MediaMemoryLimitException)
             {
                 _logger.LogDebug("The media metadata reader rejected the input ({ErrorType}).", ex.GetType().Name);
                 throw new FileMetadataUnavailableException(ex.Message, ex);
@@ -47,6 +51,10 @@ namespace Cotton.Server.Services.FileMetadata
             {
                 _logger.LogDebug("Media metadata extraction timed out.");
                 throw new FileMetadataUnavailableException("Media metadata extraction timed out.", ex);
+            }
+            finally
+            {
+                ProbeSlots.Release();
             }
 
             Dictionary<string, string> result = new(metadata.Properties, StringComparer.Ordinal);

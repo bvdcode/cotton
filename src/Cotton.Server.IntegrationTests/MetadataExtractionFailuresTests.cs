@@ -2,12 +2,28 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Server.Handlers.Files;
+using Mediana.Core.Memory;
 using static Cotton.Server.IntegrationTests.Helpers.PreviewFixtures;
 
 namespace Cotton.Server.IntegrationTests
 {
     public class MetadataExtractionFailuresTests : PreviewTestBase
     {
+        [Test]
+        public async Task OversizedMp4Metadata_IsReportedAsUnavailable()
+        {
+            await using FileStream stream = new(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite,
+                FileShare.None, 4096, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+            await stream.WriteAsync("\0\0\0\0moov"u8.ToArray());
+            stream.SetLength(512L * 1024 * 1024);
+            MediaFileContentMetadataExtractor extractor = new(NullLogger<MediaFileContentMetadataExtractor>.Instance);
+
+            FileMetadataUnavailableException? error = await Assert.ThrowsAsync<FileMetadataUnavailableException>(
+                () => extractor.ExtractAsync(stream, "video/mp4", CancellationToken.None));
+
+            Assert.That(error?.InnerException, Is.TypeOf<MediaMemoryLimitException>());
+        }
+
         [Test]
         public async Task UnavailableMetadata_RecordsVersionAndError_AndDoesNotRetry()
         {
