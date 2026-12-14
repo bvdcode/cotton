@@ -15,14 +15,16 @@ namespace Cotton.Server.IntegrationTests
         private const string Factor = Auth + "login/factor";
         private const string MemberPassword = "UserPass_123";
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task Enable_ExistingSessionCanEnroll_NewSignInMustProveItsOwnFactor(bool passkey)
+        [TestCase(UserRole.User, false)]
+        [TestCase(UserRole.User, true)]
+        [TestCase(UserRole.Admin, false)]
+        [TestCase(UserRole.Admin, true)]
+        public async Task Enable_ExistingSessionCanEnroll_NewSignInMustProveItsOwnFactor(UserRole role, bool passkey)
         {
             AuthSessionResponseDto admin = await LoginAsync("admin", "testpassword");
             UseSession(admin);
             using HttpResponseMessage created = await _client!.PostAsJsonAsync("/api/v1/users",
-                new { username = "member", email = "member@example.test", password = MemberPassword, role = UserRole.User });
+                new { username = "member", email = "member@example.test", password = MemberPassword, role });
             created.EnsureSuccessStatusCode();
             AuthSessionResponseDto old = await LoginAsync("member", MemberPassword);
             UseSession(admin);

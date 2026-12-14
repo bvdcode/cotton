@@ -26,7 +26,7 @@ namespace Cotton.Server.Auth
             Cancel();
             AuthenticationPolicy policy = settings.GetServerSettings().AuthenticationPolicy;
             bool recovery = method == AuthType.OpenIdConnect && returnUrl == "/login/recover";
-            if (!recovery && (user.Role == UserRole.Admin || policy == AuthenticationPolicy.Optional
+            if (!recovery && (policy == AuthenticationPolicy.Optional
                 || (method == AuthType.OpenIdConnect && policy == AuthenticationPolicy.RequireTwoFactorExceptOpenId)))
             {
                 return false;

@@ -21,8 +21,7 @@ namespace Cotton.Server.Auth
             if (endpoint?.Metadata.GetMetadata<IAuthorizeData>() is null
                 || endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null
                 || endpoint.Metadata.GetMetadata<SkipTwoFactorRequirementAttribute>() is not null
-                || context.User.Identity?.IsAuthenticated != true
-                || context.User.IsInRole(nameof(UserRole.Admin)))
+                || context.User.Identity?.IsAuthenticated != true)
             {
                 await next(context);
                 return;
