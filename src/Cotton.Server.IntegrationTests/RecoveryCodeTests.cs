@@ -55,7 +55,7 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
-        public async Task PasswordReset_RetainsEnrolledFactorAndInvalidatesPendingRecovery()
+        public async Task PasswordReset_UnlocksEnrolledFactorAndInvalidatesPendingRecovery()
         {
             AuthSessionResponseDto session = await LoginAsync("alice", "oldpassword");
             _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
@@ -74,14 +74,20 @@ namespace Cotton.Server.IntegrationTests
             {
                 CottonDbContext db = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
                 User alice = await db.Users.SingleAsync(user => user.Id == session.User.Id);
+                SettingsProvider settings = scope.ServiceProvider.GetRequiredService<SettingsProvider>();
+                alice.TotpFailedAttempts = settings.GetServerSettings().TotpMaxFailedAttempts;
                 alice.PasswordResetToken = AuthSessionIssuer.HashRefreshToken(resetToken);
                 alice.PasswordResetTokenSentAt = DateTime.UtcNow;
                 await db.SaveChangesAsync();
             }
             _client.DefaultRequestHeaders.Authorization = null;
+            using HttpResponseMessage locked = await _client.PostAsJsonAsync(Login,
+                new { username = "alice", password = "oldpassword", twoFactorCode = original.ComputeTotp() });
+            Assert.That(locked.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
             using HttpResponseMessage reset = await _client.PostAsJsonAsync("/api/v1/auth/reset-password",
                 new { token = resetToken, newPassword = "ReplacementPass_234" });
             reset.EnsureSuccessStatusCode();
+            Assert.That(await GetTotpFailedAttemptsAsync("alice"), Is.Zero);
             string newOtp = new Totp(Base32Encoding.ToBytes(setup.Setup.SecretBase32)).ComputeTotp();
             using HttpResponseMessage outdated = await FinishAsync(setup.Ticket, newOtp);
             Assert.That(outdated.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
