@@ -38,8 +38,18 @@ namespace Cotton.Server.Services
         ILogger<AuthSessionIssuer> _logger)
     {
         internal const string AuthenticationMethodClaim = "cam";
+        internal const string OpenIdApprovalPrefix = "oidc.";
 
+        private const string AppApprovalMethodClaim = "app_approval";
         private const string UnknownGeoLabel = "Unknown";
+
+        internal static bool IsDirectOpenIdSession(ClaimsPrincipal principal) =>
+            principal.HasClaim(AuthenticationMethodClaim, nameof(AuthType.OpenIdConnect));
+
+        internal static bool HasOpenIdAuthentication(ClaimsPrincipal principal) =>
+            IsDirectOpenIdSession(principal)
+            || (principal.HasClaim(AuthenticationMethodClaim, nameof(AuthType.OAuth))
+                && principal.HasClaim(AppApprovalMethodClaim, nameof(AuthType.OpenIdConnect)));
 
         public async Task<AuthSessionResponseDto> SignInAsync(
             User user,
@@ -47,8 +57,7 @@ namespace Cotton.Server.Services
             AuthType authType,
             CancellationToken cancellationToken = default)
         {
-            var (dbToken, refreshToken) = await CreateRefreshTokenAsync(user, trustDevice, authType);
-            string accessToken = CreateAccessToken(user, dbToken.SessionId!, dbToken.AuthType);
+            var (dbToken, accessToken, refreshToken) = await CreateSessionTokensAsync(user, trustDevice, authType);
             await _dbContext.RefreshTokens.AddAsync(dbToken, cancellationToken);
             await _dbContext.SaveChangesAsync(cancellationToken);
             AddRefreshTokenToCookies(refreshToken, trustDevice);
@@ -74,10 +83,26 @@ namespace Cotton.Server.Services
             };
         }
 
-        public string CreateAccessToken(User user, string sessionId, AuthType method)
+        internal Task<(ExtendedRefreshToken DbToken, string AccessToken, string RefreshToken)> CreateAppSessionAsync(
+            User user, bool approvedViaOpenId) =>
+            CreateSessionTokensAsync(user, trustDevice: true, AuthType.OAuth, approvedViaOpenId: approvedViaOpenId);
+
+        internal Task<(ExtendedRefreshToken DbToken, string AccessToken, string RefreshToken)> RotateSessionAsync(
+            User user, ExtendedRefreshToken current, string verifiedRefreshToken)
+        {
+            bool approvedViaOpenId = current.AuthType == AuthType.OAuth
+                && verifiedRefreshToken.StartsWith(OpenIdApprovalPrefix, StringComparison.Ordinal);
+            return CreateSessionTokensAsync(user, current.IsTrusted, current.AuthType, current.SessionId, approvedViaOpenId);
+        }
+
+        private string CreateAccessToken(User user, string sessionId, AuthType method, bool approvedViaOpenId)
         {
             return _tokens.CreateToken(x =>
             {
+                if (approvedViaOpenId)
+                {
+                    x.Add(AppApprovalMethodClaim, nameof(AuthType.OpenIdConnect));
+                }
                 return x.Add(JwtRegisteredClaimNames.Sub, user.Id.ToString())
                     .Add(JwtRegisteredClaimNames.Name, user.Username)
                     .Add(JwtRegisteredClaimNames.Sid, sessionId)
@@ -87,11 +112,12 @@ namespace Cotton.Server.Services
             });
         }
 
-        public async Task<(ExtendedRefreshToken DbToken, string RefreshToken)> CreateRefreshTokenAsync(
+        private async Task<(ExtendedRefreshToken DbToken, string AccessToken, string RefreshToken)> CreateSessionTokensAsync(
             User user,
             bool trustDevice,
             AuthType authType,
-            string? sessionId = null)
+            string? sessionId = null,
+            bool approvedViaOpenId = false)
         {
             HttpRequest request = GetRequest();
             IPAddress ipAddress = request.GetTrustedClientIPAddress();
@@ -99,6 +125,11 @@ namespace Cotton.Server.Services
             (string City, string Region, string Country) geo = ResolveRefreshTokenGeoFields(lookup);
             sessionId ??= StringHelpers.CreateRandomString(AuthConstants.RefreshTokenLength);
             string refreshToken = StringHelpers.CreateRandomString(AuthConstants.RefreshTokenLength);
+            if (approvedViaOpenId)
+            {
+                refreshToken = OpenIdApprovalPrefix + refreshToken;
+            }
+
             ExtendedRefreshToken dbToken = new()
             {
                 RevokedAt = null,
@@ -114,7 +145,7 @@ namespace Cotton.Server.Services
                 Token = HashRefreshToken(refreshToken),
                 Device = ResolveDeviceName(request),
             };
-            return (dbToken, refreshToken);
+            return (dbToken, CreateAccessToken(user, sessionId, authType, approvedViaOpenId), refreshToken);
         }
 
         public void AddRefreshTokenToCookies(string refreshToken, bool trustDevice)

@@ -7,7 +7,6 @@ using Cotton.Server.Providers;
 using Cotton.Server.Services;
 using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions;
-using EasyExtensions.Models.Enums;
 using Microsoft.AspNetCore.Authorization;
 
 namespace Cotton.Server.Auth
@@ -30,7 +29,7 @@ namespace Cotton.Server.Auth
             AuthenticationPolicy policy = settings.GetServerSettings().AuthenticationPolicy;
             if (policy == AuthenticationPolicy.Optional
                 || (policy == AuthenticationPolicy.RequireTwoFactorExceptOpenId
-                    && context.User.HasClaim(AuthSessionIssuer.AuthenticationMethodClaim, nameof(AuthType.OpenIdConnect)))
+                    && AuthSessionIssuer.HasOpenIdAuthentication(context.User))
                 || await enrollment.IsConfiguredAsync(context.User.GetUserId(), database, integrity, context.RequestAborted))
             {
                 await next(context);

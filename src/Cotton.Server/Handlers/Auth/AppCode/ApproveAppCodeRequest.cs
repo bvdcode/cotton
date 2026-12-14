@@ -18,12 +18,11 @@ using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.EntityFrameworkCore.Database;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
-using EasyExtensions.Models.Enums;
 using System.Net;
 
 namespace Cotton.Server.Handlers.Auth.AppCode
 {
-    public record ApproveAppCodeRequest(Guid Id, Guid UserId) : IRequest;
+    public record ApproveAppCodeRequest(Guid Id, Guid UserId, bool ApprovedViaOpenId) : IRequest;
 
     public class ApproveAppCodeRequestHandler(
         CottonDbContext dbContext,
@@ -46,11 +45,10 @@ namespace Cotton.Server.Handlers.Auth.AppCode
                     ?? throw new EntityNotFoundException<User>("Current user not found.");
                 integrity.RequireValid(dbContext, user, "oauth.app-code.approve-user");
 
-                (ExtendedRefreshToken dbToken, string refreshToken) = await sessionIssuer
-                    .CreateRefreshTokenAsync(user, trustDevice: true, AuthType.OAuth);
+                var (dbToken, accessToken, refreshToken) = await sessionIssuer.CreateAppSessionAsync(
+                    user, request.ApprovedViaOpenId);
                 await ApplyApplicationSessionMetadataAsync(dbToken, state, cancellationToken);
 
-                string accessToken = sessionIssuer.CreateAccessToken(user, dbToken.SessionId!, dbToken.AuthType);
                 await dbContext.RefreshTokens.AddAsync(dbToken, cancellationToken);
                 await dbContext.SaveChangesAsync(cancellationToken);
 

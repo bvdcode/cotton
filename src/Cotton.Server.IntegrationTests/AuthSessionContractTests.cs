@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
-using Cotton.Server.Services;
 using EasyExtensions.Models.Enums;
-using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using Cotton.Server.Models;
 using Cotton.Server.Models.Requests;
@@ -136,12 +134,6 @@ namespace Cotton.Server.IntegrationTests
                 "/api/v1/auth/totp/confirm", new ConfirmTotpRequestDto { TwoFactorCode = totp.ComputeTotp() });
             confirm.EnsureSuccessStatusCode();
             return totp;
-        }
-
-        private static string ReadAuthenticationMethod(AuthSessionResponseDto session)
-        {
-            return new JwtSecurityTokenHandler().ReadJwtToken(session.AccessToken)
-                .Claims.Single(claim => claim.Type == AuthSessionIssuer.AuthenticationMethodClaim).Value;
         }
 
         private Task<HttpResponseMessage> PostTotpLoginAsync(string code)
