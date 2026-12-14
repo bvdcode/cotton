@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Previews.Tests.TestInfrastructure;
 using Cotton.TextExtraction;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
@@ -9,6 +10,7 @@ using DocumentFormat.OpenXml.Spreadsheet;
 using DocumentFormat.OpenXml.Wordprocessing;
 using Microsoft.Extensions.Logging.Abstractions;
 using NUnit.Framework;
+using System.IO.Compression;
 using Drawing = DocumentFormat.OpenXml.Drawing;
 
 namespace Cotton.Server.IntegrationTests
@@ -73,6 +75,47 @@ namespace Cotton.Server.IntegrationTests
                 Assert.That(text, Is.EqualTo(string.Join(Environment.NewLine, "People", "Name Age", "Alice 42")));
                 Assert.That(source.CanRead, Is.True);
             });
+        }
+
+        [Test]
+        public async Task SpreadsheetExtractor_SkipsLargeEmbeddedMedia()
+        {
+            using MemoryStream workbook = CreateSpreadsheet();
+            await using FileStream file = new(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite,
+                FileShare.None, 4096, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+            await AddLargeMediaAsync(workbook, file, "xl/media/image.png");
+            using ReadTrackingStream source = new(file);
+            TextExtractionResult result = await new SpreadsheetTextExtractor(
+                NullLogger<SpreadsheetTextExtractor>.Instance).ExtractAsync(source);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.Text, Does.Contain("Alice 42"));
+                Assert.That(source.BytesRead, Is.LessThan(1024 * 1024));
+                Assert.That(source.CanRead, Is.True);
+            });
+        }
+
+        private static async Task AddLargeMediaAsync(Stream input, Stream output, string path)
+        {
+            using ZipArchive original = new(input, ZipArchiveMode.Read, leaveOpen: true);
+            await using (ZipArchive archive = new(output, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                foreach (ZipArchiveEntry part in original.Entries)
+                {
+                    await using Stream source = await part.OpenAsync();
+                    await using Stream target = await archive.CreateEntry(part.FullName).OpenAsync();
+                    await source.CopyToAsync(target);
+                }
+                ZipArchiveEntry image = archive.CreateEntry(path, CompressionLevel.NoCompression);
+                await using Stream media = await image.OpenAsync();
+                byte[] block = new byte[1024 * 1024];
+                for (int i = 0; i < 65; i++)
+                {
+                    await media.WriteAsync(block);
+                }
+            }
+            output.Position = 0;
         }
 
         [Test]

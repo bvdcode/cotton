@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
-using Mediana.IO;
+using Mediana.Documents.OpenXml;
 using Microsoft.Extensions.Logging;
 using System.Xml;
 
@@ -9,7 +9,12 @@ namespace Cotton.TextExtraction
 {
     public abstract class DocumentTextExtractor(ILogger logger) : FileTextExtractor
     {
-        private const int MaximumSourceBytes = 64 * 1024 * 1024;
+        protected static OpenXmlPackageOptions PackageLimits { get; } = new()
+        {
+            MaximumInputBytes = int.MaxValue,
+            MaximumPartBytes = 1024 * 1024 * 1024,
+            MaximumUncompressedBytes = 4L * 1024 * 1024 * 1024,
+        };
 
         protected override async Task ExtractAsync(Stream source, TextExtractionBuffer text, CancellationToken cancellationToken)
         {
@@ -23,9 +28,6 @@ namespace Cotton.TextExtraction
                 throw new FileTextExtractionException("Unable to read document text.", ex);
             }
         }
-
-        protected static Task<byte[]> ReadDocumentAsync(Stream source, CancellationToken cancellationToken)
-            => BoundedStreamReader.ReadAsync(source, MaximumSourceBytes, cancellationToken);
 
         protected abstract Task ReadTextAsync(Stream source, TextExtractionBuffer text, CancellationToken cancellationToken);
     }

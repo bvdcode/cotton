@@ -12,6 +12,7 @@ namespace Cotton.TextExtraction
         public const string ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
         private static readonly XlsxReaderOptions ReaderOptions = new()
         {
+            Package = PackageLimits,
             MaximumSharedStrings = 500_000,
             MaximumStringCharacters = 8 * 1024 * 1024,
         };
@@ -20,8 +21,8 @@ namespace Cotton.TextExtraction
 
         protected override async Task ReadTextAsync(Stream source, TextExtractionBuffer text, CancellationToken cancellationToken)
         {
-            byte[] input = await ReadDocumentAsync(source, cancellationToken);
-            using XlsxWorkbook workbook = XlsxReader.Open(input, ReaderOptions, cancellationToken);
+            await using SeekableReadStream seekable = await SeekableReadStream.OpenAsync(source, cancellationToken);
+            using XlsxWorkbook workbook = XlsxReader.Open(seekable.Stream, ReaderOptions, cancellationToken);
             foreach (SpreadsheetSheet sheet in workbook.Sheets)
             {
                 cancellationToken.ThrowIfCancellationRequested();
