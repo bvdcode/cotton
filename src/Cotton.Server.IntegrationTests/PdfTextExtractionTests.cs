@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Previews.Tests.TestInfrastructure;
 using Cotton.Server.IntegrationTests.Common;
 using Cotton.TextExtraction;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -20,6 +21,21 @@ namespace Cotton.Server.IntegrationTests
             using MemoryStream source = new(PdfTestDocument.Create("First page", "Second page"));
             Assert.That(await CreateExtractor().ExtractAsync(source, 5),
                 Is.EqualTo(new TextExtractionResult("First", true)));
+        }
+
+        [Test]
+        public async Task Extract_TruncatedTextSkipsLargeSecondPage()
+        {
+            byte[] pdf = PdfTestDocument.Create("First page", new string('x', 2 * 1024 * 1024));
+            using ReadTrackingStream source = new(new MemoryStream(pdf, writable: false));
+            TextExtractionResult result = await CreateExtractor().ExtractAsync(source, 5);
+            Assert.Multiple(() =>
+            {
+                Assert.That(result, Is.EqualTo(new TextExtractionResult("First", true)));
+                Assert.That(source.BytesRead, Is.LessThan(pdf.Length / 4));
+                Assert.That(source.SynchronousBytesRead, Is.Zero);
+                Assert.That(source.CanRead, Is.True);
+            });
         }
 
         [Test]
