@@ -84,15 +84,16 @@ namespace Cotton.Server.IntegrationTests
 
         private const int NearLimit = (int)(HlsSegmentBuffer.MaximumBytes * 184L / 188) - 256 * 1024;
 
-        [TestCase(65 * 1024 * 1024, false, false)]
-        [TestCase(63 * 1024 * 1024, false, false)]
-        [TestCase(null, false, false)]
-        [TestCase(NearLimit, false, true)]
-        [TestCase(NearLimit, true, false)]
-        public async Task Original_RequiresEverySegmentToFitAfterTransportFraming(int? lastPacketBytes,
-            bool largerAudio, bool expectOriginal)
+        [TestCase("hls-avc-aac.mkv", 65 * 1024 * 1024, false, false)]
+        [TestCase("hls-avc-aac.mkv", 63 * 1024 * 1024, false, false)]
+        [TestCase("hls-avc-aac.mkv", null, false, false)]
+        [TestCase("hls-avc-aac.mkv", NearLimit, false, true)]
+        [TestCase("hls-avc-aac.mkv", NearLimit, true, false)]
+        [TestCase("hls-h264.avi", 54 * 1024 * 1024, false, false)]
+        public async Task Original_RequiresEverySegmentToFitAfterTransportFraming(string filename,
+            int? lastPacketBytes, bool largerAudio, bool expectOriginal)
         {
-            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-avc-aac.mkv");
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", filename);
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
             VideoTranscoder transcoder = new();
             await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token);
@@ -138,24 +139,27 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(container.Streams.Single(track => track.Kind == MediaKind.Audio).CodecId, Is.EqualTo("aac"));
         }
 
-        [TestCase(0)]
-        [TestCase(1)]
-        public async Task H264InAvi_TranscodesAnIndependentSegment(int index)
+        [TestCase("hls-h264.avi", "original", 0, 48)]
+        [TestCase("hls-h264.avi", "original", 1, 48)]
+        [TestCase("hls-h264.avi", "original", 2, 8)]
+        [TestCase("hls-mjpeg.avi", "high", 0, 48)]
+        [TestCase("hls-mjpeg.avi", "high", 1, 48)]
+        public async Task Avi_ProducesIndependentSegments(string filename, string quality, int index, int expectedFrames)
         {
-            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-h264.avi");
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", filename);
             VideoTranscoder transcoder = new();
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
 
             await using HlsIndexedInput input = await transcoder.OpenInputAsync(
                 new HlsByteSource(File.OpenRead(path)), token);
             HlsVideoPlan plan = await transcoder.PlanAsync(input, token);
-            Assert.That(plan.ResolveRendition("original"), Is.Null);
-            HlsRenditionPlan rendition = plan.ResolveRendition("high")!;
+            HlsRenditionPlan rendition = plan.ResolveRendition(quality)!;
+            Assert.That(rendition, Is.Not.Null);
             Assert.That(rendition.Segments, Has.Count.EqualTo(3));
             MediaTimeRange interval = rendition.Segments[index];
             TimeBase seconds = new(1, 1);
             Assert.That(interval.Start, Is.EqualTo(new MediaTimestamp(index * 6, seconds)));
-            Assert.That(interval.End, Is.EqualTo(new MediaTimestamp((index + 1) * 6, seconds)));
+            Assert.That(interval.End, Is.EqualTo(new MediaTimestamp(Math.Min((index + 1) * 6, 13), seconds)));
 
             byte[] segment = await transcoder.TranscodeSegmentAsync(input, plan, rendition, index, token);
             await using RandomAccessStreamByteSource output = new(new MemoryStream(segment, writable: false));
@@ -170,7 +174,7 @@ namespace Cotton.Server.IntegrationTests
                 frames++;
             }
 
-            Assert.That(frames, Is.EqualTo(48));
+            Assert.That(frames, Is.EqualTo(expectedFrames));
         }
     }
 }

@@ -29,7 +29,7 @@ namespace Cotton.Server.Services
         }
 
         private static bool CanCopyVideo(EncodedStreamInfo video) =>
-            video.CodecId == "h264" && video.Format == StreamFormats.Avc
+            video.CodecId == "h264" && (video.Format == StreamFormats.Avc || video.Format == StreamFormats.AvcAnnexBAccessUnit)
             && new H264StreamMetadataReader().Read(video) is VideoStreamMetadata metadata
             && metadata.Configurations.All(config => config is H264SequenceMetadata
             {

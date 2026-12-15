@@ -5,6 +5,7 @@ using Mediana.Containers;
 using Mediana.Core;
 using Mediana.Core.Audio;
 using Mediana.Core.Timing;
+using Mediana.Formats;
 using Mediana.Formats.Audio;
 
 namespace Cotton.Server.Services
@@ -109,10 +110,12 @@ namespace Cotton.Server.Services
 
         private long VideoBytes(long size, long count)
         {
-            // Annex B replaces each avcC length field with a four-byte start code.
-            int lengthBytes = (video.Configuration.Span[4] & 3) + 1;
-            long maximumNalCount = size / (lengthBytes + 1);
-            long framed = size + maximumNalCount * (4 - lengthBytes)
+            // The writer expands both three-byte Annex B start codes and short avcC lengths to four bytes.
+            int prefixBytes = video.Format == StreamFormats.AvcAnnexBAccessUnit
+                ? 3
+                : (video.Configuration.Span[4] & 3) + 1;
+            long maximumNalCount = size / (prefixBytes + 1);
+            long framed = size + maximumNalCount * (4 - prefixBytes)
                 + count * (AccessUnitDelimiterBytes + 2L * video.Configuration.Length);
             return TransportBytes(framed, count) + count * TablePackets * TransportPacketBytes;
         }

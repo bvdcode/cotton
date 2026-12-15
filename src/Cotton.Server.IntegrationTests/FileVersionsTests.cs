@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Server.IntegrationTests.Helpers;
 using Cotton.Server.Services.FileMetadata;
 using System.Net.Http.Headers;
 using FileVersionDto = Cotton.Files.FileVersionDto;
@@ -10,11 +11,12 @@ namespace Cotton.Server.IntegrationTests
     [NonParallelizable]
     public class FileVersionsTests : FileEndpointTestBase
     {
-        [TestCase("hls-h264.avi", "64", "48", true, false)]
-        [TestCase("hls-h264.avi", "5472", "3648", false, false)]
-        [TestCase("hls-avc-aac.mkv", "64", "48", true, true)]
+        [TestCase("hls-mjpeg.avi", "64", "48", true, null)]
+        [TestCase("hls-mjpeg.avi", "5472", "3648", false, null)]
+        [TestCase("hls-h264.avi", "64", "48", false, 6)]
+        [TestCase("hls-avc-aac.mkv", "64", "48", false, 8)]
         public async Task Hls_Master_Playlist_Exposes_Supported_Renditions_For_Transcodable_Share(
-            string filename, string width, string height, bool includeSource, bool original)
+            string filename, string width, string height, bool includeSource, int? originalSegmentSeconds)
         {
             string authToken = await LoginAsync();
             _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authToken);
@@ -27,7 +29,7 @@ namespace Cotton.Server.IntegrationTests
             chunk.EnsureSuccessStatusCode();
             using HttpResponseMessage created = await _client.PostAsJsonAsync("/api/v1/files/from-chunks", new CreateFileFromChunksRequestDto
             {
-                ChunkHashes = [hash], Name = filename, ContentType = original ? "video/x-matroska" : "video/x-msvideo", Hash = hash, NodeId = root!.Id,
+                ChunkHashes = [hash], Name = filename, ContentType = PreviewFixtures.ResolveContentType(filename)!, Hash = hash, NodeId = root!.Id,
             });
             created.EnsureSuccessStatusCode();
             NodeContentDto listing = (await _client.GetFromJsonAsync<NodeContentDto>($"/api/v1/layouts/nodes/{root.Id}/children"))!;
@@ -58,12 +60,12 @@ namespace Cotton.Server.IntegrationTests
             response.EnsureSuccessStatusCode();
             string playlist = await response.Content.ReadAsStringAsync();
 
-            if (original)
+            if (originalSegmentSeconds is int seconds)
             {
                 string preferred = playlist.Split('\n').Single(line => line.StartsWith("/api/", StringComparison.Ordinal));
                 Assert.That(preferred, Does.Contain("quality=original"));
                 playlist = await _client.GetStringAsync(preferred);
-                Assert.That(playlist, Does.Contain("#EXTINF:8.000000"));
+                Assert.That(playlist, Does.Contain($"#EXTINF:{seconds}.000000"));
                 string segment = playlist.Split('\n').Single(line => line.Contains("/seg-1.ts?", StringComparison.Ordinal));
                 Assert.That(segment, Does.Contain("quality=original"));
                 using HttpResponseMessage seek = await _client.GetAsync(segment);
