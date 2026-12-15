@@ -3,6 +3,7 @@
 
 using Cotton.Storage.Abstractions;
 using Cotton.Storage.Pipelines;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Cotton.Storage.Streams
 {
@@ -11,12 +12,14 @@ namespace Cotton.Storage.Streams
         IEnumerable<string> hashes,
         PipelineContext? pipelineContext = null) : Stream
     {
+        private const int SkipBufferSize = 64 * 1024;
         private readonly Materialized _materialized = Materialize(hashes, pipelineContext);
         private readonly bool _canSeek = pipelineContext?.ChunkLengths is not null;
         private Stream? _current;
         private int _currentChunkIndex = -1;
         private long _position;
         private long _currentChunkPosition;
+        private byte[]? _skipBuffer;
 
         private readonly record struct ChunkIndexEntry(string Hash, long StartOffset, long Length);
 
@@ -128,6 +131,11 @@ namespace Cotton.Storage.Streams
             return (idx, offsetInChunk);
         }
 
+        [MemberNotNullWhen(true, nameof(_current))]
+        private bool CanReuseChunk(int index, long offset) =>
+            _current is not null && _currentChunkIndex == index &&
+            (offset >= _currentChunkPosition || _current.CanSeek);
+
         private bool EnsureCurrentChunk(int targetChunkIndex, long requiredOffset)
         {
             if (targetChunkIndex >= Hashes.Count)
@@ -135,41 +143,20 @@ namespace Cotton.Storage.Streams
                 return false;
             }
 
-            if (_currentChunkIndex != targetChunkIndex || _current is null)
+            if (!CanReuseChunk(targetChunkIndex, requiredOffset))
             {
                 _current?.Dispose();
+                _current = null;
                 _current = storage.ReadAsync(Hashes[targetChunkIndex], pipelineContext).GetAwaiter().GetResult()
                     ?? throw new InvalidOperationException("Storage pipeline returned null stream.");
-
                 _currentChunkIndex = targetChunkIndex;
                 _currentChunkPosition = 0;
             }
 
-            if (_currentChunkPosition == requiredOffset)
+            while (!TrySeekChunk(_current, requiredOffset))
             {
-                return true;
+                AdvanceChunk(_current.Read(GetSkipBuffer(requiredOffset).Span));
             }
-
-            if (_currentChunkPosition < requiredOffset)
-            {
-                long toSkip = requiredOffset - _currentChunkPosition;
-                StreamReadOperations.SkipBytes(_current, toSkip);
-                _currentChunkPosition = requiredOffset;
-                return true;
-            }
-
-            // _currentChunkPosition > requiredOffset : reopen same chunk and skip from start
-            _current.Dispose();
-            _current = storage.ReadAsync(Hashes[targetChunkIndex], pipelineContext).GetAwaiter().GetResult()
-                ?? throw new InvalidOperationException("Storage pipeline returned null stream.");
-            _currentChunkPosition = 0;
-
-            if (requiredOffset > 0)
-            {
-                StreamReadOperations.SkipBytes(_current, requiredOffset);
-                _currentChunkPosition = requiredOffset;
-            }
-
             return true;
         }
 
@@ -180,46 +167,61 @@ namespace Cotton.Storage.Streams
                 return false;
             }
 
-            if (_currentChunkIndex != targetChunkIndex || _current is null)
+            if (!CanReuseChunk(targetChunkIndex, requiredOffset))
             {
                 if (_current is not null)
                 {
                     await _current.DisposeAsync().ConfigureAwait(false);
+                    _current = null;
                 }
-
                 _current = await storage.ReadAsync(Hashes[targetChunkIndex], pipelineContext, cancellationToken).ConfigureAwait(false)
                     ?? throw new InvalidOperationException("Storage pipeline returned null stream.");
-
                 _currentChunkIndex = targetChunkIndex;
                 _currentChunkPosition = 0;
             }
 
-            if (_currentChunkPosition == requiredOffset)
+            while (!TrySeekChunk(_current, requiredOffset))
             {
-                return true;
+                int read = await _current.ReadAsync(GetSkipBuffer(requiredOffset), cancellationToken).ConfigureAwait(false);
+                AdvanceChunk(read);
             }
-
-            if (_currentChunkPosition < requiredOffset)
-            {
-                long toSkip = requiredOffset - _currentChunkPosition;
-                await StreamReadOperations.SkipBytesAsync(_current, toSkip, cancellationToken).ConfigureAwait(false);
-                _currentChunkPosition = requiredOffset;
-                return true;
-            }
-
-            // _currentChunkPosition > requiredOffset : reopen same chunk and skip from start
-            await _current.DisposeAsync().ConfigureAwait(false);
-            _current = await storage.ReadAsync(Hashes[targetChunkIndex], pipelineContext, cancellationToken).ConfigureAwait(false)
-                ?? throw new InvalidOperationException("Storage pipeline returned null stream.");
-            _currentChunkPosition = 0;
-
-            if (requiredOffset > 0)
-            {
-                await StreamReadOperations.SkipBytesAsync(_current, requiredOffset, cancellationToken).ConfigureAwait(false);
-                _currentChunkPosition = requiredOffset;
-            }
-
             return true;
+        }
+
+        private bool TrySeekChunk(Stream chunk, long offset)
+        {
+            long distance = offset - _currentChunkPosition;
+            if (distance == 0)
+            {
+                return true;
+            }
+            if (!chunk.CanSeek)
+            {
+                return false;
+            }
+            if (distance > chunk.Length - chunk.Position)
+            {
+                throw new EndOfStreamException("Unexpected end of chunk while seeking.");
+            }
+
+            chunk.Seek(distance, SeekOrigin.Current);
+            _currentChunkPosition = offset;
+            return true;
+        }
+
+        private Memory<byte> GetSkipBuffer(long offset)
+        {
+            _skipBuffer ??= new byte[SkipBufferSize];
+            return _skipBuffer.AsMemory(0, (int)Math.Min(offset - _currentChunkPosition, _skipBuffer.Length));
+        }
+
+        private void AdvanceChunk(int read)
+        {
+            if (read == 0)
+            {
+                throw new EndOfStreamException("Unexpected end of chunk while seeking.");
+            }
+            _currentChunkPosition += read;
         }
 
         public override int Read(byte[] buffer, int offset, int count)
