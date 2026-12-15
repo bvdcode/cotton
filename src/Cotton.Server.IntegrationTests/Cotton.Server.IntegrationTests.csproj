@@ -30,6 +30,7 @@
 		<None Include="..\Cotton.Previews.Tests\Fixtures\Media\video-1.webm" Link="Fixtures\video-1.webm" CopyToOutputDirectory="PreserveNewest" />
 		<None Update="Fixtures\hls-h264.avi" CopyToOutputDirectory="PreserveNewest" />
 		<None Update="Fixtures\hls-avc-aac.mkv" CopyToOutputDirectory="PreserveNewest" />
+		<None Update="Fixtures\hls-avc-mp2.mkv" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="..\Cotton.Previews.Tests\Fixtures\Media\audio.mp3" Link="Fixtures\audio.mp3" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 </Project>

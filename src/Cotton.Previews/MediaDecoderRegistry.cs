@@ -13,6 +13,7 @@ using Mediana.Codecs.Flac;
 using Mediana.Codecs.H264;
 using Mediana.Codecs.Hevc;
 using Mediana.Codecs.Jpeg;
+using Mediana.Codecs.Mp2;
 using Mediana.Codecs.Mp3;
 using Mediana.Codecs.Mpeg4Visual;
 using Mediana.Codecs.Opus;
@@ -60,7 +61,8 @@ namespace Cotton.Previews
 
         private static readonly IAudioDecoderFactory[] AudioDecoders =
         [
-            new AacDecoderFactory(), new PcmDecoderFactory(), new AiffPcmDecoderFactory(), new Mp3DecoderFactory(),
+            new AacDecoderFactory(), new PcmDecoderFactory(), new AiffPcmDecoderFactory(),
+            new Mp2DecoderFactory(), new Mp3DecoderFactory(),
             new OpusDecoderFactory(), new VorbisDecoderFactory(), new FlacDecoderFactory(), new AlacDecoderFactory(),
             new Ac3DecoderFactory(), new Eac3DecoderFactory(), new DtsDecoderFactory(), .. WaveCodecs,
         ];
