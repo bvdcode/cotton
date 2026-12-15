@@ -67,8 +67,8 @@ namespace Cotton.Server.Services
             }
 
             (int StreamIndex, AudioFormat? Format)? audio = await PlanAudioAsync(input, cancellationToken);
-            HlsRenditionPlan? original = await input.Source.ReadSparseAsync(() => HlsCopyPlan.TryCreateAsync(
-                container, video, audio, segments, input.Allocator, cancellationToken), cancellationToken);
+            HlsRenditionPlan? original = await HlsCopyPlan.TryCreateAsync(
+                container, video, audio, segments, input.Allocator, cancellationToken);
             IReadOnlyList<HlsRenditionPlan> renditions;
             if (original is not null)
             {
@@ -118,6 +118,7 @@ namespace Cotton.Server.Services
         internal async Task<byte[]> TranscodeSegmentAsync(
             HlsIndexedInput input, HlsVideoPlan plan, HlsRenditionPlan rendition, int segmentIndex, CancellationToken cancellationToken)
         {
+            input.Source.BeginStreaming();
             MediaTimeRange interval = rendition.Segments[segmentIndex];
             List<MediaTrackRequest> tracks = [];
             int audioBitRate;

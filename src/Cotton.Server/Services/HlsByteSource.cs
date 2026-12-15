@@ -9,7 +9,8 @@ namespace Cotton.Server.Services
     {
         private const int BufferSize = 256 * 1024;
         private readonly long _length = stream.Length;
-        private Stream? _input = new BufferedStream(stream, BufferSize);
+        private Stream? _input = stream;
+        private HlsProbeBuffer? _probe = new();
         private long _position;
 
         public long? Length => _length;
@@ -21,7 +22,17 @@ namespace Cotton.Server.Services
                 throw new InvalidOperationException("The HLS input already has an attached stream.");
             }
 
-            _input = new BufferedStream(input, BufferSize);
+            _input = input;
+            _probe = new();
+        }
+
+        internal void BeginStreaming()
+        {
+            if (_probe is not null && _input is not null)
+            {
+                _probe = null;
+                _input = new BufferedStream(_input, BufferSize);
+            }
         }
 
         public async ValueTask<int> ReadAsync(Memory<byte> destination, CancellationToken cancellationToken = default)
@@ -41,6 +52,10 @@ namespace Cotton.Server.Services
             }
 
             Stream input = _input ?? throw new InvalidOperationException("The HLS input has no attached stream.");
+            if (_probe is not null)
+            {
+                return _probe.ReadAsync(input, offset, destination, cancellationToken);
+            }
             if (input.Position != offset)
             {
                 input.Position = offset;
@@ -49,29 +64,11 @@ namespace Cotton.Server.Services
             return input.ReadAsync(destination, cancellationToken);
         }
 
-        internal async Task<T> ReadSparseAsync<T>(Func<Task<T>> read, CancellationToken cancellationToken)
-        {
-            if (_input is not BufferedStream buffered)
-            {
-                throw new InvalidOperationException("HLS packet inspection requires an attached buffered stream.");
-            }
-
-            await buffered.FlushAsync(cancellationToken);
-            _input = buffered.UnderlyingStream;
-            try
-            {
-                return await read();
-            }
-            finally
-            {
-                _input = buffered;
-            }
-        }
-
         internal ValueTask DetachAsync()
         {
             Stream? input = _input;
             _input = null;
+            _probe = null;
             return input?.DisposeAsync() ?? ValueTask.CompletedTask;
         }
 
