@@ -10,6 +10,32 @@ namespace Cotton.Server.IntegrationTests
     public class HlsByteSourceTests
     {
         [Test]
+        public async Task Playback_InterleavedTracksCanRevisitNearbyPagesWithoutReadingTheChunkAgain()
+        {
+            CancellationToken token = TestContext.CurrentContext.CancellationToken;
+            byte[] bytes = new byte[1024 * 1024 + 11];
+            new Random(71).NextBytes(bytes);
+            using ReadTrackingStream stream = new(new MemoryStream(bytes));
+            await using HlsByteSource source = new(stream);
+            source.BeginStreaming();
+            byte[] packet = new byte[128];
+
+            const int boundary = 64 * 1024;
+            await source.ReadExactlyAtAsync(boundary - 32, packet, token);
+            Assert.That(packet, Is.EqualTo(bytes[(boundary - 32)..(boundary + 96)]));
+            await source.ReadExactlyAtAsync(4 * boundary, packet, token);
+            long before = stream.BytesRead;
+            await source.ReadExactlyAtAsync(12, packet, token);
+            Assert.That(packet, Is.EqualTo(bytes[12..140]));
+            Assert.That(stream.BytesRead, Is.EqualTo(before));
+
+            Assert.That(await source.ReadAtAsync(bytes.Length - 11, packet, token), Is.EqualTo(11));
+            Assert.That(packet[..11], Is.EqualTo(bytes[^11..]));
+            await source.ReadExactlyAtAsync(12, packet, token);
+            Assert.That(packet, Is.EqualTo(bytes[12..140]));
+        }
+
+        [Test]
         public async Task IndexReads_ReuseUnalignedHeadersUntilDetached()
         {
             CancellationToken token = TestContext.CurrentContext.CancellationToken;

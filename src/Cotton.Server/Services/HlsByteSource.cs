@@ -7,10 +7,10 @@ namespace Cotton.Server.Services
 {
     internal class HlsByteSource(Stream stream) : IRandomAccessByteSource
     {
-        private const int BufferSize = 256 * 1024;
         private readonly long _length = stream.Length;
         private Stream? _input = stream;
-        private HlsProbeBuffer? _probe = new();
+        private HlsProbeBuffer? _probe;
+        private HlsPlaybackBuffer? _playback;
         private long _position;
 
         public long? Length => _length;
@@ -23,16 +23,12 @@ namespace Cotton.Server.Services
             }
 
             _input = input;
-            _probe = new();
         }
 
         internal void BeginStreaming()
         {
-            if (_probe is not null && _input is not null)
-            {
-                _probe = null;
-                _input = new BufferedStream(_input, BufferSize);
-            }
+            _probe = null;
+            _playback ??= new();
         }
 
         public async ValueTask<int> ReadAsync(Memory<byte> destination, CancellationToken cancellationToken = default)
@@ -52,16 +48,13 @@ namespace Cotton.Server.Services
             }
 
             Stream input = _input ?? throw new InvalidOperationException("The HLS input has no attached stream.");
-            if (_probe is not null)
+            if (_playback is not null)
             {
-                return _probe.ReadAsync(input, offset, destination, cancellationToken);
-            }
-            if (input.Position != offset)
-            {
-                input.Position = offset;
+                return _playback.ReadAsync(input, offset, destination, cancellationToken);
             }
 
-            return input.ReadAsync(destination, cancellationToken);
+            _probe ??= new();
+            return _probe.ReadAsync(input, offset, destination, cancellationToken);
         }
 
         internal ValueTask DetachAsync()
@@ -69,6 +62,7 @@ namespace Cotton.Server.Services
             Stream? input = _input;
             _input = null;
             _probe = null;
+            _playback = null;
             return input?.DisposeAsync() ?? ValueTask.CompletedTask;
         }
 
