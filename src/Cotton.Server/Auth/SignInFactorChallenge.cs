@@ -18,8 +18,9 @@ namespace Cotton.Server.Auth
     public class SignInFactorChallenge(SettingsProvider settings, IHttpContextAccessor accessor, IMemoryCache cache,
         CottonDbContext database, IDatabaseIntegrityVerifier integrity)
     {
-        private static readonly KeyedAsyncGate<string> Operations = new(StringComparer.Ordinal);
+        internal const string ExpiredMessage = "Sign-in expired. Sign in again.";
         private const string CookieName = "__Host-Cotton.Factor";
+        private static readonly KeyedAsyncGate<string> Operations = new(StringComparer.Ordinal);
         private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
         private HttpContext Context => accessor.HttpContext ?? throw new InvalidOperationException("A sign-in request is required.");
 
@@ -43,17 +44,20 @@ namespace Cotton.Server.Auth
             return true;
         }
 
-        internal async Task<(PendingFactorSignIn Challenge, User User)> ReadAsync(CancellationToken ct)
+        internal async Task<(PendingFactorSignIn Challenge, User User)> ReadAsync(CancellationToken ct) =>
+            await TryReadAsync(ct) ?? throw new BadRequestException(ExpiredMessage);
+
+        internal async Task<(PendingFactorSignIn Challenge, User User)?> TryReadAsync(CancellationToken ct)
         {
             string? id = Context.Request.Cookies[CookieName];
             if (id is null || !cache.TryGetValue((typeof(PendingFactorSignIn), id), out PendingFactorSignIn? pending) || pending is null)
             {
-                throw new BadRequestException("Sign-in expired. Sign in again.");
+                return null;
             }
             User? user = await database.Users.FindAsync([pending.UserId], ct);
             if (user is null || user.PasswordPhc != pending.PasswordHash)
             {
-                throw new BadRequestException("Sign-in expired. Sign in again.");
+                return null;
             }
             integrity.RequireValid(database, user, "auth.sign-in-factor");
             return (pending, user);

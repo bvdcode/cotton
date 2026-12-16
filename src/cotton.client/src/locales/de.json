@@ -1813,6 +1813,7 @@
       "use": "Wiederherstellungscode verwenden",
       "code": "Wiederherstellungscode",
       "invalid": "Prüfe deine Anmeldedaten und den Wiederherstellungscode.",
+      "updatedSignInAgain": "Authenticator-App aktualisiert. Melde dich erneut an.",
       "confirmFailed": "Prüfe den Authenticator-Code. Starte bei abgelaufener Einrichtung erneut."
     },
     "totp": {

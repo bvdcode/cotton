@@ -1818,6 +1818,7 @@
       "use": "Použít záložní kód",
       "code": "Záložní kód",
       "invalid": "Zkontrolujte přihlašovací údaje a záložní kód.",
+      "updatedSignInAgain": "Ověřovací aplikace byla aktualizována. Přihlaste se znovu.",
       "confirmFailed": "Zkontrolujte ověřovací kód. Pokud platnost nastavení vypršela, začněte znovu."
     },
     "totp": {

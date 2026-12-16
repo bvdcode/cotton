@@ -4,11 +4,13 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@features/auth";
+import { isAxiosError } from "@shared/api/httpClient";
 import { signInFactorApi } from "@shared/api/signInFactorApi";
 import { recoveryCodesApi } from "@shared/api/recoveryCodesApi";
 import type { TotpSetup } from "@shared/api/totpApi";
 import { isPasskeySupported } from "@shared/passkeys/webauthn";
 import { AuthActionShell } from "@shared/ui/AuthActionShell";
+import { toast } from "@shared/ui/notifications";
 import { readStringProperty } from "@shared/utils/typeGuards";
 import { TotpSetupForm } from "../profile/components/TotpSetupForm";
 import { RecoveryCodesDialog } from "../profile/components/RecoveryCodesDialog";
@@ -34,6 +36,8 @@ export function SignInFactorPage() {
   const [error, setError] = useState("");
   const [codes, setCodes] = useState<string[]>([]);
   const enroll = data !== undefined && !data.hasTotp && !data.hasPasskey;
+  const returnToLogin = () =>
+    navigate("/login", { replace: true, state: location.state });
   const proceed = () =>
     navigate(
       readStringProperty(location.state, "from") ?? data?.returnUrl ?? "/",
@@ -67,11 +71,28 @@ export function SignInFactorPage() {
     }
   };
   const verify = async () => {
-    if (ticket) {
-      await recoveryCodesApi.confirm(ticket, code);
-      setTicket("");
+    if (!ticket) {
+      accept(await signInFactorApi.verify(code));
+      return;
     }
-    accept(await signInFactorApi.verify(code));
+    await recoveryCodesApi.confirm(ticket, code);
+    setTicket("");
+    setSetup(null);
+    setRecovering(false);
+    setCode("");
+    try {
+      accept(await signInFactorApi.verify(code));
+    } catch (failure) {
+      if (
+        isAxiosError<{ code?: string }>(failure) &&
+        failure.response?.data?.code === "sign_in_factor_expired"
+      ) {
+        toast.success(t("profile:recovery.updatedSignInAgain"));
+        returnToLogin();
+        return;
+      }
+      setError(t("errorMessage"));
+    }
   };
   return (
     <AuthActionShell
@@ -184,7 +205,7 @@ export function SignInFactorPage() {
           onClick={() =>
             void run(async () => {
               await signInFactorApi.cancel();
-              navigate("/login", { replace: true, state: location.state });
+              returnToLogin();
             })
           }
         >

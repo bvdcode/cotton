@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Server.Auth;
 using Cotton.Server.Models;
+using Microsoft.Extensions.Caching.Memory;
 using OtpNet;
 using System.Net.Http.Headers;
 
@@ -37,6 +39,39 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(await ambiguous.Content.ReadAsStringAsync(), Does.Contain("invalid_recovery_proof"));
             using HttpResponseMessage unique = await BeginAsync(codes[0]);
             unique.EnsureSuccessStatusCode();
+        }
+
+        [Test]
+        public async Task Recovery_ExpiredSignInDoesNotUndoConfirmedAuthenticator()
+        {
+            AuthSessionResponseDto session = await LoginAsync("alice", "oldpassword");
+            _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+            (_, string[] codes) = await EnrollAsync();
+            _client.DefaultRequestHeaders.Authorization = null;
+            await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
+            SettingsProvider settings = scope.ServiceProvider.GetRequiredService<SettingsProvider>();
+            await settings.UpdateSettingsAsync(current => current.AuthenticationPolicy = AuthenticationPolicy.RequireTwoFactor, "http://localhost");
+            using HttpResponseMessage challenge = await PostLoginAsync("alice", "oldpassword", "8.8.8.8");
+            Assert.That(challenge.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            string cookie = challenge.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
+            _client.DefaultRequestHeaders.Add("Cookie", cookie);
+            using HttpResponseMessage recovery = await _client.PostAsJsonAsync(Login + "/factor/recover", codes[0]);
+            recovery.EnsureSuccessStatusCode();
+            FactorRecoverySetup setup = (await recovery.Content.ReadFromJsonAsync<FactorRecoverySetup>())!;
+            scope.ServiceProvider.GetRequiredService<IMemoryCache>().Remove((typeof(PendingFactorSignIn), cookie.Split('=', 2)[1]));
+
+            string otp = new Totp(Base32Encoding.ToBytes(setup.Setup.SecretBase32)).ComputeTotp();
+            using HttpResponseMessage confirmed = await FinishAsync(setup.Ticket, otp);
+            confirmed.EnsureSuccessStatusCode();
+            using HttpResponseMessage expired = await _client.PostAsJsonAsync(Login + "/factor/totp/verify", new { twoFactorCode = otp });
+            Assert.That(expired.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(await expired.Content.ReadAsStringAsync(), Does.Contain("sign_in_factor_expired"));
+            _client.DefaultRequestHeaders.Remove("Cookie");
+            using HttpResponseMessage reused = await BeginAsync(codes[0]);
+            Assert.That(reused.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            using HttpResponseMessage next = await _client.PostAsJsonAsync(Login,
+                new { username = "alice", password = "oldpassword", twoFactorCode = otp });
+            next.EnsureSuccessStatusCode();
         }
 
         [Test]

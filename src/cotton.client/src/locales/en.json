@@ -1614,6 +1614,7 @@
       "use": "Use a recovery code",
       "code": "Recovery code",
       "invalid": "Check your sign-in details and recovery code.",
+      "updatedSignInAgain": "Authenticator updated. Sign in again.",
       "confirmFailed": "Check the authenticator code. If setup expired, start again."
     },
     "totp": {

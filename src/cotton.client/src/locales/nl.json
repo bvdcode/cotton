@@ -1816,6 +1816,7 @@
       "use": "Een herstelcode gebruiken",
       "code": "Herstelcode",
       "invalid": "Controleer je inloggegevens en herstelcode.",
+      "updatedSignInAgain": "Authenticator-app bijgewerkt. Meld je opnieuw aan.",
       "confirmFailed": "Controleer de authenticatiecode. Begin opnieuw als de tijd is verstreken."
     },
     "totp": {

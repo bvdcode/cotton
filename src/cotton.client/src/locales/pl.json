@@ -1821,6 +1821,7 @@
       "use": "Użyj kodu odzyskiwania",
       "code": "Kod odzyskiwania",
       "invalid": "Sprawdź dane logowania i kod odzyskiwania.",
+      "updatedSignInAgain": "Zaktualizowano aplikację uwierzytelniającą. Zaloguj się ponownie.",
       "confirmFailed": "Sprawdź kod uwierzytelniający. Jeśli konfiguracja wygasła, zacznij od nowa."
     },
     "totp": {

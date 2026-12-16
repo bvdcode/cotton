@@ -1819,6 +1819,7 @@
       "use": "Usa un codice di recupero",
       "code": "Codice di recupero",
       "invalid": "Controlla le credenziali e il codice di recupero.",
+      "updatedSignInAgain": "App di autenticazione aggiornata. Accedi di nuovo.",
       "confirmFailed": "Controlla il codice di autenticazione. Se la configurazione è scaduta, ricomincia."
     },
     "totp": {

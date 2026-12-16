@@ -1818,6 +1818,7 @@
       "use": "Usar um código de recuperação",
       "code": "Código de recuperação",
       "invalid": "Verifique os dados de acesso e o código de recuperação.",
+      "updatedSignInAgain": "Aplicativo de autenticação atualizado. Entre novamente.",
       "confirmFailed": "Verifique o código de autenticação. Se a configuração expirou, comece novamente."
     },
     "totp": {
