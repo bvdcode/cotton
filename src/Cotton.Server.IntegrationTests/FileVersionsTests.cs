@@ -15,8 +15,9 @@ namespace Cotton.Server.IntegrationTests
         [TestCase("hls-mjpeg.avi", "5472", "3648", false, null)]
         [TestCase("hls-h264.avi", "64", "48", false, 6)]
         [TestCase("hls-avc-aac.mkv", "64", "48", false, 8)]
+        [TestCase("hls-avc-aac.mkv", "64", "48", false, 8, true)]
         public async Task Hls_Master_Playlist_Exposes_Supported_Renditions_For_Transcodable_Share(
-            string filename, string width, string height, bool includeSource, int? originalSegmentSeconds)
+            string filename, string width, string height, bool includeSource, int? originalSegmentSeconds, bool split = false)
         {
             string authToken = await LoginAsync();
             _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authToken);
@@ -25,11 +26,18 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(root, Is.Not.Null);
             byte[] video = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", filename));
             string hash = Hasher.ToHexStringHash(Hasher.HashData(video));
-            using HttpResponseMessage chunk = await UploadRawChunkAsync(video, hash);
-            chunk.EnsureSuccessStatusCode();
+            List<string> chunks = [];
+            int chunkSize = split ? (video.Length + 1) / 2 : video.Length;
+            foreach (byte[] part in video.Chunk(chunkSize))
+            {
+                string chunkHash = Hasher.ToHexStringHash(Hasher.HashData(part));
+                using HttpResponseMessage chunk = await UploadRawChunkAsync(part, chunkHash);
+                chunk.EnsureSuccessStatusCode();
+                chunks.Add(chunkHash);
+            }
             using HttpResponseMessage created = await _client.PostAsJsonAsync("/api/v1/files/from-chunks", new CreateFileFromChunksRequestDto
             {
-                ChunkHashes = [hash], Name = filename, ContentType = PreviewFixtures.ResolveContentType(filename)!, Hash = hash, NodeId = root!.Id,
+                ChunkHashes = chunks, Name = filename, ContentType = PreviewFixtures.ResolveContentType(filename)!, Hash = hash, NodeId = root!.Id,
             });
             created.EnsureSuccessStatusCode();
             NodeContentDto listing = (await _client.GetFromJsonAsync<NodeContentDto>($"/api/v1/layouts/nodes/{root.Id}/children"))!;
@@ -62,10 +70,12 @@ namespace Cotton.Server.IntegrationTests
 
             if (originalSegmentSeconds is int seconds)
             {
+                Assert.That(playlist.Contains("#EXT-X-INDEPENDENT-SEGMENTS", StringComparison.Ordinal), Is.EqualTo(!split));
                 string preferred = playlist.Split('\n').Single(line => line.StartsWith("/api/", StringComparison.Ordinal));
                 Assert.That(preferred, Does.Contain("quality=original"));
                 playlist = await _client.GetStringAsync(preferred);
                 Assert.That(playlist, Does.Contain($"#EXTINF:{seconds}.000000"));
+                Assert.That(playlist.Contains("#EXT-X-DISCONTINUITY", StringComparison.Ordinal), Is.EqualTo(split));
                 string segment = playlist.Split('\n').Single(line => line.Contains("/seg-1.ts?", StringComparison.Ordinal));
                 Assert.That(segment, Does.Contain("quality=original"));
                 using HttpResponseMessage seek = await _client.GetAsync(segment);

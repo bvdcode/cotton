@@ -129,18 +129,19 @@ namespace Cotton.Previews
             return builder.Build();
         }
 
+        public static IAudioDecoderFactory? FindAudioDecoder(EncodedStreamInfo stream) =>
+            AudioDecoders.FirstOrDefault(decoder => Supports(decoder, stream));
+
         public static bool SupportsDecoding(EncodedStreamInfo stream) => stream.Kind switch
         {
-            MediaKind.Video => Supports(stream, VideoDecoders),
-            MediaKind.Audio => Supports(stream, AudioDecoders),
+            MediaKind.Video => VideoDecoders.Any(decoder => Supports(decoder, stream)),
+            MediaKind.Audio => FindAudioDecoder(stream) is not null,
             MediaKind.Subtitle or MediaKind.Data => false,
             _ => throw new ArgumentOutOfRangeException(nameof(stream)),
         };
 
-        private static bool Supports<TFrame>(EncodedStreamInfo stream, IEnumerable<IDecoderFactory<TFrame>> decoders)
-            where TFrame : class, IDisposable
-        {
-            return decoders.Any(decoder => decoder.CodecId == stream.CodecId && decoder.GetUnsupportedReason(stream) is null);
-        }
+        private static bool Supports<TFrame>(IDecoderFactory<TFrame> decoder, EncodedStreamInfo stream)
+            where TFrame : class, IDisposable =>
+            decoder.CodecId == stream.CodecId && decoder.GetUnsupportedReason(stream) is null;
     }
 }

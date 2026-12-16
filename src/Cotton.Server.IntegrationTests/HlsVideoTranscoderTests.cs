@@ -73,7 +73,7 @@ namespace Cotton.Server.IntegrationTests
             HlsRenditionPlan original = plan.Renditions.Single();
             Assert.That(original.Segments.Count, Is.GreaterThan(1));
 
-            IIndexedPacketTimingReader container = input.Container;
+            IIndexedPacketTimingReader container = ((HlsPacketInput)input).Container;
             EncodedStreamInfo video = container.Streams.Single(track => track.Kind == MediaKind.Video);
             await using HlsTestPacketReader reader = new(container, (IIndexedPacketRangeReader)container) { ReplaceLaterKeyFrames = true };
             HlsRenditionPlan? result = await HlsCopyPlan.TryCreateAsync(reader, video, plan.Audio, original.Segments, input.Allocator, token);
@@ -97,7 +97,7 @@ namespace Cotton.Server.IntegrationTests
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
             VideoTranscoder transcoder = new();
             await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token);
-            IIndexedPacketTimingReader container = input.Container;
+            IIndexedPacketTimingReader container = ((HlsPacketInput)input).Container;
             int video = container.Streams.Single(track => track.Kind == MediaKind.Video).StreamIndex;
             long count = container.GetPacketCount(video);
             await using HlsTestPacketReader reader = new(container, (IIndexedPacketRangeReader)container)
@@ -120,16 +120,19 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(plan.ResolveRendition("high") is not null, Is.EqualTo(!expectOriginal));
         }
 
-        [TestCase("hls-avc-mp2.mkv")]
-        [TestCase("hls-avc-mp2-44100.mkv")]
-        public async Task Original_CopiesVideoAndConvertsMp2ToAacThroughLastPacket(string filename)
+        [TestCase("hls-avc-mp2.mkv", false)]
+        [TestCase("hls-avc-mp2-44100.mkv", false)]
+        [TestCase("hls-avc-mp2.mkv", true)]
+        [TestCase("hls-avc-mp2-44100.mkv", true)]
+        public async Task Original_CopiesVideoAndConvertsMp2ToAacThroughLastPacket(string filename, bool preferCues)
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", filename);
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
             VideoTranscoder transcoder = new();
-            await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token);
+            await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token, preferCues);
             HlsVideoPlan plan = await transcoder.PlanAsync(input, token);
             HlsRenditionPlan rendition = plan.Renditions.Single();
+            Assert.That(rendition.ResetTransport, Is.EqualTo(preferCues));
             Assert.That(rendition.Rendition, Is.EqualTo(HlsRendition.Original));
             Assert.That(plan.Audio is { Format: not null }, Is.True);
 
@@ -137,6 +140,21 @@ namespace Cotton.Server.IntegrationTests
             await using RandomAccessStreamByteSource output = new(new MemoryStream(segment, writable: false));
             await using IContainerReader container = await new MpegTsReaderFactory().OpenAsync(output, input.Allocator, token);
             Assert.That(container.Streams.Single(track => track.Kind == MediaKind.Audio).CodecId, Is.EqualTo("aac"));
+        }
+
+        [Test]
+        public async Task MatroskaWithoutCopyableVideo_UsesPacketIndexForEncoding()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "video-1.webm");
+            CancellationToken token = TestContext.CurrentContext.CancellationToken;
+            VideoTranscoder transcoder = new();
+            await using HlsIndexedInput input = await transcoder.OpenInputAsync(
+                new HlsByteSource(File.OpenRead(path)), token, preferCues: true);
+            HlsVideoPlan plan = await transcoder.PlanAsync(input, token);
+            Assert.That(input, Is.TypeOf<HlsPacketInput>());
+            Assert.That(plan.ResolveRendition("original"), Is.Null);
+            byte[] segment = await transcoder.TranscodeSegmentAsync(input, plan, plan.ResolveRendition("low")!, 0, token);
+            Assert.That(segment, Is.Not.Empty);
         }
 
         [Test]

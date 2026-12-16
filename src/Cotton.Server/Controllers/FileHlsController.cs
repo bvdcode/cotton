@@ -50,7 +50,7 @@ namespace Cotton.Server.Controllers
             Response.Headers.CacheControl = "private, no-store, no-transform";
             Response.RegisterDeleteAfterUse(_dbContext, lookup.DownloadToken);
             return Content(
-                HlsManifestBuilder.BuildMaster(variants),
+                HlsManifestBuilder.BuildMaster(variants, plan.Renditions.Any(r => r.ResetTransport)),
                 HlsManifestBuilder.ContentType,
                 System.Text.Encoding.UTF8);
         }
@@ -82,7 +82,8 @@ namespace Cotton.Server.Controllers
             string credentialQuery = credentials.ToQueryString();
             string manifest = HlsManifestBuilder.Build(rendition.Segments,
                 segmentIndex => Routes.V1.Files
-                    + $"/{nodeFileId}/hls/seg-{segmentIndex}.ts?{credentialQuery}&quality={rendition.Quality}");
+                    + $"/{nodeFileId}/hls/seg-{segmentIndex}.ts?{credentialQuery}&quality={rendition.Quality}",
+                rendition.ResetTransport);
 
             Response.Headers.CacheControl = "private, no-store, no-transform";
             Response.RegisterDeleteAfterUse(_dbContext, lookup.DownloadToken);

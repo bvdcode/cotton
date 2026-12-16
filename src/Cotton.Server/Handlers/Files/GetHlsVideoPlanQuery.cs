@@ -72,7 +72,8 @@ namespace Cotton.Server.Handlers.Files
             {
                 if (input is null)
                 {
-                    input = await transcoder.OpenInputAsync(new HlsByteSource(OpenSource(manifest)), ct);
+                    input = await transcoder.OpenInputAsync(new HlsByteSource(OpenSource(manifest)), ct,
+                        preferCues: manifest.FileManifestChunks.Count > 1);
                 }
                 else
                 {

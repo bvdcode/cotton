@@ -181,7 +181,7 @@ namespace Cotton.Server.Services
         private static long TransportBytes(long bytes, long packets = 1) =>
             (bytes + packets * (PesHeaderBytes + ClockBytes + PayloadBytes - 1)) / PayloadBytes * TransportPacketBytes;
 
-        private static int Bandwidth(double bytes, double seconds) =>
+        internal static int Bandwidth(double bytes, double seconds) =>
             (int)Math.Clamp(Math.Ceiling(bytes * 8 / seconds), 1, int.MaxValue);
     }
 }

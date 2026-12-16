@@ -15,7 +15,8 @@ namespace Cotton.Server.Services
 
         public record HlsVariant(string Name, int BandwidthBitsPerSecond, string PlaylistUrl);
 
-        public static string Build(IReadOnlyList<MediaTimeRange> segments, Func<int, string> segmentUrlFactory)
+        public static string Build(IReadOnlyList<MediaTimeRange> segments, Func<int, string> segmentUrlFactory,
+            bool resetTransport = false)
         {
             ArgumentNullException.ThrowIfNull(segments);
             ArgumentNullException.ThrowIfNull(segmentUrlFactory);
@@ -25,13 +26,20 @@ namespace Cotton.Server.Services
 
             sb.Append("#EXTM3U\n");
             sb.Append("#EXT-X-VERSION:4\n");
-            sb.Append("#EXT-X-INDEPENDENT-SEGMENTS\n");
+            if (!resetTransport)
+            {
+                sb.Append("#EXT-X-INDEPENDENT-SEGMENTS\n");
+            }
             sb.Append($"#EXT-X-TARGETDURATION:{targetDuration}\n");
             sb.Append("#EXT-X-MEDIA-SEQUENCE:0\n");
             sb.Append("#EXT-X-PLAYLIST-TYPE:VOD\n");
 
             for (int i = 0; i < segments.Count; i++)
             {
+                if (resetTransport && i > 0)
+                {
+                    sb.Append("#EXT-X-DISCONTINUITY\n");
+                }
                 sb.Append("#EXTINF:");
                 sb.Append(Seconds(segments[i]).ToString("F6", CultureInfo.InvariantCulture));
                 sb.Append(",\n");
@@ -43,14 +51,17 @@ namespace Cotton.Server.Services
             return sb.ToString();
         }
 
-        public static string BuildMaster(IEnumerable<HlsVariant> variants)
+        public static string BuildMaster(IEnumerable<HlsVariant> variants, bool resetTransport = false)
         {
             ArgumentNullException.ThrowIfNull(variants);
 
             StringBuilder sb = new StringBuilder(256);
             sb.Append("#EXTM3U\n");
             sb.Append("#EXT-X-VERSION:4\n");
-            sb.Append("#EXT-X-INDEPENDENT-SEGMENTS\n");
+            if (!resetTransport)
+            {
+                sb.Append("#EXT-X-INDEPENDENT-SEGMENTS\n");
+            }
 
             foreach (HlsVariant variant in variants)
             {

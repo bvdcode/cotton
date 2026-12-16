@@ -6,7 +6,8 @@ using Mediana.Core.Timing;
 namespace Cotton.Server.Services
 {
     internal record HlsRenditionPlan(
-        HlsRendition Rendition, string Name, int Bandwidth, IReadOnlyList<MediaTimeRange> Segments)
+        HlsRendition Rendition, string Name, int Bandwidth, IReadOnlyList<MediaTimeRange> Segments,
+        bool ResetTransport = false)
     {
         public string Quality => Rendition.ToString().ToLowerInvariant();
     }

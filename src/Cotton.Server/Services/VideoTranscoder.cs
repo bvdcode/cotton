@@ -6,6 +6,7 @@ using Mediana;
 using Mediana.Codecs.Aac;
 using Mediana.Codecs.H264;
 using Mediana.Containers;
+using Mediana.Containers.Matroska;
 using Mediana.Containers.MpegTs;
 using Mediana.Core;
 using Mediana.Core.Audio;
@@ -17,12 +18,12 @@ using Mediana.Processing;
 
 namespace Cotton.Server.Services
 {
-    public class VideoTranscoder
+    public class VideoTranscoder(ILogger<VideoTranscoder>? logger = null)
     {
         public const string SegmentContentType = "video/mp2t";
 
         private const int BufferBudgetBytes = 256 * 1024 * 1024;
-        private static readonly MediaDuration TargetDuration = new(HlsManifestBuilder.SegmentDurationSeconds, new TimeBase(1, 1));
+        internal static readonly MediaDuration TargetDuration = new(HlsManifestBuilder.SegmentDurationSeconds, new TimeBase(1, 1));
 
         private static readonly (HlsRendition Rendition, string Name, int Bandwidth)[] EncodedRenditions =
         [
@@ -36,21 +37,32 @@ namespace Cotton.Server.Services
             .AddContainerWriter(new MpegTsWriterFactory())
             .Build();
 
-        internal async Task<HlsIndexedInput> OpenInputAsync(HlsByteSource source, CancellationToken cancellationToken)
+        internal async Task<HlsIndexedInput> OpenInputAsync(HlsByteSource source, CancellationToken cancellationToken,
+            bool preferCues = false)
         {
             MediaBufferAllocator allocator = new(BufferBudgetBytes);
-            ContainerSession? session = null;
+            HlsIndexedInput? input = null;
             try
             {
                 IContainerReaderFactory reader = await MediaDecoderRegistry.IdentifyContainerAsync(source, cancellationToken);
+                if (preferCues && reader is MatroskaReaderFactory)
+                {
+                    input = await HlsCueInput.TryOpenAsync(source, allocator, Engine, logger, cancellationToken);
+                    if (input is not null)
+                    {
+                        return input;
+                    }
+                }
+
                 HlsContainerFactory factory = new(reader);
                 MediaEngine opener = new MediaEngineBuilder().AddContainer(factory).Build();
-                session = await opener.OpenContainerAsync(source, allocator, new MediaOpenOptions(), cancellationToken);
-                return new HlsIndexedInput(source, session, factory.Index!, allocator);
+                ContainerSession session = await opener.OpenContainerAsync(source, allocator, new MediaOpenOptions(), cancellationToken);
+                input = new HlsPacketInput(source, session, factory.Index!, allocator);
+                return input;
             }
             finally
             {
-                if (session is null)
+                if (input is null)
                 {
                     await source.DisposeAsync();
                 }
@@ -59,7 +71,12 @@ namespace Cotton.Server.Services
 
         internal Task<HlsVideoPlan> PlanAsync(HlsIndexedInput input, CancellationToken cancellationToken,
             IReadOnlyDictionary<string, string>? metadata = null) =>
-            PlanPacketsAsync(input.Container, input.Allocator, cancellationToken, metadata);
+            input switch
+            {
+                HlsCueInput cues => Task.FromResult(cues.Plan),
+                HlsPacketInput packets => PlanPacketsAsync(packets.Container, input.Allocator, cancellationToken, metadata),
+                _ => throw new ArgumentOutOfRangeException(nameof(input)),
+            };
 
         internal static async Task<HlsVideoPlan> PlanPacketsAsync(IIndexedPacketTimingReader container,
             MediaBufferAllocator allocator, CancellationToken cancellationToken, IReadOnlyDictionary<string, string>? metadata = null)
@@ -125,6 +142,20 @@ namespace Cotton.Server.Services
         {
             input.Source.BeginStreaming();
             MediaTimeRange interval = rendition.Segments[segmentIndex];
+            if (input is HlsCueInput cues)
+            {
+                IReadOnlyList<MediaTimeRange> windows = cues.Plan.Renditions[0].Segments;
+                if (!rendition.ResetTransport || windows.Count != rendition.Segments.Count || windows[segmentIndex] != interval)
+                {
+                    throw new InvalidDataException("The video cue schedule has changed.");
+                }
+                return await cues.WriteSegmentAsync(segmentIndex, cancellationToken);
+            }
+            if (input is not HlsPacketInput packets || rendition.ResetTransport)
+            {
+                throw new InvalidDataException("The video packet index does not match the playlist.");
+            }
+
             List<MediaTrackRequest> tracks = [];
             int audioBitRate;
             if (rendition.Rendition == HlsRendition.Original)
@@ -145,7 +176,7 @@ namespace Cotton.Server.Services
             }
 
             using HlsSegmentBuffer output = new();
-            await Engine.ProcessIndexedAsync(input.Session, output, "mpegts", tracks, input.Allocator,
+            await Engine.ProcessIndexedAsync(packets.Session, output, "mpegts", tracks, input.Allocator,
                 new MediaProcessingOptions { Selection = interval }, cancellationToken);
             return output.ToArray();
         }

@@ -17,18 +17,21 @@ namespace Cotton.Server.Services
 {
     internal static class HlsCopyPlan
     {
-        public static bool CanCopyAudio(IIndexedPacketTimingReader reader, EncodedStreamInfo audio)
+        public static bool CanCopyAudio(IIndexedPacketTimingReader reader, EncodedStreamInfo audio) =>
+            CanCopyAudio(audio)
+            && (reader is IIndexedDecodeTimingReader || reader.GetPacketTiming(audio.StreamIndex, 0).DecodeTime.HasValue)
+            && (reader as IContainerPresentationReader)?.GetPresentationRange(audio.StreamIndex) is null;
+
+        public static bool CanCopyAudio(EncodedStreamInfo audio)
         {
             if (audio.CodecId != "aac" || (audio.Format != StreamFormats.Aac && audio.Format != StreamFormats.AacAdts))
             {
                 return false;
             }
-            return new AacStreamMetadataReader().Read(audio) is AudioStreamMetadata { CodecProfile.Name: "LC", ChannelCount: 1 or 2 }
-                && (reader is IIndexedDecodeTimingReader || reader.GetPacketTiming(audio.StreamIndex, 0).DecodeTime.HasValue)
-                && (reader as IContainerPresentationReader)?.GetPresentationRange(audio.StreamIndex) is null;
+            return new AacStreamMetadataReader().Read(audio) is AudioStreamMetadata { CodecProfile.Name: "LC", ChannelCount: 1 or 2 };
         }
 
-        private static bool CanCopyVideo(EncodedStreamInfo video) =>
+        public static bool CanCopyVideo(EncodedStreamInfo video) =>
             video.CodecId == "h264" && (video.Format == StreamFormats.Avc || video.Format == StreamFormats.AvcAnnexBAccessUnit)
             && new H264StreamMetadataReader().Read(video) is VideoStreamMetadata metadata
             && metadata.Configurations.All(config => config is H264SequenceMetadata
