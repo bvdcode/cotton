@@ -109,7 +109,7 @@ namespace Cotton.Server.Handlers.Auth.Oidc
             }
             else
             {
-                if (challenge.BeginIfRequired(user, AuthType.OpenIdConnect, loginState.TrustDevice, loginState.ReturnUrl))
+                if (await challenge.BeginIfRequiredAsync(user, AuthType.OpenIdConnect, loginState.TrustDevice, loginState.ReturnUrl, ct))
                 {
                     return "/login/factor";
                 }

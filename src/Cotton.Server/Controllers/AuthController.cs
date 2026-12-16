@@ -91,7 +91,7 @@ namespace Cotton.Server.Controllers
         {
             await mediator.Send(new LogoutSessionRequest(ResolveRefreshToken(refreshToken)),
                 HttpContext.RequestAborted);
-            pendingSignIn.Cancel();
+            await pendingSignIn.CancelAsync(HttpContext.RequestAborted);
             Response.Cookies.Delete(AuthConstants.RefreshTokenCookie);
             Response.Cookies.Delete(AuthConstants.AccessTokenCookie);
             return Ok();

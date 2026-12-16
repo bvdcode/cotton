@@ -21,6 +21,7 @@ namespace Cotton.Server.Handlers.Auth
     {
         public async Task<ActionResult<AuthSessionResponseDto>> Handle(CompleteFactorSignInRequest request, CancellationToken ct)
         {
+            await using IAsyncDisposable? lease = await challenge.EnterCompletionAsync(ct);
             (PendingFactorSignIn pending, User user) = await challenge.ReadAsync(ct);
             string[]? codes = null;
             if (user.IsTotpEnabled)
@@ -42,7 +43,7 @@ namespace Cotton.Server.Handlers.Auth
                 codes = result.RecoveryCodes;
             }
 
-            challenge.Finish(pending);
+            challenge.Finish();
             AuthSessionResponseDto session = await issuer.SignInAsync(user, pending.TrustDevice, AuthType.TimeBasedOneTimePassword, ct);
             session.RecoveryCodes = codes;
             return session;

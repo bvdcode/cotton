@@ -18,9 +18,10 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
     {
         public async Task<AuthSessionResponseDto> Handle(CompleteFirstPasskeySignInRequest request, CancellationToken ct)
         {
+            await using IAsyncDisposable? lease = await challenge.EnterCompletionAsync(ct);
             (PendingFactorSignIn pending, User user) = await challenge.ReadAsync(ct);
             PasskeyCredentialDto key = await mediator.Send(new FinishPasskeyRegistrationRequest(user.Id, request.Credential, FirstFactorOnly: true), ct);
-            challenge.Finish(pending);
+            challenge.Finish();
             AuthSessionResponseDto session = await issuer.SignInAsync(user, pending.TrustDevice, AuthType.Passkey, ct);
             session.RecoveryCodes = key.RecoveryCodes;
             return session;

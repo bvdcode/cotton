@@ -58,6 +58,9 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
             UserPasskeyCredential? credential = await _dbContext.UserPasskeyCredentials
                 .Include(x => x.User)
                 .FirstOrDefaultAsync(x => x.CredentialId == credentialId, ct);
+            await using IAsyncDisposable? lease = command.CompletePendingSignIn
+                ? await challenge.EnterCompletionAsync(ct)
+                : null;
             PendingFactorSignIn? pending = null;
             if (command.CompletePendingSignIn)
             {
@@ -96,7 +99,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
 
             if (pending is not null)
             {
-                challenge.Finish(pending);
+                challenge.Finish();
             }
             return await _sessionIssuer.SignInAsync(credential.User, pending?.TrustDevice ?? request.TrustDevice, AuthType.Passkey, ct);
         }

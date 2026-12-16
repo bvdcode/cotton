@@ -5,6 +5,7 @@ using Cotton.Database;
 using Cotton.Database.Models;
 using Cotton.Database.Models.Enums;
 using Cotton.Server.Providers;
+using Cotton.Server.Services;
 using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Models.Enums;
@@ -17,13 +18,15 @@ namespace Cotton.Server.Auth
     public class SignInFactorChallenge(SettingsProvider settings, IHttpContextAccessor accessor, IMemoryCache cache,
         CottonDbContext database, IDatabaseIntegrityVerifier integrity)
     {
+        private static readonly KeyedAsyncGate<string> Operations = new(StringComparer.Ordinal);
         private const string CookieName = "__Host-Cotton.Factor";
         private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
         private HttpContext Context => accessor.HttpContext ?? throw new InvalidOperationException("A sign-in request is required.");
 
-        public bool BeginIfRequired(User user, AuthType method, bool trustDevice, string returnUrl)
+        public async Task<bool> BeginIfRequiredAsync(User user, AuthType method, bool trustDevice, string returnUrl,
+            CancellationToken ct)
         {
-            Cancel();
+            await CancelAsync(ct);
             AuthenticationPolicy policy = settings.GetServerSettings().AuthenticationPolicy;
             bool recovery = method == AuthType.OpenIdConnect && returnUrl == "/login/recover";
             if (!recovery && (policy == AuthenticationPolicy.Optional
@@ -56,27 +59,28 @@ namespace Cotton.Server.Auth
             return (pending, user);
         }
 
-        internal void Finish(PendingFactorSignIn pending)
-        {
-            if (!pending.TryFinish())
-            {
-                throw new BadRequestException("Sign-in already completed.");
-            }
-            Cancel();
-        }
-
-        public void Cancel()
+        internal async ValueTask<IAsyncDisposable?> EnterCompletionAsync(CancellationToken ct)
         {
             if (Context.Request.Cookies[CookieName] is not string id)
             {
-                return;
+                return null;
             }
-            if (cache.TryGetValue((typeof(PendingFactorSignIn), id), out PendingFactorSignIn? cancelled))
+            return await Operations.EnterAsync(id, ct);
+        }
+
+        public async Task CancelAsync(CancellationToken ct)
+        {
+            await using IAsyncDisposable? lease = await EnterCompletionAsync(ct);
+            Finish();
+        }
+
+        internal void Finish()
+        {
+            if (Context.Request.Cookies[CookieName] is string id)
             {
-                cancelled?.TryFinish();
                 cache.Remove((typeof(PendingFactorSignIn), id));
+                Context.Response.Cookies.Delete(CookieName, new CookieOptions { Path = "/", Secure = true });
             }
-            Context.Response.Cookies.Delete(CookieName, new CookieOptions { Path = "/", Secure = true });
         }
     }
 }

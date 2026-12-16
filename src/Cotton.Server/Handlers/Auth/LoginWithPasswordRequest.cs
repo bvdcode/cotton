@@ -53,7 +53,7 @@ namespace Cotton.Server.Handlers.Auth
 
             if (string.IsNullOrWhiteSpace(credentials.TwoFactorCode) || !user.IsTotpEnabled)
             {
-                if (challenge.BeginIfRequired(user, AuthType.Credentials, credentials.TrustDevice, "/"))
+                if (await challenge.BeginIfRequiredAsync(user, AuthType.Credentials, credentials.TrustDevice, "/", cancellationToken))
                 {
                     return new ApiProblemResult(403, "Complete two-factor authentication.", "sign_in_factor_required");
                 }

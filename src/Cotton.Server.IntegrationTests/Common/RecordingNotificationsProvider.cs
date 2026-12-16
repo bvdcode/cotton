@@ -13,6 +13,8 @@ namespace Cotton.Server.IntegrationTests.Common
 
         public bool ThrowOnEmail { get; set; }
 
+        public Func<Task<bool>>? OnSendEmailAsync { get; set; }
+
         public List<(Guid UserId, NotificationPriority Priority, Dictionary<string, string>? Metadata)> Notifications { get; } = [];
 
         public List<(
@@ -40,7 +42,7 @@ namespace Cotton.Server.IntegrationTests.Common
                 new Dictionary<string, string>(parameters, StringComparer.OrdinalIgnoreCase),
                 serverBaseUrl,
                 recipientEmail));
-            return Task.FromResult(true);
+            return OnSendEmailAsync?.Invoke() ?? Task.FromResult(true);
         }
 
         public Task SendSmtpTestEmailAsync(Guid userId, string serverBaseUrl)

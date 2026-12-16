@@ -3,9 +3,5 @@
 
 namespace Cotton.Server.Auth
 {
-    internal record PendingFactorSignIn(Guid UserId, string PasswordHash, bool TrustDevice, string ReturnUrl)
-    {
-        private int _finished;
-        public bool TryFinish() => Interlocked.Exchange(ref _finished, 1) == 0;
-    }
+    internal record PendingFactorSignIn(Guid UserId, string PasswordHash, bool TrustDevice, string ReturnUrl);
 }

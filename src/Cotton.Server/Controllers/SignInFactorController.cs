@@ -62,9 +62,9 @@ namespace Cotton.Server.Controllers
             mediator.Send(new FinishPasskeySignInRequest(credential, CompletePendingSignIn: true), ct);
 
         [HttpDelete]
-        public IActionResult Cancel()
+        public async Task<IActionResult> Cancel(CancellationToken ct)
         {
-            challenge.Cancel();
+            await challenge.CancelAsync(ct);
             return NoContent();
         }
 
