@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Chip, Tooltip } from "@mui/material";
 import type HlsInstance from "hls.js";
+import type { LoadPolicy } from "hls.js";
 import hlsScriptUrl from "hls.js/dist/hls.min.js?url";
 import { darkTheme } from "../../theme";
 
@@ -26,6 +27,21 @@ interface HlsVideoSlideProps {
 }
 
 let hlsLoadPromise: Promise<HlsConstructor> | null = null;
+
+function withPreparationTime(
+  policy: LoadPolicy,
+  segmentTimeout: number,
+): LoadPolicy {
+  const timeout = Math.max(policy.default.maxLoadTimeMs, segmentTimeout);
+  return {
+    ...policy,
+    default: {
+      ...policy.default,
+      maxTimeToFirstByteMs: timeout,
+      maxLoadTimeMs: timeout,
+    },
+  };
+}
 
 function loadHls(): Promise<HlsConstructor> {
   if (window.Hls) {
@@ -136,16 +152,14 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
         return;
       }
 
-      const { fragLoadPolicy } = Hls.DefaultConfig;
+      const { manifestLoadPolicy, playlistLoadPolicy, fragLoadPolicy } =
+        Hls.DefaultConfig;
+      const timeout = fragLoadPolicy.default.maxLoadTimeMs;
       const hls = new Hls({
         autoStartLoad: false,
-        fragLoadPolicy: {
-          ...fragLoadPolicy,
-          default: {
-            ...fragLoadPolicy.default,
-            maxTimeToFirstByteMs: fragLoadPolicy.default.maxLoadTimeMs,
-          },
-        },
+        manifestLoadPolicy: withPreparationTime(manifestLoadPolicy, timeout),
+        playlistLoadPolicy: withPreparationTime(playlistLoadPolicy, timeout),
+        fragLoadPolicy: withPreparationTime(fragLoadPolicy, timeout),
       });
       hlsInstance = hls;
 
