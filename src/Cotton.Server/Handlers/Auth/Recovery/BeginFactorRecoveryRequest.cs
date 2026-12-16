@@ -24,11 +24,15 @@ namespace Cotton.Server.Handlers.Auth.Recovery
         public async Task<ActionResult<FactorRecoverySetup>> Handle(BeginFactorRecoveryRequest request, CancellationToken ct)
         {
             string login = request.Credentials.Username.Trim();
-            User? user = await db.Users.SingleOrDefaultAsync(item => item.Username == login || item.Email == login, ct);
-            if (user is null)
+            List<User> matches = await db.Users
+                .Where(item => item.Username == login || item.Email == login)
+                .Take(2)
+                .ToListAsync(ct);
+            if (matches.Count != 1)
             {
                 return InvalidProof();
             }
+            User user = matches[0];
             integrity.RequireValid(db, user, "auth.factor-recovery");
             if (string.IsNullOrEmpty(user.PasswordPhc) || !hasher.Verify(request.Credentials.Password, user.PasswordPhc))
             {

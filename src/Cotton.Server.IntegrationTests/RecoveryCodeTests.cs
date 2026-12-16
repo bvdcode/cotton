@@ -13,6 +13,33 @@ namespace Cotton.Server.IntegrationTests
         private const string Codes = "/api/v1/auth/recovery-codes";
 
         [Test]
+        public async Task Recovery_AmbiguousEmailRejectsProof_AndUniqueUsernameStillWorks()
+        {
+            AuthSessionResponseDto session = await LoginAsync("alice", "oldpassword");
+            _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+            (_, string[] codes) = await EnrollAsync();
+            const string email = "shared@example.test";
+            await using (AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope())
+            {
+                CottonDbContext db = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
+                User user = await db.Users.SingleAsync(item => item.Id == session.User.Id);
+                user.Email = email;
+                await db.SaveChangesAsync();
+            }
+            using HttpResponseMessage other = await _client.PostAsJsonAsync("/api/v1/users",
+                new { username = "other", email, password = "DifferentPass_123", role = UserRole.User });
+            other.EnsureSuccessStatusCode();
+            _client.DefaultRequestHeaders.Authorization = null;
+
+            using HttpResponseMessage ambiguous = await _client.PostAsJsonAsync(Codes + "/setup",
+                new { username = email, password = "oldpassword", recoveryCode = codes[0] });
+            Assert.That(ambiguous.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(await ambiguous.Content.ReadAsStringAsync(), Does.Contain("invalid_recovery_proof"));
+            using HttpResponseMessage unique = await BeginAsync(codes[0]);
+            unique.EnsureSuccessStatusCode();
+        }
+
+        [Test]
         public async Task Recovery_RequiresPrimaryProofAndConsumesOneCodeAfterNewFactorConfirmation()
         {
             AuthSessionResponseDto session = await LoginAsync("alice", "oldpassword");
