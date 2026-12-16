@@ -39,36 +39,42 @@ namespace Cotton.Server.Services
         internal async Task<HlsIndexedInput> OpenInputAsync(HlsByteSource source, CancellationToken cancellationToken)
         {
             MediaBufferAllocator allocator = new(BufferBudgetBytes);
-            IIndexedPacketTimingReader? index = null;
+            ContainerSession? session = null;
             try
             {
-                index = await MediaDecoderRegistry.OpenIndexedSourceAsync(source, allocator, cancellationToken);
-                return new HlsIndexedInput(source, index, allocator);
+                IContainerReaderFactory reader = await MediaDecoderRegistry.IdentifyContainerAsync(source, cancellationToken);
+                HlsContainerFactory factory = new(reader);
+                MediaEngine opener = new MediaEngineBuilder().AddContainer(factory).Build();
+                session = await opener.OpenContainerAsync(source, allocator, new MediaOpenOptions(), cancellationToken);
+                return new HlsIndexedInput(source, session, factory.Index!, allocator);
             }
             finally
             {
-                if (index is null)
+                if (session is null)
                 {
                     await source.DisposeAsync();
                 }
             }
         }
 
-        internal async Task<HlsVideoPlan> PlanAsync(HlsIndexedInput input, CancellationToken cancellationToken,
-            IReadOnlyDictionary<string, string>? metadata = null)
+        internal Task<HlsVideoPlan> PlanAsync(HlsIndexedInput input, CancellationToken cancellationToken,
+            IReadOnlyDictionary<string, string>? metadata = null) =>
+            PlanPacketsAsync(input.Container, input.Allocator, cancellationToken, metadata);
+
+        internal static async Task<HlsVideoPlan> PlanPacketsAsync(IIndexedPacketTimingReader container,
+            MediaBufferAllocator allocator, CancellationToken cancellationToken, IReadOnlyDictionary<string, string>? metadata = null)
         {
-            IIndexedPacketTimingReader container = input.Container;
             EncodedStreamInfo video = container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video)
                 ?? throw new NotSupportedException("The container has no video track.");
-            using VideoSegmentPlan segments = VideoSegmentPlanner.Create(container, video.StreamIndex, TargetDuration, input.Allocator, cancellationToken);
+            using VideoSegmentPlan segments = VideoSegmentPlanner.Create(container, video.StreamIndex, TargetDuration, allocator, cancellationToken);
             if (segments.Count == 0)
             {
                 throw new InvalidDataException("The video track contains no playable segments.");
             }
 
-            (int StreamIndex, AudioFormat? Format)? audio = await PlanAudioAsync(input, cancellationToken);
+            (int StreamIndex, AudioFormat? Format)? audio = await PlanAudioAsync(container, allocator, cancellationToken);
             HlsRenditionPlan? original = await HlsCopyPlan.TryCreateAsync(
-                container, video, audio, segments, input.Allocator, cancellationToken);
+                container, video, audio, segments, allocator, cancellationToken);
             IReadOnlyList<HlsRenditionPlan> renditions;
             if (original is not null)
             {
@@ -95,9 +101,8 @@ namespace Cotton.Server.Services
         }
 
         private static async Task<(int StreamIndex, AudioFormat? Format)?> PlanAudioAsync(
-            HlsIndexedInput input, CancellationToken cancellationToken)
+            IIndexedPacketTimingReader container, MediaBufferAllocator allocator, CancellationToken cancellationToken)
         {
-            IIndexedPacketTimingReader container = input.Container;
             EncodedStreamInfo? audio = container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Audio);
             if (audio is null || container.GetPacketCount(audio.StreamIndex) == 0)
             {
@@ -108,7 +113,7 @@ namespace Cotton.Server.Services
                 return (audio.StreamIndex, null);
             }
 
-            await using AudioSession session = Engine.OpenAudio(new BorrowedContainerReader(container), input.Allocator,
+            await using AudioSession session = Engine.OpenAudio(new BorrowedContainerReader(container), allocator,
                 audio.StreamIndex, cancellationToken: cancellationToken);
             using AudioFrame first = await session.ReadFrameAsync(cancellationToken)
                 ?? throw new InvalidDataException("The audio track contains no decoded samples.");
@@ -140,10 +145,8 @@ namespace Cotton.Server.Services
             }
 
             using HlsSegmentBuffer output = new();
-            await using MediaProcessingSession session = await Engine.OpenProcessingAsync(input.Container, tracks,
-                input.Allocator, new MediaProcessingOptions { Selection = interval }, cancellationToken);
-            await using IContainerWriter writer = Engine.CreateContainerWriter("mpegts", output, session.Streams, input.Allocator);
-            await session.WriteAsync(writer, cancellationToken);
+            await Engine.ProcessIndexedAsync(input.Session, output, "mpegts", tracks, input.Allocator,
+                new MediaProcessingOptions { Selection = interval }, cancellationToken);
             return output.ToArray();
         }
 

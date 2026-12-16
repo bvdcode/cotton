@@ -35,7 +35,6 @@ using Mediana.Containers.Mp4;
 using Mediana.Containers.Ogg;
 using Mediana.Containers.Wave;
 using Mediana.Core;
-using Mediana.Core.Memory;
 using Mediana.Formats.Audio;
 using Mediana.Formats.Video;
 using Mediana.IO;
@@ -75,8 +74,7 @@ namespace Cotton.Previews
             new FlacReaderFactory(), new AdtsReaderFactory(), new Ac3ReaderFactory(),
         ];
 
-        public static async ValueTask<IIndexedPacketTimingReader> OpenIndexedSourceAsync(IRandomAccessByteSource source,
-            MediaBufferAllocator allocator, CancellationToken cancellationToken)
+        public static async ValueTask<IContainerReaderFactory> IdentifyContainerAsync(IRandomAccessByteSource source, CancellationToken cancellationToken)
         {
             int maximum = Containers.Max(factory => factory.ProbeLength);
             byte[] prefix = new byte[(int)Math.Min(maximum, source.Length ?? maximum)];
@@ -86,13 +84,7 @@ namespace Cotton.Previews
             {
                 throw new NotSupportedException("HLS requires one matching container reader.");
             }
-            IContainerReader reader = await matches[0].OpenAsync(source, allocator, cancellationToken);
-            if (reader is IIndexedPacketTimingReader index)
-            {
-                return index;
-            }
-            await reader.DisposeAsync();
-            throw new NotSupportedException("HLS requires indexed packet timing.");
+            return matches[0];
         }
 
         public static MediaEngineBuilder CreateBuilder()
