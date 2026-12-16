@@ -56,16 +56,14 @@ namespace Cotton.Server.Services
                     Planning = new() { TargetDuration = VideoTranscoder.TargetDuration },
                 };
                 HlsDeferredVodPlan schedule = HlsVodPlanner.CreateDeferred(cues, allocator, options, token);
-                MpegTsSizeEstimate first = await schedule.EstimateSizeAsync(0, token);
-                if (first.MaximumBytes is not long maximumBytes || maximumBytes > HlsSegmentBuffer.MaximumBytes)
+                if (await GetPeakBandwidthAsync(schedule, HlsSegmentBuffer.MaximumBytes, token) is not int peak)
                 {
                     return null;
                 }
 
                 MediaTimeRange[] windows = schedule.Windows.Select(w => new MediaTimeRange(w.Start, w.End)).ToArray();
                 double seconds = HlsManifestBuilder.Seconds(new(windows[0].Start, windows[^1].End));
-                int bandwidth = Math.Max(HlsCopyBudget.Bandwidth(source.Length!.Value, seconds),
-                    HlsCopyBudget.Bandwidth(maximumBytes, HlsManifestBuilder.Seconds(windows[0])));
+                int bandwidth = Math.Max(HlsCopyBudget.Bandwidth(source.Length!.Value, seconds), peak);
                 HlsRenditionPlan original = new(HlsRendition.Original, "Original", bandwidth, windows, ResetTransport: true);
                 HlsVideoPlan plan = new(cues.VideoStreamIndex,
                     audio is null ? null : (audio.StreamIndex, encoding?.InputFormat), [original]);
@@ -85,6 +83,30 @@ namespace Cotton.Server.Services
                     await cues.DisposeAsync();
                 }
             }
+        }
+
+        internal static async ValueTask<int?> GetPeakBandwidthAsync(HlsDeferredVodPlan schedule, long maximumBytes,
+            CancellationToken token)
+        {
+            int peak = 0;
+            foreach (HlsCueSizeEstimate estimate in schedule.EstimateSizesFromCues(token))
+            {
+                long? size = estimate.EstimatedMaximumBytes;
+                if (estimate.Number == 0 || estimate.MayExceed(maximumBytes))
+                {
+                    MpegTsSizeEstimate verified = await schedule.EstimateSizeAsync(estimate.Number, token);
+                    size = verified.MaximumBytes;
+                }
+                if (size is not long bytes || bytes > maximumBytes)
+                {
+                    return null;
+                }
+
+                HlsVideoWindow window = schedule.Windows[estimate.Number];
+                double seconds = HlsManifestBuilder.Seconds(new(window.Start, window.End));
+                peak = Math.Max(peak, HlsCopyBudget.Bandwidth(bytes, seconds));
+            }
+            return peak;
         }
 
         private static async Task<HlsAacEncoding> PrepareAudioAsync(IContainerCueIndex cues, EncodedStreamInfo audio,

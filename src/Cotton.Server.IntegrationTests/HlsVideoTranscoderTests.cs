@@ -6,11 +6,14 @@ using Cotton.Previews.Tests.TestInfrastructure;
 using Cotton.Server.Services;
 using Mediana;
 using Mediana.Containers;
+using Mediana.Containers.Matroska;
 using Mediana.Containers.MpegTs;
 using Mediana.Core;
+using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.IO;
+using Mediana.Streaming.Hls;
 
 namespace Cotton.Server.IntegrationTests
 {
@@ -80,6 +83,29 @@ namespace Cotton.Server.IntegrationTests
 
             Assert.That(reader.InspectedLaterPacket, Is.True);
             Assert.That(result, Is.Null);
+        }
+
+        [Test]
+        public async Task Original_ChecksLaterCueSegmentsAndVerifiesProjectedOverruns()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-avc-burst.mkv");
+            CancellationToken token = TestContext.CurrentContext.CancellationToken;
+            await using HlsByteSource source = new(File.OpenRead(path));
+            MediaBufferAllocator allocator = new(HlsSegmentBuffer.MaximumBytes);
+            await using IContainerCueIndex cues = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0, cancellationToken: token);
+            HlsDeferredVodPlan schedule = HlsVodPlanner.CreateDeferred(cues, allocator, new()
+            {
+                VideoMode = HlsTrackMode.Copy,
+                Planning = new() { TargetDuration = VideoTranscoder.TargetDuration },
+            }, token);
+            long first = (await schedule.EstimateSizeAsync(0, token)).MaximumBytes!.Value;
+            long second = (await schedule.EstimateSizeAsync(1, token)).MaximumBytes!.Value;
+            Assert.That(second, Is.GreaterThan(first));
+            Assert.That(schedule.EstimateSizeFromCues(1).MayExceed(second), Is.True);
+
+            Assert.That(await HlsCueInput.GetPeakBandwidthAsync(schedule, second - 1, token), Is.Null);
+            Assert.That(await HlsCueInput.GetPeakBandwidthAsync(schedule, second, token),
+                Is.EqualTo(HlsCopyBudget.Bandwidth(second, HlsManifestBuilder.SegmentDurationSeconds)));
         }
 
         private const int NearLimit = (int)(HlsSegmentBuffer.MaximumBytes * 184L / 188) - 256 * 1024;
