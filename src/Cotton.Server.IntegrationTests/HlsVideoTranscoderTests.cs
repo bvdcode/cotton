@@ -121,10 +121,11 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(plan.ResolveRendition("high") is not null, Is.EqualTo(!expectOriginal));
         }
 
-        [Test]
-        public async Task Original_CopiesVideoAndConvertsMp2ToAac()
+        [TestCase("hls-avc-mp2.mkv")]
+        [TestCase("hls-avc-mp2-44100.mkv")]
+        public async Task Original_CopiesVideoAndConvertsMp2ToAacThroughLastPacket(string filename)
         {
-            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-avc-mp2.mkv");
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", filename);
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
             VideoTranscoder transcoder = new();
             await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token);
@@ -133,7 +134,7 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(rendition.Rendition, Is.EqualTo(HlsRendition.Original));
             Assert.That(plan.Audio is { Format: not null }, Is.True);
 
-            byte[] segment = await transcoder.TranscodeSegmentAsync(input, plan, rendition, 0, token);
+            byte[] segment = await transcoder.TranscodeSegmentAsync(input, plan, rendition, rendition.Segments.Count - 1, token);
             await using RandomAccessStreamByteSource output = new(new MemoryStream(segment, writable: false));
             await using IContainerReader container = await new MpegTsReaderFactory().OpenAsync(output, input.Allocator, token);
             Assert.That(container.Streams.Single(track => track.Kind == MediaKind.Audio).CodecId, Is.EqualTo("aac"));
