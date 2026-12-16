@@ -1201,6 +1201,10 @@
           "withoutDevice": "Two-factor authentication has been enabled for your account from {{location}} ({{ip}}). Your account is now more secure."
         }
       },
+      "otpRecovered": {
+        "title": "Authenticator updated",
+        "content": "A recovery code was used to set up a new authenticator for your account. If this wasn't you, contact your administrator immediately."
+      },
       "totpFailedAttempt": {
         "title": "Invalid authentication code",
         "content": {

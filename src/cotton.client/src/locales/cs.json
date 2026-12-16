@@ -1405,6 +1405,10 @@
           "withoutDevice": "Dvoufaktorové ověření vašeho účtu bylo zapnuto z {{location}} ({{ip}}). Účet je nyní lépe zabezpečený."
         }
       },
+      "otpRecovered": {
+        "title": "Ověřovací aplikace byla aktualizována",
+        "content": "K nastavení nové ověřovací aplikace pro váš účet byl použit kód pro obnovení. Pokud jste to nebyli vy, ihned kontaktujte správce."
+      },
       "totpFailedAttempt": {
         "title": "Neplatný ověřovací kód",
         "content": {

@@ -1404,6 +1404,10 @@
           "withoutDevice": "L’authentification à deux facteurs a été activée pour votre compte depuis {{location}} ({{ip}}). Votre compte est maintenant mieux sécurisé."
         }
       },
+      "otpRecovered": {
+        "title": "Application d’authentification mise à jour",
+        "content": "Un code de récupération a servi à configurer une nouvelle application d’authentification pour votre compte. Si vous n’êtes pas à l’origine de cette action, contactez immédiatement votre administrateur."
+      },
       "totpFailedAttempt": {
         "title": "Code d’authentification invalide",
         "content": {

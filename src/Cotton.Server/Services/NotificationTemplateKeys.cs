@@ -21,6 +21,9 @@ namespace Cotton.Server.Services
         public const string OtpEnabledWithDeviceContent = "notifications:server.otpEnabled.content.withDevice";
         public const string OtpEnabledWithoutDeviceContent = "notifications:server.otpEnabled.content.withoutDevice";
 
+        public const string OtpRecoveredTitle = "notifications:server.otpRecovered.title";
+        public const string OtpRecoveredContent = "notifications:server.otpRecovered.content";
+
         public const string TotpFailedAttemptTitle = "notifications:server.totpFailedAttempt.title";
         public const string TotpFailedAttemptWithDeviceContent = "notifications:server.totpFailedAttempt.content.withDevice";
         public const string TotpFailedAttemptWithoutDeviceContent = "notifications:server.totpFailedAttempt.content.withoutDevice";

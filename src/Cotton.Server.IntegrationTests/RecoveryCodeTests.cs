@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Email;
+using Cotton.Localization;
 using Cotton.Server.Auth;
 using Cotton.Server.Models;
 using Microsoft.Extensions.Caching.Memory;
@@ -74,6 +76,31 @@ namespace Cotton.Server.IntegrationTests
             next.EnsureSuccessStatusCode();
         }
 
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        public async Task Recovery_DeliveryFailureDoesNotUndoConfirmationOrBlockOtherChannel(bool failNotification, bool failEmail)
+        {
+            AuthSessionResponseDto session = await LoginAsync("alice", "oldpassword");
+            _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+            (_, string[] codes) = await EnrollAsync();
+            _client.DefaultRequestHeaders.Authorization = null;
+            using HttpResponseMessage recovery = await BeginAsync(codes[0]);
+            recovery.EnsureSuccessStatusCode();
+            FactorRecoverySetup setup = (await recovery.Content.ReadFromJsonAsync<FactorRecoverySetup>())!;
+            RecordingNotificationsProvider notifications = _notifications!;
+            notifications.Emails.Clear();
+            notifications.Notifications.Clear();
+            notifications.ThrowOnNotification = failNotification;
+            notifications.ThrowOnEmail = failEmail;
+
+            string otp = new Totp(Base32Encoding.ToBytes(setup.Setup.SecretBase32)).ComputeTotp();
+            using HttpResponseMessage confirmed = await FinishAsync(setup.Ticket, otp);
+
+            Assert.That(confirmed.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            Assert.That(notifications.Notifications, Has.Count.EqualTo(failNotification ? 0 : 1));
+            Assert.That(notifications.Emails, Has.Count.EqualTo(failEmail ? 0 : 1));
+        }
+
         [Test]
         public async Task Recovery_RequiresPrimaryProofAndConsumesOneCodeAfterNewFactorConfirmation()
         {
@@ -101,10 +128,25 @@ namespace Cotton.Server.IntegrationTests
             valid.EnsureSuccessStatusCode();
             FactorRecoverySetup setup = (await valid.Content.ReadFromJsonAsync<FactorRecoverySetup>())!;
             string otp = new Totp(Base32Encoding.ToBytes(setup.Setup.SecretBase32)).ComputeTotp();
+            RecordingNotificationsProvider notifications = _notifications!;
+            notifications.Emails.Clear();
+            notifications.Notifications.Clear();
             using HttpResponseMessage invalid = await FinishAsync(setup.Ticket, "abc");
             Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(notifications.Emails, Is.Empty);
+            Assert.That(notifications.Notifications, Is.Empty);
             HttpResponseMessage[] results = await Task.WhenAll(FinishAsync(setup.Ticket, otp), FinishAsync(setup.Ticket, otp));
             Assert.That(results.Select(result => result.StatusCode), Is.EquivalentTo(new[] { HttpStatusCode.NoContent, HttpStatusCode.Conflict }));
+            var (owner, priority, metadata) = notifications.Notifications.Single();
+            var (recipient, template, parameters, _, _) = notifications.Emails.Single();
+            Assert.That(owner, Is.EqualTo(session.User.Id));
+            Assert.That(priority, Is.EqualTo(NotificationPriority.High));
+            Assert.That(metadata![NotificationTemplateMetadata.TitleKey], Is.EqualTo(NotificationTemplateKeys.OtpRecoveredTitle));
+            Assert.That(metadata[NotificationTemplateMetadata.ContentKey], Is.EqualTo(NotificationTemplateKeys.OtpRecoveredContent));
+            Assert.That(recipient, Is.EqualTo(owner));
+            Assert.That(template, Is.EqualTo(EmailTemplate.SecurityAlert));
+            Assert.That(parameters[EmailTemplateParameterNames.SecurityTitle], Is.EqualTo(NotificationTemplates.OtpRecoveredTitle));
+            Assert.That(parameters[EmailTemplateParameterNames.SecurityContent], Is.EqualTo(NotificationTemplates.OtpRecoveredContent));
             Assert.That((await BeginAsync(batch[0])).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
 
             using HttpResponseMessage after = await _client.PostAsJsonAsync(Login, new { username = "alice", password = "oldpassword", twoFactorCode = otp });

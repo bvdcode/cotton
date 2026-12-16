@@ -1406,6 +1406,10 @@
           "withoutDevice": "L’autenticazione a due fattori è stata attivata per il tuo account da {{location}} ({{ip}}). Ora l’account è più sicuro."
         }
       },
+      "otpRecovered": {
+        "title": "App di autenticazione aggiornata",
+        "content": "È stato usato un codice di recupero per configurare una nuova app di autenticazione per il tuo account. Se non sei stato tu, contatta subito il tuo amministratore."
+      },
       "totpFailedAttempt": {
         "title": "Codice di autenticazione non valido",
         "content": {

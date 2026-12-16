@@ -1408,6 +1408,10 @@
           "withoutDevice": "Uwierzytelnianie dwuskładnikowe zostało włączone dla Twojego konta z {{location}} ({{ip}}). Konto jest teraz lepiej zabezpieczone."
         }
       },
+      "otpRecovered": {
+        "title": "Zaktualizowano aplikację uwierzytelniającą",
+        "content": "Użyto kodu odzyskiwania do skonfigurowania nowej aplikacji uwierzytelniającej dla Twojego konta. Jeśli to nie Ty, natychmiast skontaktuj się z administratorem."
+      },
       "totpFailedAttempt": {
         "title": "Nieprawidłowy kod uwierzytelniania",
         "content": {

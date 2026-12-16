@@ -1413,6 +1413,10 @@
           "withoutDevice": "你的账户双重身份验证已从 {{city}}、{{region}}、{{country}}（{{ip}}）启用。账户现在更安全。"
         }
       },
+      "otpRecovered": {
+        "title": "身份验证器已更新",
+        "content": "有人使用恢复代码为你的账户设置了新的身份验证器。如果这不是你本人操作，请立即联系管理员。"
+      },
       "totpFailedAttempt": {
         "title": "身份验证代码无效",
         "content": {

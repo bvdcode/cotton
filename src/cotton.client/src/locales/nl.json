@@ -1405,6 +1405,10 @@
           "withoutDevice": "Tweefactorauthenticatie is ingeschakeld voor je account vanuit {{location}} ({{ip}}). Je account is nu beter beveiligd."
         }
       },
+      "otpRecovered": {
+        "title": "Authenticator-app bijgewerkt",
+        "content": "Er is een herstelcode gebruikt om een nieuwe authenticator-app in te stellen voor je account. Heb je dit niet zelf gedaan? Neem dan direct contact op met je beheerder."
+      },
       "totpFailedAttempt": {
         "title": "Ongeldige authenticatiecode",
         "content": {

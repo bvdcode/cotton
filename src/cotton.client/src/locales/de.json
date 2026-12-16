@@ -1400,6 +1400,10 @@
           "withoutDevice": "Die Zwei-Faktor-Authentifizierung wurde für dein Konto aus {{location}} ({{ip}}) aktiviert. Dein Konto ist jetzt besser geschützt."
         }
       },
+      "otpRecovered": {
+        "title": "Authenticator-App aktualisiert",
+        "content": "Mit einem Wiederherstellungscode wurde eine neue Authenticator-App für dein Konto eingerichtet. Falls du das nicht warst, wende dich sofort an deinen Administrator."
+      },
       "totpFailedAttempt": {
         "title": "Ungültiger Authentifizierungscode",
         "content": {

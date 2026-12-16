@@ -4,8 +4,11 @@
 using Cotton.Crypto;
 using Cotton.Database;
 using Cotton.Database.Models;
+using Cotton.Server.Abstractions;
+using Cotton.Server.Extensions;
 using Cotton.Server.Helpers;
 using Cotton.Server.Models.Results;
+using Cotton.Server.Providers;
 using Cotton.Server.Services;
 using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions.Mediator;
@@ -21,7 +24,8 @@ namespace Cotton.Server.Handlers.Auth.Recovery
         : IRequest<ActionResult>;
 
     public class FinishFactorRecoveryRequestHandler(CottonDbContext db, IMemoryCache cache, IStreamCipher cipher,
-        IDatabaseIntegrityVerifier integrity, TwoFactorEnrollmentCache enrollment, ILogger<FinishFactorRecoveryRequestHandler> logger)
+        IDatabaseIntegrityVerifier integrity, TwoFactorEnrollmentCache enrollment, INotificationsProvider notifications,
+        SettingsProvider settings, ILogger<FinishFactorRecoveryRequestHandler> logger)
         : IRequestHandler<FinishFactorRecoveryRequest, ActionResult>
     {
         public async Task<ActionResult> Handle(FinishFactorRecoveryRequest request, CancellationToken ct)
@@ -67,6 +71,7 @@ namespace Cotton.Server.Handlers.Auth.Recovery
 
             cache.Remove(key);
             await enrollment.InvalidateAsync(user.Id);
+            await notifications.SendOtpRecoveredAsync(settings, logger, user.Id);
             return new NoContentResult();
         }
 
