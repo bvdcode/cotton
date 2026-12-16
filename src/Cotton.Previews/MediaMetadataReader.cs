@@ -7,7 +7,6 @@ using Mediana.Core;
 using Mediana.Core.Metadata;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
-using Mediana.IO;
 using System.Globalization;
 
 namespace Cotton.Previews
@@ -29,7 +28,7 @@ namespace Cotton.Previews
             }
 
             stream.Position = 0;
-            await using RandomAccessStreamByteSource source = new(stream, leaveOpen: true);
+            await using MediaMetadataSource source = new(stream);
             MediaInfo info = await Engine.ProbeAsync(source, ProbeOptions, cancellationToken).ConfigureAwait(false);
             return Describe(info, stream.Length);
         }

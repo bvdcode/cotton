@@ -10,6 +10,37 @@ namespace Cotton.Server.IntegrationTests
     public class MetadataExtractionFailuresTests : PreviewTestBase
     {
         [Test]
+        public async Task InterruptedMediaRead_PreservesMetadataUntilRetrySucceeds()
+        {
+            Pipeline.SetBearer(await Pipeline.LoginAsync());
+            NodeDto root = await Pipeline.GetRootNodeAsync();
+            byte[] video = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "hevc.mp4"));
+            NodeFileManifestDto file = await Pipeline.UploadAndCreateFileAsync(root.Id, "retry.mp4", "video/mp4", video);
+            Dictionary<string, string> original = new()
+            {
+                ["custom.label"] = "Keep",
+                [FileContentMetadataKeys.MediaWidth] = "old"
+            };
+            await Pipeline.UpdateFileManifestAsync(file.Id, manifest => manifest.Metadata = original);
+            await using AsyncServiceScope scope = _factory!.Services.CreateAsyncScope();
+            CallbackStoragePipeline storage = new(scope.ServiceProvider.GetRequiredService<IStoragePipeline>(), attempt =>
+                attempt == 1 ? throw new EndOfStreamException("Interrupted storage read.") : Task.CompletedTask);
+            MediaFileContentMetadataExtractor extractor = new(NullLogger<MediaFileContentMetadataExtractor>.Instance);
+            ExtractFileManifestMetadataRequestHandler handler = CreateHandler(scope, extractor, storage);
+            ExtractFileManifestMetadataRequest request = new() { FileManifestId = file.FileManifestId };
+
+            await handler.Handle(request, CancellationToken.None);
+            Assert.That((await Pipeline.GetFileManifestMetadataStateAsync(file.Id)).Metadata, Is.EquivalentTo(original));
+            await handler.Handle(request, CancellationToken.None);
+
+            Dictionary<string, string> metadata = (await Pipeline.GetFileManifestMetadataStateAsync(file.Id)).Metadata!;
+            Assert.That(metadata["custom.label"], Is.EqualTo("Keep"));
+            Assert.That(metadata[FileContentMetadataKeys.MediaWidth], Is.EqualTo("96"));
+            Assert.That(FileContentMetadataDictionary.HasCurrentVersion(metadata), Is.True);
+            Assert.That(metadata, Does.Not.ContainKey(FileContentMetadataKeys.ExtractionError));
+        }
+
+        [Test]
         public async Task OversizedMp4Metadata_IsReportedAsUnavailable()
         {
             await using FileStream stream = new(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite,
@@ -128,10 +159,10 @@ namespace Cotton.Server.IntegrationTests
         }
 
         private static ExtractFileManifestMetadataRequestHandler CreateHandler(
-            AsyncServiceScope scope, IFileContentMetadataExtractor extractor)
+            AsyncServiceScope scope, IFileContentMetadataExtractor extractor, IStoragePipeline? storage = null)
         {
             return new(scope.ServiceProvider.GetRequiredService<CottonDbContext>(),
-                scope.ServiceProvider.GetRequiredService<IStoragePipeline>(),
+                storage ?? scope.ServiceProvider.GetRequiredService<IStoragePipeline>(),
                 new FileContentMetadataExtractorProvider([extractor]),
                 scope.ServiceProvider.GetRequiredService<IEventNotificationService>(),
                 NullLogger<ExtractFileManifestMetadataRequestHandler>.Instance);

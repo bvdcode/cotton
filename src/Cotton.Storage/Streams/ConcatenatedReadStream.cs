@@ -217,9 +217,9 @@ namespace Cotton.Storage.Streams
 
         private void AdvanceChunk(int read)
         {
-            if (read == 0)
+            if (read == 0 && _currentChunkPosition < Index![_currentChunkIndex].Length)
             {
-                throw new EndOfStreamException("Unexpected end of chunk while seeking.");
+                throw new EndOfStreamException("Storage chunk ended before its declared length.");
             }
             _currentChunkPosition += read;
         }
@@ -246,6 +246,7 @@ namespace Cotton.Storage.Streams
             while (count > 0 && chunkIndex < Hashes.Count)
             {
                 int read = _current!.Read(buffer, offset, count);
+                AdvanceChunk(read);
                 if (read == 0)
                 {
                     chunkIndex++;
@@ -260,7 +261,6 @@ namespace Cotton.Storage.Streams
                 offset += read;
                 count -= read;
                 _position += read;
-                _currentChunkPosition += read;
             }
 
             return totalRead;
@@ -328,6 +328,7 @@ namespace Cotton.Storage.Streams
             while (buffer.Length > 0 && chunkIndex < Hashes.Count)
             {
                 int read = await _current!.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+                AdvanceChunk(read);
                 if (read == 0)
                 {
                     chunkIndex++;
@@ -341,7 +342,6 @@ namespace Cotton.Storage.Streams
                 totalRead += read;
                 buffer = buffer[read..];
                 _position += read;
-                _currentChunkPosition += read;
             }
 
             return totalRead;
