@@ -124,10 +124,16 @@ export function SignInFactorPage() {
               <>
                 <TextField
                   label={t("profile:recovery.code")}
+                  slotProps={{
+                    inputLabel: {
+                      sx: { "&.Mui-focused": { color: "text.primary" } },
+                    },
+                  }}
                   value={recoveryCode}
                   onChange={(e) => setRecoveryCode(e.target.value)}
                 />
                 <Button
+                  color="inherit"
                   disabled={busy || !recoveryCode.trim()}
                   onClick={() =>
                     void run(async () => {
@@ -177,6 +183,7 @@ export function SignInFactorPage() {
                 )}
                 {(data.hasPasskey || enroll) && isPasskeySupported() && (
                   <Button
+                    color="inherit"
                     disabled={busy}
                     onClick={() =>
                       void run(
@@ -192,7 +199,11 @@ export function SignInFactorPage() {
                   </Button>
                 )}
                 {!enroll && (
-                  <Button disabled={busy} onClick={() => setRecovering(true)}>
+                  <Button
+                    color="inherit"
+                    disabled={busy}
+                    onClick={() => setRecovering(true)}
+                  >
                     {t("profile:recovery.use")}
                   </Button>
                 )}
@@ -201,6 +212,7 @@ export function SignInFactorPage() {
           </>
         )}
         <Button
+          color="inherit"
           disabled={busy}
           onClick={() =>
             void run(async () => {
