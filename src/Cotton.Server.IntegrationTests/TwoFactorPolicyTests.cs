@@ -13,7 +13,28 @@ namespace Cotton.Server.IntegrationTests
     {
         private const string Auth = "/api/v1/auth/";
         private const string Factor = Auth + "login/factor";
+        private const string Policy = "/api/v1/settings/authentication-policy/require-two-factor";
         private const string MemberPassword = "UserPass_123";
+
+        [Test]
+        public async Task UpdatePolicy_RequiresExplicitEnabledValue()
+        {
+            UseSession(await LoginAsync("admin", "testpassword"));
+            await EnrollAdminAsync();
+            await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
+            SettingsProvider settings = scope.ServiceProvider.GetRequiredService<SettingsProvider>();
+            await settings.UpdateSettingsAsync(current => current.AuthenticationPolicy = AuthenticationPolicy.RequireTwoFactor, "http://localhost");
+
+            using HttpResponseMessage empty = await _client.PatchAsJsonAsync(Policy, new { });
+            using HttpResponseMessage partial = await _client.PatchAsJsonAsync(Policy, new { exemptOpenIdFromTwoFactor = true });
+            Assert.That(empty.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(partial.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(settings.GetServerSettings().AuthenticationPolicy, Is.EqualTo(AuthenticationPolicy.RequireTwoFactor));
+
+            using HttpResponseMessage disable = await _client.PatchAsJsonAsync(Policy, new { enabled = false });
+            disable.EnsureSuccessStatusCode();
+            Assert.That(settings.GetServerSettings().AuthenticationPolicy, Is.EqualTo(AuthenticationPolicy.Optional));
+        }
 
         [TestCase(UserRole.User, false)]
         [TestCase(UserRole.User, true)]
@@ -28,17 +49,12 @@ namespace Cotton.Server.IntegrationTests
             created.EnsureSuccessStatusCode();
             AuthSessionResponseDto old = await LoginAsync("member", MemberPassword);
             UseSession(admin);
-            using HttpResponseMessage setup = await _client!.PostAsync(Auth + "totp/setup", null);
-            setup.EnsureSuccessStatusCode();
-            string secret = (await setup.Content.ReadFromJsonAsync<TotpSetup>())!.SecretBase32;
-            string otp = new Totp(Base32Encoding.ToBytes(secret)).ComputeTotp();
-            using HttpResponseMessage confirm = await _client.PostAsJsonAsync(Auth + "totp/confirm", new { twoFactorCode = otp });
-            confirm.EnsureSuccessStatusCode();
+            string otp = await EnrollAdminAsync();
             using HttpResponseMessage strong = await _client.PostAsJsonAsync(Auth + "login",
                 new { username = "admin", password = "testpassword", twoFactorCode = otp });
             strong.EnsureSuccessStatusCode();
             UseSession((await strong.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!);
-            using HttpResponseMessage enable = await _client.PatchAsJsonAsync("/api/v1/settings/authentication-policy/require-two-factor",
+            using HttpResponseMessage enable = await _client.PatchAsJsonAsync(Policy,
                 new { enabled = true, exemptOpenIdFromTwoFactor = false });
             enable.EnsureSuccessStatusCode();
             UseSession(old);
@@ -106,6 +122,17 @@ namespace Cotton.Server.IntegrationTests
             UseSession(oidc);
             using HttpResponseMessage oidcStatus = await _client.GetAsync(Auth + "factor-status");
             Assert.That(oidcStatus.StatusCode, Is.EqualTo(openIdRequiresFactor ? HttpStatusCode.Forbidden : HttpStatusCode.NoContent));
+        }
+
+        private async Task<string> EnrollAdminAsync()
+        {
+            using HttpResponseMessage setup = await _client!.PostAsync(Auth + "totp/setup", null);
+            setup.EnsureSuccessStatusCode();
+            string secret = (await setup.Content.ReadFromJsonAsync<TotpSetup>())!.SecretBase32;
+            string otp = new Totp(Base32Encoding.ToBytes(secret)).ComputeTotp();
+            using HttpResponseMessage confirm = await _client.PostAsJsonAsync(Auth + "totp/confirm", new { twoFactorCode = otp });
+            confirm.EnsureSuccessStatusCode();
+            return otp;
         }
 
         private void UseSession(AuthSessionResponseDto session) =>
