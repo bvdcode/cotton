@@ -1,5 +1,5 @@
 import { Alert, Button, Stack, TextField } from "@mui/material";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -16,13 +16,16 @@ import { TotpSetupForm } from "../profile/components/TotpSetupForm";
 import { RecoveryCodesDialog } from "../profile/components/RecoveryCodesDialog";
 import { TwoFactorFields } from "./components/TwoFactorFields";
 
+const factorQueryKey = ["pending-sign-in-factor"];
+
 export function SignInFactorPage() {
   const { t } = useTranslation(["login", "profile", "common"]);
   const { setAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
   const { data, isError } = useQuery({
-    queryKey: ["pending-sign-in-factor"],
+    queryKey: factorQueryKey,
     queryFn: signInFactorApi.get,
     retry: false,
     gcTime: 0,
@@ -76,6 +79,9 @@ export function SignInFactorPage() {
       return;
     }
     await recoveryCodesApi.confirm(ticket, code);
+    queryClient.setQueryData<typeof data>(factorQueryKey, (current) =>
+      current && { ...current, hasTotp: true },
+    );
     setTicket("");
     setSetup(null);
     setRecovering(false);
