@@ -1,18 +1,24 @@
 import { useState } from "react";
 import { Alert, Button, Stack, TextField } from "@mui/material";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   recoveryCodesApi,
   type RecoverySetup,
 } from "@shared/api/recoveryCodesApi";
 import { AuthActionShell } from "@shared/ui/AuthActionShell";
+import { readStringProperty } from "@shared/utils/typeGuards";
 import { OidcProviderButtons } from "./components/OidcProviderButtons";
 import { TotpSetupForm } from "../profile/components/TotpSetupForm";
 
 export function RecoverFactorPage() {
   const { t } = useTranslation(["profile", "login", "common"]);
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const from = readStringProperty(state, "from");
+  const recoveryUrl = from
+    ? `/login/recover?from=${encodeURIComponent(from)}`
+    : "/login/recover";
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -29,7 +35,7 @@ export function RecoverFactorPage() {
     try {
       if (setup) {
         await recoveryCodesApi.confirm(setup.ticket, otp);
-        navigate("/login", { replace: true });
+        navigate("/login", { replace: true, state });
       } else {
         setSetup(await recoveryCodesApi.begin(username, password, code));
         setPassword("");
@@ -97,10 +103,10 @@ export function RecoverFactorPage() {
           disabled={busy}
           visible={!setup}
           trustDevice={false}
-          returnUrl="/login/recover"
+          returnUrl={recoveryUrl}
         />
         {error && <Alert severity="error">{error}</Alert>}
-        <Button component={Link} to="/login">
+        <Button component={Link} to="/login" state={state} color="inherit">
           {t("common:actions.cancel")}
         </Button>
       </Stack>

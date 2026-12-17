@@ -29,14 +29,14 @@ namespace Cotton.Server.Auth
         {
             await CancelAsync(ct);
             AuthenticationPolicy policy = settings.GetServerSettings().AuthenticationPolicy;
-            bool recovery = method == AuthType.OpenIdConnect && returnUrl == "/login/recover";
-            if (!recovery && (policy == AuthenticationPolicy.Optional
+            string? recoveryDestination = method == AuthType.OpenIdConnect ? OidcProtocol.GetRecoveryDestination(returnUrl) : null;
+            if (recoveryDestination is null && (policy == AuthenticationPolicy.Optional
                 || (method == AuthType.OpenIdConnect && policy == AuthenticationPolicy.RequireTwoFactorExceptOpenId)))
             {
                 return false;
             }
             string id = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
-            cache.Set((typeof(PendingFactorSignIn), id), new PendingFactorSignIn(user.Id, user.PasswordPhc, trustDevice, recovery ? "/settings" : returnUrl), Lifetime);
+            cache.Set((typeof(PendingFactorSignIn), id), new PendingFactorSignIn(user.Id, user.PasswordPhc, trustDevice, recoveryDestination ?? returnUrl), Lifetime);
             Context.Response.Cookies.Append(CookieName, id, new CookieOptions
             {
                 HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/", MaxAge = Lifetime

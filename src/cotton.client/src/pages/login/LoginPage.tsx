@@ -32,9 +32,8 @@ type LoginFormState = ReturnType<typeof useLoginForm>;
 export const LoginPage = () => {
   const { t } = useTranslation("profile");
   const location = useLocation();
-  const returnUrl = getSafeAuthReturnPath(
-    readStringProperty(location.state, "from") ?? "/",
-  );
+  const from = readStringProperty(location.state, "from");
+  const returnUrl = getSafeAuthReturnPath(from ?? "/");
   const auth = useAuth();
   const form = useLoginForm({ disabled: auth.phase === "booting" });
   const serverInfo = useServerInfoStore((s) => s.data);
@@ -78,6 +77,7 @@ export const LoginPage = () => {
             <Button
               component={Link}
               to="/login/recover"
+              state={from && { from: returnUrl }}
               size="small"
               color="inherit"
             >

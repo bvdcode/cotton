@@ -13,6 +13,17 @@ namespace Cotton.Server.IntegrationTests
 {
     public class OidcReturnUrlTests
     {
+        [TestCase("/login/recover", "/settings")]
+        [TestCase("/login/recover?from=%2Foauth%2Fapp-code%2F123%3Fview%3Ddetail%26lang%3Den", "/oauth/app-code/123?view=detail&lang=en")]
+        [TestCase("/login/recover?from=%2F%2Fexternal.example", "/")]
+        [TestCase("/login/recover?from=https%3A%2F%2Fexternal.example", "/")]
+        [TestCase("/login/recovering?from=%2Ffiles", null)]
+        [TestCase("/files", null)]
+        public void RecoveryDestination_OnlyAcceptsLocalPathsForRecovery(string url, string? expected)
+        {
+            Assert.That(OidcProtocol.GetRecoveryDestination(url), Is.EqualTo(expected));
+        }
+
         [TestCase(null)]
         [TestCase("")]
         [TestCase(" \t ")]
