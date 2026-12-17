@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
-using Cotton.Previews;
+using Cotton.Media;
 using Mediana;
 using Mediana.Codecs.Aac;
 using Mediana.Codecs.H264;

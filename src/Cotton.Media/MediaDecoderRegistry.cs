@@ -39,7 +39,7 @@ using Mediana.Formats.Audio;
 using Mediana.Formats.Video;
 using Mediana.IO;
 
-namespace Cotton.Previews
+namespace Cotton.Media
 {
     public static class MediaDecoderRegistry
     {
@@ -105,7 +105,7 @@ namespace Cotton.Previews
             return builder;
         }
 
-        internal static MediaEngine CreateMetadataEngine()
+        public static MediaEngine CreateMetadataEngine()
         {
             MediaEngineBuilder builder = CreateBuilder()
                 .AddStreamMetadataReader(new PcmStreamMetadataReader())

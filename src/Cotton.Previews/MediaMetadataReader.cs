@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Cotton.Media;
 using Mediana;
 using Mediana.Containers;
 using Mediana.Core;
