@@ -10,20 +10,23 @@ using Cotton.Localization;
 using Cotton.Server.Abstractions;
 using Cotton.Server.Extensions;
 using Cotton.Server.Models.Dto;
+using Cotton.Server.Models.Results;
 using Cotton.Server.Providers;
 using Cotton.Server.Services;
 using Cotton.Server.Services.Passkeys;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Passkeys;
 using EasyExtensions.Passkeys.Models;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Microsoft.Extensions.Caching.Memory;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
 
 namespace Cotton.Server.Handlers.Auth.Passkeys
 {
-    public record FinishPasskeyRegistrationRequest(Guid UserId, FinishPasskeyRegistrationRequestDto Credential, bool FirstFactorOnly = false) : IRequest<PasskeyCredentialDto>;
+    public record FinishPasskeyRegistrationRequest(Guid UserId, FinishPasskeyRegistrationRequestDto Credential, bool FirstFactorOnly = false) : IRequest<ActionResult<PasskeyCredentialDto>>;
 
     public class FinishPasskeyRegistrationRequestHandler(
         CottonDbContext _dbContext,
@@ -33,9 +36,9 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
         TwoFactorEnrollmentCache _enrollment,
         INotificationsProvider _notifications,
         ILogger<FinishPasskeyRegistrationRequestHandler> _logger)
-        : IRequestHandler<FinishPasskeyRegistrationRequest, PasskeyCredentialDto>
+        : IRequestHandler<FinishPasskeyRegistrationRequest, ActionResult<PasskeyCredentialDto>>
     {
-        public async Task<PasskeyCredentialDto> Handle(FinishPasskeyRegistrationRequest command, CancellationToken ct)
+        public async Task<ActionResult<PasskeyCredentialDto>> Handle(FinishPasskeyRegistrationRequest command, CancellationToken ct)
         {
             Guid userId = command.UserId;
             FinishPasskeyRegistrationRequestDto request = command.Credential;
@@ -81,17 +84,28 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
                 AttestationFormat = result.AttestationFormat
             };
 
-            await using IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            bool firstFactor = !await _dbContext.Users.AnyAsync(user => user.Id == userId && user.IsTotpEnabled, ct)
-                && !await _dbContext.UserPasskeyCredentials.AnyAsync(key => key.UserId == userId, ct);
-            if (command.FirstFactorOnly && !firstFactor)
+            string[]? codes;
+            try
             {
-                throw new BadRequestException<UserPasskeyCredential>("Use an existing sign-in factor.");
+                await using IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+                bool firstFactor = !await _dbContext.Users.AnyAsync(user => user.Id == userId && user.IsTotpEnabled, ct)
+                    && !await _dbContext.UserPasskeyCredentials.AnyAsync(key => key.UserId == userId, ct);
+                if (command.FirstFactorOnly && !firstFactor)
+                {
+                    return FactorsChanged();
+                }
+                codes = firstFactor ? await RecoveryCodeBatch.ReplaceAsync(_dbContext, userId, ct) : null;
+                await _dbContext.UserPasskeyCredentials.AddAsync(credential, ct);
+                await _dbContext.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
             }
-            string[]? codes = firstFactor ? await RecoveryCodeBatch.ReplaceAsync(_dbContext, userId, ct) : null;
-            await _dbContext.UserPasskeyCredentials.AddAsync(credential, ct);
-            await _dbContext.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
+            catch (Exception ex) when (ex is DbUpdateConcurrencyException
+                || ex.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
+            {
+                _logger.LogInformation("Concurrent passkey registration for user {UserId}.", userId);
+                return FactorsChanged();
+            }
+
             await _enrollment.InvalidateAsync(userId);
             await _notifications.SendSecurityEmailAsync(
                 _settings,
@@ -105,5 +119,8 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
             response.RecoveryCodes = codes;
             return response;
         }
+
+        private static ApiProblemResult FactorsChanged() =>
+            new(StatusCodes.Status409Conflict, "Sign-in factors changed. Try again.", "sign_in_factors_changed");
     }
 }

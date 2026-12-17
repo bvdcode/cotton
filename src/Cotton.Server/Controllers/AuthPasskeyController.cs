@@ -39,11 +39,11 @@ namespace Cotton.Server.Controllers
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         [RequireFactorProof(allowFirstEnrollment: true)]
         [HttpPost("passkeys/registration/verify")]
-        public async Task<IActionResult> FinishRegistration(
+        public Task<ActionResult<PasskeyCredentialDto>> FinishRegistration(
             [FromBody] FinishPasskeyRegistrationRequestDto request, CancellationToken cancellationToken)
         {
-            return Ok(await mediator.Send(new FinishPasskeyRegistrationRequest(User.GetUserId(), request,
-                FirstFactorOnly: RequireFactorProofAttribute.IsFirstEnrollment(HttpContext)), cancellationToken));
+            return mediator.Send(new FinishPasskeyRegistrationRequest(User.GetUserId(), request,
+                FirstFactorOnly: RequireFactorProofAttribute.IsFirstEnrollment(HttpContext)), cancellationToken);
         }
 
         [Authorize]

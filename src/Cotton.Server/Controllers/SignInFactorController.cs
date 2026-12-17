@@ -47,7 +47,7 @@ namespace Cotton.Server.Controllers
         }
 
         [HttpPost("passkey/register")]
-        public Task<AuthSessionResponseDto> Register(FinishPasskeyRegistrationRequestDto request, CancellationToken ct) =>
+        public Task<ActionResult<AuthSessionResponseDto>> Register(FinishPasskeyRegistrationRequestDto request, CancellationToken ct) =>
             mediator.Send(new CompleteFirstPasskeySignInRequest(request), ct);
 
         [HttpPost("passkey/options")]

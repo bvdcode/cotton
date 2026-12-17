@@ -8,22 +8,28 @@ using Cotton.Server.Services;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
 using EasyExtensions.Models.Enums;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Cotton.Server.Handlers.Auth.Passkeys
 {
-    public record CompleteFirstPasskeySignInRequest(FinishPasskeyRegistrationRequestDto Credential) : IRequest<AuthSessionResponseDto>;
+    public record CompleteFirstPasskeySignInRequest(FinishPasskeyRegistrationRequestDto Credential) : IRequest<ActionResult<AuthSessionResponseDto>>;
 
     public class CompleteFirstPasskeySignInRequestHandler(SignInFactorChallenge challenge, IMediator mediator, AuthSessionIssuer issuer)
-        : IRequestHandler<CompleteFirstPasskeySignInRequest, AuthSessionResponseDto>
+        : IRequestHandler<CompleteFirstPasskeySignInRequest, ActionResult<AuthSessionResponseDto>>
     {
-        public async Task<AuthSessionResponseDto> Handle(CompleteFirstPasskeySignInRequest request, CancellationToken ct)
+        public async Task<ActionResult<AuthSessionResponseDto>> Handle(CompleteFirstPasskeySignInRequest request, CancellationToken ct)
         {
             await using IAsyncDisposable? lease = await challenge.EnterCompletionAsync(ct);
             (PendingFactorSignIn pending, User user) = await challenge.ReadAsync(ct);
-            PasskeyCredentialDto key = await mediator.Send(new FinishPasskeyRegistrationRequest(user.Id, request.Credential, FirstFactorOnly: true), ct);
+            ActionResult<PasskeyCredentialDto> key = await mediator.Send(
+                new FinishPasskeyRegistrationRequest(user.Id, request.Credential, FirstFactorOnly: true), ct);
+            if (key.Result is not null)
+            {
+                return key.Result;
+            }
             challenge.Finish();
             AuthSessionResponseDto session = await issuer.SignInAsync(user, pending.TrustDevice, AuthType.Passkey, ct);
-            session.RecoveryCodes = key.RecoveryCodes;
+            session.RecoveryCodes = key.Value!.RecoveryCodes;
             return session;
         }
     }
