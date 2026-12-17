@@ -12,7 +12,7 @@ Image, document, vector, sticker, 3D, audio and video preview generators use man
 | --- | --- |
 | Raster images | ImageSharp decoding, resizing, and WebP encoding. |
 | HEIC/HEIF | Mediana.Images.Heif decoding, then ImageSharp. |
-| Camera RAW | MetadataExtractor locates an embedded JPEG, then ImageSharp decodes it. |
+| Camera RAW | Mediana.Images.Metadata selects and decodes an embedded JPEG. ImageSharp resizes and encodes the result as WebP. |
 | PDF | Mediana.Documents.Pdf renders the first page, then ImageSharp encodes it. |
 | Word (`.docx`) | Mediana.Documents.Word lays out the document and renders the first page directly, then ImageSharp encodes it. |
 | PowerPoint (`.pptx`) | Mediana.Documents.Presentation renders the first slide directly, then ImageSharp encodes it. |
@@ -23,7 +23,7 @@ Image, document, vector, sticker, 3D, audio and video preview generators use man
 | Plain text | Mediana.Drawing draws text with its bundled fonts; ImageSharp encodes it. |
 | Audio and video | Mediana reads artwork, extracts video frames and decodes audio for waveforms. ImageSharp encodes preview images as WebP. |
 
-PDF previews render the first page with managed Mediana.Documents.Pdf and encode it through ImageSharp. PowerPoint previews render the selected first slide directly through Mediana.Documents.Presentation; other slides are not rendered, and no intermediate PDF is produced. Word previews render directly through Mediana.Documents.Word. Invalid input and features explicitly rejected by the readers fail preview generation. PDF uses generator version `3`, Word uses version `4`, and PowerPoint uses version `5`. PDF text extraction uses Mediana.Documents.Pdf; neither path requires PDFium or Docnet.
+PDF previews render the first page with managed Mediana.Documents.Pdf and encode it through ImageSharp. PowerPoint previews render the selected first slide directly through Mediana.Documents.Presentation; other slides are not rendered, and no intermediate PDF is produced. Word previews render directly through Mediana.Documents.Word. Invalid input and features explicitly rejected by the readers fail preview generation. PDF text extraction uses Mediana.Documents.Pdf; neither path requires PDFium or Docnet.
 
 Office thumbnails are derived summaries, not a full Office layout engine. Word and PowerPoint use Mediana font substitution and embedded font resources; Cotton supplies no custom font resolvers. Word documents without a page size use A4; section page sizes and fractional measurements are preserved. PowerPoint reads the selected slide and its referenced layout, master, theme and images. PowerPoint rendering rejects required characters that its font resources cannot resolve. Spreadsheet thumbnails show up to six columns and fourteen rows from the first worksheet, preserving missing row and column coordinates; they do not reproduce workbook formatting, charts, or pagination.
 
@@ -31,13 +31,13 @@ PowerPoint previews read the compressed package from a seekable stream and load 
 
 For JPEG images embedded in PowerPoint slides, JFIF chroma positioning takes precedence when JFIF and EXIF disagree. Other image validation remains enabled.
 
-Text, worksheet grids and audio waveforms use Mediana.Drawing antialiasing. Text renders directly at the requested size; worksheet grids use a 640 × 480 canvas and are only reduced for smaller previews. Text and worksheet glyphs are resolved by Mediana using its bundled fonts, without scanning installed fonts. Text and spreadsheet generators use version `2`; audio uses version `5`. ImageSharp.Drawing, SixLabors.Fonts, EasyExtensions.Drawing and EasyExtensions.Fonts are no longer required.
+Text, worksheet grids and audio waveforms use Mediana.Drawing antialiasing. Text renders directly at the requested size; worksheet grids use a 640 × 480 canvas and are only reduced for smaller previews. Text and worksheet glyphs are resolved by Mediana using its bundled fonts, without scanning installed fonts. ImageSharp.Drawing, SixLabors.Fonts, EasyExtensions.Drawing and EasyExtensions.Fonts are no longer required.
 
 Searchable text from PDF, DOCX, PPTX and XLSX is extracted with Mediana without rendering or loading fonts. DOCX extraction includes headers and footers; PPTX extraction follows the declared slide order and includes speaker notes; XLSX extraction includes worksheet names and cached cell values. PPTX text is read from package parts without loading embedded media, and does not require slide dimensions. Invalid or unsupported document content is recorded as a file indexing error without stopping other documents in the batch.
 
 Word previews render supported emoji with the embedded Microsoft Fluent Flat artwork through Mediana.Drawing.Emoji.Fluent. Rendering uses no installed emoji font or network access. Font substitution and missing-character rendering follow Mediana’s built-in policy.
 
-SVG and SVGZ previews use managed Mediana.Images.Svg. TGS posters use Mediana.Images.Tgs, omit Puppet deformation effects and use stored property values without evaluating expressions. Both encode WebP through ImageSharp, keep a transparent background and reject other unsupported features instead of rendering partial content. SVG uses generator version `5`; TGS and HEIC use version `6`, and the three mesh formats use version `12`. SVG input and expanded SVGZ are limited to 16 MiB; both vector renderers have a 20-second cancellation timeout. Neither path requires SkiaSharp, Skottie or HarfBuzzSharp.
+SVG and SVGZ previews use managed Mediana.Images.Svg. TGS posters use Mediana.Images.Tgs, omit Puppet deformation effects and use stored property values without evaluating expressions. Both encode WebP through ImageSharp, keep a transparent background and reject other unsupported features instead of rendering partial content. SVG input and expanded SVGZ are limited to 16 MiB; both vector renderers have a 20-second cancellation timeout. Neither path requires SkiaSharp, Skottie or HarfBuzzSharp.
 
 Camera RAW previews find embedded JPEG images in CR2, CR3, NEF, NRW, ARW, DNG, RAF, ORF, RW2, PEF, and SRW files. The small preview uses the smallest embedded image with enough pixels; the large preview uses the largest. The source file's orientation is applied before encoding both results as WebP. The RAW sensor data is not developed; files without a usable embedded JPEG cannot produce a preview. Source size, JPEG candidates, and decoded pixel count are bounded.
 
@@ -47,7 +47,7 @@ Video previews use embedded cover art when available. Otherwise, clips up to one
 
 Telegram `.tgs` stickers are gzip-compressed Lottie animations. The preview generator renders a frame from the middle of the animation as a static WebP poster. Expressions are never executed; properties use their stored values and keyframes. It limits the expanded JSON to 8 MiB. A public file-share page displays the poster when it exists; animated playback is not provided.
 
-Preview metadata is written only after the derived object exists. Each new successful result records the stable identifier and version of the generator that produced it. Only changes to that generator's version make the result eligible for automatic regeneration. Existing cached previews without a recorded generator remain available and are excluded from version-based regeneration; their generator is not inferred from current filenames.
+Preview metadata is written only after the derived object exists. Each successful result records the generator’s stable identifier and version. To check the current values, see `Id` and `Version` in the corresponding [preview generator](../../src/Cotton.Previews/). For [mesh previews](../../src/Cotton.Previews/MeshPreviewGenerator.cs), check the version for the specific model extension. Only changes to that generator's version make the result eligible for automatic regeneration. Existing cached previews without a recorded generator remain available and are excluded from version-based regeneration; their generator is not inferred from current filenames.
 
 Failed attempts use a fingerprint of the registered generators to retry after the available processing capabilities change. A failed refresh preserves the previous cached image and does not retry on every job run. Re-running generation is idempotent because identical output has the same storage hash.
 
@@ -57,7 +57,7 @@ An unsupported or corrupt individual file records a preview-generation failure a
 
 Metadata extraction distinguishes unsupported media and timeouts from request cancellation and storage errors.
 
-Temporary files used by generators that require filesystem paths are removed in `finally`. RAW generation creates a bounded temporary copy to scan and decode embedded images. Other plaintext media is streamed from encrypted storage rather than materialized as one complete temp file.
+The RAW preview generator passes the source stream directly to Mediana with a 512 MiB input limit. The separate asynchronous image metadata reader copies its input to a temporary file that is deleted when the stream closes.
 
 ## Content metadata
 
