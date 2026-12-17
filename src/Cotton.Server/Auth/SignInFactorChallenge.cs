@@ -24,7 +24,7 @@ namespace Cotton.Server.Auth
         private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
         private HttpContext Context => accessor.HttpContext ?? throw new InvalidOperationException("A sign-in request is required.");
 
-        public async Task<bool> BeginIfRequiredAsync(User user, AuthType method, bool trustDevice, string returnUrl,
+        public async Task<string?> BeginIfRequiredAsync(User user, AuthType method, bool trustDevice, string returnUrl,
             CancellationToken ct)
         {
             await CancelAsync(ct);
@@ -33,15 +33,33 @@ namespace Cotton.Server.Auth
             if (recoveryDestination is null && (policy == AuthenticationPolicy.Optional
                 || (method == AuthType.OpenIdConnect && policy == AuthenticationPolicy.RequireTwoFactorExceptOpenId)))
             {
-                return false;
+                return null;
             }
             string id = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
-            cache.Set((typeof(PendingFactorSignIn), id), new PendingFactorSignIn(user.Id, user.PasswordPhc, trustDevice, recoveryDestination ?? returnUrl), Lifetime);
+            string attemptId = Guid.NewGuid().ToString("N");
+            cache.Set((typeof(PendingFactorSignIn), id),
+                new PendingFactorSignIn(attemptId, user.Id, user.PasswordPhc, trustDevice, recoveryDestination ?? returnUrl), Lifetime);
+            if (method == AuthType.Credentials)
+            {
+                Context.Response.Headers[CottonClientHeaders.SignInAttempt] = attemptId;
+            }
             Context.Response.Cookies.Append(CookieName, id, new CookieOptions
             {
                 HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/", MaxAge = Lifetime
             });
-            return true;
+            return attemptId;
+        }
+
+        internal PendingFactorSignIn? GetCurrentAttempt()
+        {
+            HttpRequest request = Context.Request;
+            if (request.Cookies[CookieName] is string id
+                && cache.TryGetValue((typeof(PendingFactorSignIn), id), out PendingFactorSignIn? pending)
+                && pending is not null && request.Headers[CottonClientHeaders.SignInAttempt] == pending.AttemptId)
+            {
+                return pending;
+            }
+            return null;
         }
 
         internal async Task<(PendingFactorSignIn Challenge, User User)> ReadAsync(CancellationToken ct) =>
@@ -49,8 +67,7 @@ namespace Cotton.Server.Auth
 
         internal async Task<(PendingFactorSignIn Challenge, User User)?> TryReadAsync(CancellationToken ct)
         {
-            string? id = Context.Request.Cookies[CookieName];
-            if (id is null || !cache.TryGetValue((typeof(PendingFactorSignIn), id), out PendingFactorSignIn? pending) || pending is null)
+            if (GetCurrentAttempt() is not { } pending)
             {
                 return null;
             }

@@ -99,7 +99,7 @@ namespace Cotton.Server.IntegrationTests
             await settings.UpdateSettingsAsync(current => current.AuthenticationPolicy = AuthenticationPolicy.RequireTwoFactor, "http://localhost");
             using HttpResponseMessage pending = await PostLoginAsync("totpuser", "testpassword", "8.8.8.8");
             Assert.That(pending.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
-            _client.DefaultRequestHeaders.Add("Cookie", pending.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
+            UseSignInAttempt(pending);
 
             using HttpResponseMessage invalid = await _client.PostAsJsonAsync(verify, new { twoFactorCode = "abcdef" });
             await AssertProblemAsync(invalid, HttpStatusCode.Forbidden, "Invalid two-factor authentication code", "invalid_totp", verify);

@@ -14,6 +14,11 @@ namespace Cotton
         public const string DeviceName = "X-Cotton-Device-Name";
 
         /// <summary>
+        /// Public attempt identifier echoed alongside the browser's pending sign-in cookie.
+        /// </summary>
+        public const string SignInAttempt = "X-Cotton-Sign-In-Attempt";
+
+        /// <summary>
         /// Maximum accepted device name length.
         /// </summary>
         public const int DeviceNameMaxLength = 128;

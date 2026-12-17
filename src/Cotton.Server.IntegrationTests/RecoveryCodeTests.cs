@@ -98,8 +98,7 @@ namespace Cotton.Server.IntegrationTests
             await settings.UpdateSettingsAsync(current => current.AuthenticationPolicy = AuthenticationPolicy.RequireTwoFactor, "http://localhost");
             using HttpResponseMessage challenge = await PostLoginAsync("alice", "oldpassword", "8.8.8.8");
             Assert.That(challenge.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
-            string cookie = challenge.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
-            _client.DefaultRequestHeaders.Add("Cookie", cookie);
+            string cookie = UseSignInAttempt(challenge);
             using HttpResponseMessage recovery = await _client.PostAsJsonAsync(Login + "/factor/recover", codes[0]);
             recovery.EnsureSuccessStatusCode();
             FactorRecoverySetup setup = (await recovery.Content.ReadFromJsonAsync<FactorRecoverySetup>())!;

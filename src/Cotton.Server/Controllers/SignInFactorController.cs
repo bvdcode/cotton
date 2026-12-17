@@ -18,6 +18,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace Cotton.Server.Controllers
 {
     [ApiController]
+    [RequireSignInAttempt]
     [EnableRateLimiting(AuthRateLimitPolicies.Interactive)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [Route(Routes.V1.Auth + "/login/factor")]

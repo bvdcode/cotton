@@ -1,11 +1,11 @@
 import { Alert, Button, Stack, TextField } from "@mui/material";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@features/auth";
 import { isAxiosError } from "@shared/api/httpClient";
-import { signInFactorApi } from "@shared/api/signInFactorApi";
+import { createSignInFactorApi } from "@shared/api/signInFactorApi";
 import { recoveryCodesApi } from "@shared/api/recoveryCodesApi";
 import type { TotpSetup } from "@shared/api/totpApi";
 import { isPasskeySupported } from "@shared/passkeys/webauthn";
@@ -17,7 +17,12 @@ import { RecoveryCodesDialog } from "../profile/components/RecoveryCodesDialog";
 import { TwoFactorFields } from "./components/TwoFactorFields";
 import { getTotpErrorKey } from "./loginUtils";
 
-const factorQueryKey = ["pending-sign-in-factor"];
+function isExpiredSignIn<T>(failure: T) {
+  return (
+    isAxiosError<{ code?: string }>(failure) &&
+    failure.response?.data?.code === "sign_in_factor_expired"
+  );
+}
 
 export function SignInFactorPage() {
   const { t } = useTranslation(["login", "profile", "common"]);
@@ -25,11 +30,21 @@ export function SignInFactorPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const { data, isError } = useQuery({
+  const [signInFactorApi] = useState(() =>
+    createSignInFactorApi(location.hash.slice(1)),
+  );
+  const factorQueryKey = ["pending-sign-in-factor", signInFactorApi.attemptId];
+  const [codes, setCodes] = useState<string[]>([]);
+  const {
+    data,
+    isError,
+    error: loadError,
+  } = useQuery({
     queryKey: factorQueryKey,
     queryFn: signInFactorApi.get,
     retry: false,
     gcTime: 0,
+    enabled: !!signInFactorApi.attemptId && codes.length === 0,
   });
   const [setup, setSetup] = useState<TotpSetup | null>(null);
   const [code, setCode] = useState("");
@@ -38,12 +53,25 @@ export function SignInFactorPage() {
   const [ticket, setTicket] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [codes, setCodes] = useState<string[]>([]);
   const enroll = data !== undefined && !data.hasTotp && !data.hasPasskey;
   const from =
     readStringProperty(location.state, "from") ?? data?.returnUrl ?? "/";
-  const returnToLogin = () =>
-    navigate("/login", { replace: true, state: { from } });
+  const returnToLogin = useCallback(
+    () => navigate("/login", { replace: true, state: { from } }),
+    [from, navigate],
+  );
+  const expire = useCallback(() => {
+    toast.error(t("twoFactor.expired"));
+    returnToLogin();
+  }, [returnToLogin, t]);
+  useEffect(() => {
+    if (
+      !signInFactorApi.attemptId ||
+      (!codes.length && isExpiredSignIn(loadError))
+    ) {
+      expire();
+    }
+  }, [codes.length, expire, loadError, signInFactorApi.attemptId]);
   const proceed = () => navigate(from, { replace: true });
   const run = async (
     action: () => Promise<void>,
@@ -57,7 +85,9 @@ export function SignInFactorPage() {
     try {
       await action();
     } catch (error) {
-      if (isAxiosError(error) && !error.response) {
+      if (isExpiredSignIn(error)) {
+        expire();
+      } else if (isAxiosError(error) && !error.response) {
         setError(t("common:errors.serverUnavailableDescription"));
       } else {
         setError(failure);
@@ -95,15 +125,11 @@ export function SignInFactorPage() {
         setError(t("errorMessage"));
         return;
       }
-      if (!failure.response) {
+      if (!failure.response || (!ticket && isExpiredSignIn(failure))) {
         throw failure;
       }
-      if (failure.response.data?.code === "sign_in_factor_expired") {
-        if (ticket) {
-          toast.success(t("profile:recovery.updatedSignInAgain"));
-        } else {
-          toast.error(t("twoFactor.expired"));
-        }
+      if (isExpiredSignIn(failure)) {
+        toast.success(t("profile:recovery.updatedSignInAgain"));
         returnToLogin();
         return;
       }

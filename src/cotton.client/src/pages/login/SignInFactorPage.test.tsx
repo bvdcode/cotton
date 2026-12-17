@@ -4,16 +4,16 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { SignInFactorPage } from "./SignInFactorPage";
 
-const { get, confirm, verify, success, error, setAuthenticated } = vi.hoisted(
-  () => ({
+const { get, cancel, confirm, verify, success, error, setAuthenticated } =
+  vi.hoisted(() => ({
     get: vi.fn(),
+    cancel: vi.fn(),
     confirm: vi.fn(),
     verify: vi.fn(),
     success: vi.fn(),
     error: vi.fn(),
     setAuthenticated: vi.fn(),
-  }),
-);
+  }));
 
 vi.mock("@features/auth", () => ({
   useAuth: () => ({ setAuthenticated }),
@@ -23,14 +23,16 @@ vi.mock("@shared/api/recoveryCodesApi", () => ({
   recoveryCodesApi: { confirm },
 }));
 vi.mock("@shared/api/signInFactorApi", () => ({
-  signInFactorApi: {
+  createSignInFactorApi: (attemptId: string) => ({
+    attemptId,
     get,
+    cancel,
     recover: async () => ({
       ticket: "ticket",
       setup: { secretBase32: "TEST", otpAuthUri: "otpauth://totp/test" },
     }),
     verify,
-  },
+  }),
 }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -54,7 +56,13 @@ function renderFactor(
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter
-        initialEntries={[{ pathname: "/login/factor", state: { from } }]}
+        initialEntries={[
+          {
+            pathname: "/login/factor",
+            hash: "#0123456789abcdef0123456789abcdef",
+            state: { from },
+          },
+        ]}
       >
         <Routes>
           <Route path="/login/factor" element={<SignInFactorPage />} />
@@ -83,6 +91,28 @@ async function submitCode(code = "123456") {
   });
   fireEvent.click(screen.getByText("loginButton"));
 }
+
+it.each(["read", "cancel"])(
+  "leaves a stale tab on %s without signing in",
+  async (action) => {
+    const expired = {
+      isAxiosError: true,
+      response: { status: 400, data: { code: "sign_in_factor_expired" } },
+    };
+    if (action === "read") {
+      get.mockRejectedValueOnce(expired);
+    } else {
+      cancel.mockRejectedValueOnce(expired);
+    }
+    renderFactor();
+    if (action === "cancel") {
+      fireEvent.click(await screen.findByText("common:actions.cancel"));
+    }
+    expect(await screen.findByText("Login /files")).toBeInTheDocument();
+    expect(error).toHaveBeenCalledWith("twoFactor.expired");
+    expect(setAuthenticated).not.toHaveBeenCalled();
+  },
+);
 
 it.each([
   ["/files", "/files"],

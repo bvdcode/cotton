@@ -109,9 +109,9 @@ namespace Cotton.Server.Handlers.Auth.Oidc
             }
             else
             {
-                if (await challenge.BeginIfRequiredAsync(user, AuthType.OpenIdConnect, loginState.TrustDevice, loginState.ReturnUrl, ct))
+                if (await challenge.BeginIfRequiredAsync(user, AuthType.OpenIdConnect, loginState.TrustDevice, loginState.ReturnUrl, ct) is string attemptId)
                 {
-                    return "/login/factor";
+                    return $"/login/factor#{attemptId}";
                 }
                 await _sessionIssuer.SignInAsync(user, loginState.TrustDevice, AuthType.OpenIdConnect, ct);
             }

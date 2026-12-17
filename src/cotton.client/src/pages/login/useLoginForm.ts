@@ -11,6 +11,7 @@ import { toast } from "@shared/ui/notifications";
 import { useAuth } from "@features/auth";
 import { getSafeAuthReturnPath } from "@shared/utils/authReturnPath";
 import { readStringProperty } from "@shared/utils/typeGuards";
+import { signInAttemptHeader } from "@shared/api/signInFactorApi";
 import { authApi } from "@shared/api/authApi";
 import { passkeysApi } from "@shared/api/passkeysApi";
 import {
@@ -148,7 +149,18 @@ export const useLoginForm = ({
           return;
         }
         if (e.response.data?.code === "sign_in_factor_required") {
-          navigate("/login/factor", { state: location.state });
+          const attempt = readStringProperty(
+            e.response.headers,
+            signInAttemptHeader,
+          );
+          if (!attempt) {
+            showToast(t("twoFactor.expired"), "error");
+            return;
+          }
+          navigate(
+            { pathname: "/login/factor", hash: attempt },
+            { state: location.state },
+          );
           return;
         }
         const errorKey = getTotpErrorKey(e.response);

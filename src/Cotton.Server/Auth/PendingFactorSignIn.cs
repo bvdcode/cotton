@@ -3,5 +3,5 @@
 
 namespace Cotton.Server.Auth
 {
-    internal record PendingFactorSignIn(Guid UserId, string PasswordHash, bool TrustDevice, string ReturnUrl);
+    internal record PendingFactorSignIn(string AttemptId, Guid UserId, string PasswordHash, bool TrustDevice, string ReturnUrl);
 }

@@ -16,6 +16,41 @@ namespace Cotton.Server.IntegrationTests
         private const string Policy = "/api/v1/settings/authentication-policy/require-two-factor";
         private const string MemberPassword = "UserPass_123";
 
+        [TestCase("/totp/setup")]
+        [TestCase("/passkey/setup")]
+        [TestCase("/totp/verify")]
+        public async Task SignIn_StaleTabCannotAccessOrCancelTheOtherAccountsAttempt(string operation)
+        {
+            UseSession(await LoginAsync("admin", "testpassword"));
+            HttpClient client = _client!;
+            using HttpResponseMessage created = await client.PostAsJsonAsync("/api/v1/users",
+                new { username = "member", email = "member@example.test", password = MemberPassword, role = UserRole.User });
+            created.EnsureSuccessStatusCode();
+            client.DefaultRequestHeaders.Authorization = null;
+            await RequireTwoFactorAsync();
+            await BeginSignInAsync();
+            SignInFactorsDto first = (await client.GetFromJsonAsync<SignInFactorsDto>(Factor))!;
+            Assert.That(first.Username, Is.EqualTo("admin"));
+            using HttpResponseMessage second = await PostLoginAsync("member", MemberPassword, "8.8.8.8");
+            Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            client.DefaultRequestHeaders.Remove("Cookie");
+            client.DefaultRequestHeaders.Add("Cookie", second.Headers.GetValues("Set-Cookie").Last().Split(';')[0]);
+
+            using HttpResponseMessage stale = await client.PostAsJsonAsync(Factor + operation, new { twoFactorCode = "123456" });
+            Assert.That(stale.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(await stale.Content.ReadAsStringAsync(), Does.Contain("sign_in_factor_expired"));
+            using HttpResponseMessage staleCancel = await client.DeleteAsync(Factor);
+            Assert.That(staleCancel.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(staleCancel.Headers.Contains("Set-Cookie"), Is.False);
+            client.DefaultRequestHeaders.Remove(CottonClientHeaders.SignInAttempt);
+            using HttpResponseMessage unbound = await client.GetAsync(Factor);
+            Assert.That(unbound.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+            UseSignInAttempt(second);
+            SignInFactorsDto current = (await client.GetFromJsonAsync<SignInFactorsDto>(Factor))!;
+            Assert.That(current.Username, Is.EqualTo("member"));
+        }
+
         [Test]
         public async Task UpdatePolicy_RequiresExplicitEnabledValue()
         {
@@ -70,8 +105,7 @@ namespace Cotton.Server.IntegrationTests
             using HttpResponseMessage challenge = await client.PostAsJsonAsync(Auth + "login", new { username = "member", password = MemberPassword });
             Assert.That(challenge.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
             Assert.That(await challenge.Content.ReadAsStringAsync(), Does.Contain("sign_in_factor_required"));
-            string cookie = challenge.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
-            client.DefaultRequestHeaders.Add("Cookie", cookie);
+            UseSignInAttempt(challenge);
             SignInFactorsDto factors = (await client.GetFromJsonAsync<SignInFactorsDto>(Factor))!;
             Assert.That(factors.HasTotp || factors.HasPasskey, Is.False);
             using HttpResponseMessage completed = passkey ? await RegisterKeyAsync() : await RegisterTotpAsync();
@@ -178,19 +212,22 @@ namespace Cotton.Server.IntegrationTests
         private async Task<string> BeginAdminFactorAsync()
         {
             await LoginAsync("admin", "testpassword");
+            await RequireTwoFactorAsync();
+            return await BeginSignInAsync();
+        }
+
+        private async Task RequireTwoFactorAsync()
+        {
             await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
             SettingsProvider settings = scope.ServiceProvider.GetRequiredService<SettingsProvider>();
             await settings.UpdateSettingsAsync(current => current.AuthenticationPolicy = AuthenticationPolicy.RequireTwoFactor, "http://localhost");
-            return await BeginSignInAsync();
         }
 
         private async Task<string> BeginSignInAsync()
         {
             using HttpResponseMessage challenge = await PostLoginAsync("admin", "testpassword", "8.8.8.8");
             Assert.That(challenge.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
-            string cookie = challenge.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
-            _client!.DefaultRequestHeaders.Add("Cookie", cookie);
-            return cookie;
+            return UseSignInAttempt(challenge);
         }
 
         [TestCase(AuthenticationPolicy.Optional, false, false)]
@@ -215,9 +252,14 @@ namespace Cotton.Server.IntegrationTests
             accessor.HttpContext.Connection.RemoteIpAddress = IPAddress.Loopback;
             CancellationToken ct = TestContext.CurrentContext.CancellationToken;
             SignInFactorChallenge challenge = scope.ServiceProvider.GetRequiredService<SignInFactorChallenge>();
-            Assert.That(await challenge.BeginIfRequiredAsync(member, AuthType.OpenIdConnect, false, "/", ct), Is.EqualTo(openIdRequiresFactor));
-            Assert.That(await challenge.BeginIfRequiredAsync(member, AuthType.Credentials, false, "/", ct), Is.EqualTo(passwordRequiresFactor));
-            Assert.That(await challenge.BeginIfRequiredAsync(member, AuthType.OpenIdConnect, false, "/login/recover", ct), Is.True);
+            Assert.That(await challenge.BeginIfRequiredAsync(member, AuthType.OpenIdConnect, false, "/", ct) is not null, Is.EqualTo(openIdRequiresFactor));
+            Assert.That(await challenge.BeginIfRequiredAsync(member, AuthType.Credentials, false, "/", ct) is not null, Is.EqualTo(passwordRequiresFactor));
+            string? attempt = await challenge.BeginIfRequiredAsync(member, AuthType.OpenIdConnect, false, "/login/recover?from=%2Foauth%2Fapp-code%2F123", ct);
+            Assert.That(attempt, Is.Not.Null);
+            HttpContext http = accessor.HttpContext;
+            http.Request.Headers.Cookie = http.Response.Headers.SetCookie.Last()!.Split(';')[0];
+            http.Request.Headers[CottonClientHeaders.SignInAttempt] = attempt;
+            Assert.That(challenge.GetCurrentAttempt()?.ReturnUrl, Is.EqualTo("/oauth/app-code/123"));
             AuthSessionIssuer issuer = scope.ServiceProvider.GetRequiredService<AuthSessionIssuer>();
             AuthSessionResponseDto oidc = await issuer.SignInAsync(member, false, AuthType.OpenIdConnect);
             accessor.HttpContext = null;
