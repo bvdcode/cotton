@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
-using Cotton.Server.IntegrationTests.Helpers;
-using Cotton.Server.Services.FileMetadata;
+using Cotton.Server.Handlers.Files;
+using EasyExtensions.Mediator;
 using System.Net.Http.Headers;
 using FileVersionDto = Cotton.Files.FileVersionDto;
 
@@ -11,13 +11,13 @@ namespace Cotton.Server.IntegrationTests
     [NonParallelizable]
     public class FileVersionsTests : FileEndpointTestBase
     {
-        [TestCase("hls-mjpeg.avi", "64", "48", true, null)]
-        [TestCase("hls-mjpeg.avi", "5472", "3648", false, null)]
-        [TestCase("hls-h264.avi", "64", "48", false, 6)]
-        [TestCase("hls-avc-aac.mkv", "64", "48", false, 8)]
-        [TestCase("hls-avc-aac.mkv", "64", "48", false, 8, true)]
+        [TestCase("hls-mjpeg.avi", true, null)]
+        [TestCase("hls-mjpeg.avi", false, null)]
+        [TestCase("hls-h264.avi", false, 6)]
+        [TestCase("hls-avc-aac.mkv", false, 8)]
+        [TestCase("hls-avc-aac.mkv", false, 8, true)]
         public async Task Hls_Master_Playlist_Exposes_Supported_Renditions_For_Transcodable_Share(
-            string filename, string width, string height, bool includeSource, int? originalSegmentSeconds, bool split = false)
+            string filename, bool includeSource, int? originalSegmentSeconds, bool split = false)
         {
             string authToken = await LoginAsync();
             _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authToken);
@@ -44,17 +44,6 @@ namespace Cotton.Server.IntegrationTests
             NodeFileManifestDto file = listing.Files.Single(x => x.Name == filename);
             byte[] previewBytes = CreateWebpSignatureBytes("video preview");
             await StoreSmallPreviewAsync(file.Id, Hasher.HashData(previewBytes), previewBytes);
-            await using (AsyncServiceScope scope = _factory!.Services.CreateAsyncScope())
-            {
-                CottonDbContext dbContext = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
-                FileManifest manifest = await dbContext.FileManifests.SingleAsync(x => x.Id == file.FileManifestId);
-                manifest.Metadata = new Dictionary<string, string>
-                {
-                    [FileContentMetadataKeys.MediaWidth] = width,
-                    [FileContentMetadataKeys.MediaHeight] = height,
-                };
-                await dbContext.SaveChangesAsync();
-            }
 
             using HttpResponseMessage linkResponse = await _client.GetAsync(
                 $"/api/v1/files/{file.Id}/download-link");
@@ -63,8 +52,14 @@ namespace Cotton.Server.IntegrationTests
             string shareToken = ExtractToken(downloadLink);
             _client.DefaultRequestHeaders.Authorization = null;
 
-            using HttpResponseMessage response = await _client.GetAsync(
-                $"/api/v1/files/{file.Id}/hls/master.m3u8?token={shareToken}");
+            string masterUrl = $"/api/v1/files/{file.Id}/hls/master.m3u8?token={shareToken}";
+            if (originalSegmentSeconds is null)
+            {
+                string initialPlaylist = await _client.GetStringAsync(masterUrl);
+                Assert.That(initialPlaylist, Does.Not.Contain("quality=source"));
+                await PrepareMjpegMetadataAsync(file.FileManifestId, includeSource);
+            }
+            using HttpResponseMessage response = await _client.GetAsync(masterUrl);
             response.EnsureSuccessStatusCode();
             string playlist = await response.Content.ReadAsStringAsync();
 
@@ -100,6 +95,27 @@ namespace Cotton.Server.IntegrationTests
                 Assert.That(playlist, Does.Contain("quality=medium"));
                 Assert.That(playlist, Does.Contain("quality=low"));
             });
+        }
+
+        private async Task PrepareMjpegMetadataAsync(Guid manifestId, bool includeSource)
+        {
+            await using AsyncServiceScope scope = _factory!.Services.CreateAsyncScope();
+            CottonDbContext db = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
+            IMediator mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+            await mediator.Send(new ExtractFileManifestMetadataRequest { FileManifestId = manifestId },
+                TestContext.CurrentContext.CancellationToken);
+            FileManifest manifest = await db.FileManifests.SingleAsync(x => x.Id == manifestId);
+            Assert.That(manifest.Metadata![FileContentMetadataKeys.MediaWidth], Is.EqualTo("64"));
+            Assert.That(manifest.Metadata[FileContentMetadataKeys.MediaHeight], Is.EqualTo("48"));
+            if (!includeSource)
+            {
+                manifest.Metadata = new(manifest.Metadata)
+                {
+                    [FileContentMetadataKeys.MediaWidth] = "5472",
+                    [FileContentMetadataKeys.MediaHeight] = "3648",
+                };
+                await db.SaveChangesAsync();
+            }
         }
 
         [Test]

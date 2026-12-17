@@ -120,6 +120,7 @@ namespace Cotton.Previews
                 .AddStreamMetadataReader(new Eac3StreamMetadataReader())
                 .AddStreamMetadataReader(new H264StreamMetadataReader())
                 .AddStreamMetadataReader(new HevcStreamMetadataReader())
+                .AddStreamMetadataReader(new MjpegStreamMetadataReader())
                 .AddStreamMetadataReader(new Vp9StreamMetadataReader());
 
             foreach (WaveCompressedAudioCodec codec in WaveCodecs)

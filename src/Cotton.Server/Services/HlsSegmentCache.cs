@@ -63,12 +63,12 @@ namespace Cotton.Server.Services
             });
         }
 
-        internal bool TryGetPlan(Guid manifestId, [NotNullWhen(true)] out HlsVideoPlan? plan) =>
-            _cache.TryGetValue(manifestId, out plan) && plan is not null;
+        internal bool TryGetPlan(HlsVideoPlanKey key, [NotNullWhen(true)] out HlsVideoPlan? plan) =>
+            _cache.TryGetValue(key, out plan) && plan is not null;
 
-        internal void SetPlan(Guid manifestId, HlsVideoPlan plan)
+        internal void SetPlan(HlsVideoPlanKey key, HlsVideoPlan plan)
         {
-            _cache.Set(manifestId, plan, new MemoryCacheEntryOptions
+            _cache.Set(key, plan, new MemoryCacheEntryOptions
             {
                 AbsoluteExpirationRelativeToNow = VideoPlanLifetime,
                 Size = 256L + (long)plan.Renditions[0].Segments.Count * Unsafe.SizeOf<MediaTimeRange>(),

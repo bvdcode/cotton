@@ -4,6 +4,7 @@
 using Cotton.Database.Models;
 using Cotton.Server.Extensions;
 using Cotton.Server.Services;
+using Cotton.Server.Services.FileMetadata;
 using Cotton.Storage.Abstractions;
 using Cotton.Storage.Extensions;
 using Cotton.Storage.Pipelines;
@@ -24,20 +25,23 @@ namespace Cotton.Server.Handlers.Files
         public async Task<HlsVideoPlan> Handle(GetHlsVideoPlanQuery request, CancellationToken ct)
         {
             FileManifest manifest = request.NodeFile.FileManifest;
-            if (cache.TryGetPlan(manifest.Id, out HlsVideoPlan? plan))
+            HlsVideoPlanKey key = new(manifest.Id,
+                manifest.Metadata?.GetValueOrDefault(FileContentMetadataKeys.MediaWidth),
+                manifest.Metadata?.GetValueOrDefault(FileContentMetadataKeys.MediaHeight));
+            if (cache.TryGetPlan(key, out HlsVideoPlan? plan))
             {
                 return plan;
             }
 
             await using IAsyncDisposable manifestLease = await coordinator.EnterManifestAsync(manifest.Id, ct);
-            if (cache.TryGetPlan(manifest.Id, out plan))
+            if (cache.TryGetPlan(key, out plan))
             {
                 return plan;
             }
 
             await using IAsyncDisposable probeLease = await coordinator.EnterProbeAsync(ct);
             plan = await WithIndexedInputAsync(manifest, input => transcoder.PlanAsync(input, ct, manifest.Metadata), ct);
-            cache.SetPlan(manifest.Id, plan);
+            cache.SetPlan(key, plan);
             return plan;
         }
 
