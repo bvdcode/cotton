@@ -8,10 +8,9 @@ using Cotton.Server.Extensions;
 using Cotton.Server.Handlers.Files;
 using Cotton.Server.Models;
 using Cotton.Server.Models.Requests;
-using Cotton.Server.Services;
+using Cotton.Streaming;
 using EasyExtensions.AspNetCore.Extensions;
 using EasyExtensions.Mediator;
-using Mediana.Core.Memory;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Cotton.Server.Controllers
@@ -43,15 +42,11 @@ namespace Cotton.Server.Controllers
 
             string credentialQuery = credentials.ToQueryString();
             string playlistUrl = Routes.V1.Files + $"/{nodeFileId}/hls/playlist.m3u8?{credentialQuery}&quality=";
-            HlsManifestBuilder.HlsVariant[] variants = plan.Renditions
-                .Select(rendition => new HlsManifestBuilder.HlsVariant(
-                    rendition.Name, rendition.Bandwidth, playlistUrl + rendition.Quality))
-                .ToArray();
             Response.Headers.CacheControl = "private, no-store, no-transform";
             Response.RegisterDeleteAfterUse(_dbContext, lookup.DownloadToken);
             return Content(
-                HlsManifestBuilder.BuildMaster(variants, plan.Renditions.Any(r => r.ResetTransport)),
-                HlsManifestBuilder.ContentType,
+                plan.BuildMasterPlaylist(quality => playlistUrl + quality),
+                HlsPlayback.PlaylistContentType,
                 System.Text.Encoding.UTF8);
         }
 
@@ -80,14 +75,13 @@ namespace Cotton.Server.Controllers
             }
 
             string credentialQuery = credentials.ToQueryString();
-            string manifest = HlsManifestBuilder.Build(rendition.Segments,
+            string manifest = rendition.BuildPlaylist(
                 segmentIndex => Routes.V1.Files
-                    + $"/{nodeFileId}/hls/seg-{segmentIndex}.ts?{credentialQuery}&quality={rendition.Quality}",
-                rendition.ResetTransport);
+                    + $"/{nodeFileId}/hls/seg-{segmentIndex}.ts?{credentialQuery}&quality={rendition.Quality}");
 
             Response.Headers.CacheControl = "private, no-store, no-transform";
             Response.RegisterDeleteAfterUse(_dbContext, lookup.DownloadToken);
-            return Content(manifest, HlsManifestBuilder.ContentType, System.Text.Encoding.UTF8);
+            return Content(manifest, HlsPlayback.PlaylistContentType, System.Text.Encoding.UTF8);
         }
 
         [HttpGet(Routes.V1.Files + "/{nodeFileId:guid}/hls/seg-{segmentIndex:int}.ts")]
@@ -120,7 +114,7 @@ namespace Cotton.Server.Controllers
             {
                 return CottonResult.NotFound("HLS rendition not available.");
             }
-            if (segmentIndex >= rendition.Segments.Count)
+            if (segmentIndex >= rendition.SegmentCount)
             {
                 return CottonResult.NotFound("Segment index out of range.");
             }
@@ -132,7 +126,7 @@ namespace Cotton.Server.Controllers
                     new GetHlsSegmentQuery(nodeFile, plan, rendition, segmentIndex), HttpContext.RequestAborted);
                 return ServeHlsSegment(bytes);
             }
-            catch (Exception ex) when (IsUnsupportedMedia(ex))
+            catch (Exception ex) when (HlsPlayback.IsUnsupportedMedia(ex))
             {
                 _logger.LogWarning(ex, "HLS segment {SegmentIndex} is unsupported for node file {NodeFileId}",
                     segmentIndex, nodeFileId);
@@ -144,7 +138,7 @@ namespace Cotton.Server.Controllers
         {
             Response.Headers.CacheControl = "private, max-age=300";
             Response.Headers.ContentEncoding = "identity";
-            return File(bytes, VideoTranscoder.SegmentContentType);
+            return File(bytes, HlsPlayback.SegmentContentType);
         }
 
         private async Task<HlsSourceLookup> ResolveTranscodableSourceAsync(
@@ -207,15 +201,12 @@ namespace Cotton.Server.Controllers
             {
                 return await _mediator.Send(new GetHlsVideoPlanQuery(nodeFile), HttpContext.RequestAborted);
             }
-            catch (Exception ex) when (IsUnsupportedMedia(ex))
+            catch (Exception ex) when (HlsPlayback.IsUnsupportedMedia(ex))
             {
                 _logger.LogWarning(ex, "Could not plan HLS segments for node file {NodeFileId}", nodeFile.Id);
                 return null;
             }
         }
-
-        private static bool IsUnsupportedMedia(Exception exception) =>
-            exception is InvalidDataException or NotSupportedException or MediaMemoryLimitException;
 
         private static IActionResult UnsupportedVideo() =>
             CottonResult.BadRequest("This video cannot be streamed. Download the original file to play it.");

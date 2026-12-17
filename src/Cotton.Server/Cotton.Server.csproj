@@ -25,8 +25,6 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Mediana.Containers.MpegTs" Version="0.1.95" />
-		<PackageReference Include="Mediana.Streaming.Hls" Version="0.1.95" />
 		<PackageReference Include="Pgvector.EntityFrameworkCore" Version="0.3.0" />
 		<Folder Include="wwwroot\" />
 		<PackageReference Include="EasyExtensions.Clients" Version="4.0.1" />
@@ -53,6 +51,7 @@
 		<ProjectReference Include="..\Cotton.Shared\Cotton.csproj" />
 		<ProjectReference Include="..\Cotton.Crypto\Cotton.Crypto.csproj" />
 		<ProjectReference Include="..\Cotton.Storage\Cotton.Storage.csproj" />
+		<ProjectReference Include="..\Cotton.Streaming\Cotton.Streaming.csproj" />
 		<ProjectReference Include="..\Cotton.Topology\Cotton.Topology.csproj" />
 		<ProjectReference Include="..\Cotton.Previews\Cotton.Previews.csproj" />
 		<ProjectReference Include="..\Cotton.TextExtraction\Cotton.TextExtraction.csproj" />

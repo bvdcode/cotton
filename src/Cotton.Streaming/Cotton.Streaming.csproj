@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net11.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<IsPackable>false</IsPackable>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="EasyExtensions.Analyzers" Version="4.0.1">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Cotton.Media\Cotton.Media.csproj" />
+		<PackageReference Include="Mediana.Containers.MpegTs" Version="0.1.95" />
+		<PackageReference Include="Mediana.Streaming.Hls" Version="0.1.95" />
+		<PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="11.0.0" />
+		<Compile Include="..\Common\Concurrency\*.cs" Link="Concurrency\%(Filename)%(Extension)" />
+		<InternalsVisibleTo Include="Cotton.Streaming.Tests" />
+	</ItemGroup>
+</Project>

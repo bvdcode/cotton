@@ -14,6 +14,7 @@ using Cotton.Server.Services.Passkeys;
 using Cotton.Storage.Abstractions;
 using Cotton.Storage.Pipelines;
 using Cotton.Storage.Processors;
+using Cotton.Streaming;
 using Cotton.Topology;
 using Cotton.Topology.Abstractions;
 using EasyExtensions.AspNetCore.Authorization.Extensions;
@@ -160,9 +161,12 @@ namespace Cotton.Server.Extensions
                 .AddScoped<DefaultUserContentSeeder>()
                 .AddScoped<ChunkUsageService>()
                 .AddScoped<StorageUsageStatsService>()
-                .AddScoped<VideoTranscoder>()
-                .AddSingleton<HlsTranscodeCoordinator>()
-                .AddSingleton<HlsSegmentCache>()
+                .AddSingleton(sp =>
+                {
+                    ResourceConcurrencyOptions limits = sp.GetRequiredService<IOptions<ResourceConcurrencyOptions>>().Value;
+                    return new HlsPlayback(limits.HlsTranscodes, limits.HlsProbes,
+                        sp.GetRequiredService<IOptions<HlsSegmentCacheOptions>>().Value, sp.GetRequiredService<ILoggerFactory>());
+                })
                 .AddSingleton<DatabaseBackupKeyProvider>()
                 .AddScoped<IS3Provider, S3Provider>()
                 .AddScoped<INotificationsProvider, CottonNotifications>()

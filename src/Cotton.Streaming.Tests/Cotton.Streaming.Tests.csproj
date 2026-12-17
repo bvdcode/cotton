@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net11.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<IsPackable>false</IsPackable>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="EasyExtensions.Analyzers" Version="4.0.1">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Cotton.Streaming\Cotton.Streaming.csproj" />
+		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+		<PackageReference Include="NUnit" Version="5.0.0" />
+		<PackageReference Include="NUnit3TestAdapter" Version="6.3.1" />
+		<Using Include="NUnit.Framework" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Compile Include="..\Cotton.Previews.Tests\TestInfrastructure\ReadTrackingStream.cs" Link="Common\ReadTrackingStream.cs" />
+		<None Update="Fixtures\*" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\Cotton.Previews.Tests\Fixtures\Media\video-1.webm" Link="Fixtures\video-1.webm" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+</Project>
