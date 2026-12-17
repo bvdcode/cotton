@@ -1674,11 +1674,11 @@
       "setupTitle": "Configure um segundo fator",
       "verifyTitle": "Confirme o acesso",
       "setupRequired": "Para continuar, configure um aplicativo autenticador ou uma chave de acesso.",
-      "title": "Autenticação de dois fatores",
       "caption": "Digite o código de 6 dígitos do seu aplicativo autenticador.",
       "digit": "Dígito",
       "required": "O código de autenticação de dois fatores é obrigatório.",
       "invalid": "Código de autenticação de dois fatores inválido.",
+      "expired": "O tempo para fazer login expirou. Faça login novamente.",
       "locked": "Muitas tentativas. Tente novamente mais tarde."
     },
     "loginButton": "Entrar",

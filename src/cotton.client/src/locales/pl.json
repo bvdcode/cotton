@@ -1675,11 +1675,11 @@
       "setupTitle": "Skonfiguruj drugi składnik",
       "verifyTitle": "Potwierdź logowanie",
       "setupRequired": "Aby kontynuować, skonfiguruj aplikację uwierzytelniającą lub klucz dostępu.",
-      "title": "Uwierzytelnianie dwuskładnikowe",
       "caption": "Wprowadź 6-cyfrowy kod z aplikacji uwierzytelniającej.",
       "digit": "Cyfra",
       "required": "Kod uwierzytelniania dwuskładnikowego jest wymagany.",
       "invalid": "Nieprawidłowy kod uwierzytelniania dwuskładnikowego.",
+      "expired": "Upłynął czas na logowanie. Zaloguj się ponownie.",
       "locked": "Zbyt wiele prób. Spróbuj ponownie później."
     },
     "loginButton": "Zaloguj się",

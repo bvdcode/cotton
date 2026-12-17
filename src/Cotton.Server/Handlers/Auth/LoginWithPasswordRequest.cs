@@ -58,11 +58,11 @@ namespace Cotton.Server.Handlers.Auth
                     return new ApiProblemResult(403, "Complete two-factor authentication.", "sign_in_factor_required");
                 }
             }
-            string? totpError = await mediator.Send(new ValidateLoginTotpRequest(
+            ApiProblemResult? totpError = await mediator.Send(new ValidateLoginTotpRequest(
                 user, credentials.TwoFactorCode, request.ClientIpAddress, request.UserAgent), cancellationToken);
             if (totpError is not null)
             {
-                return new ApiProblemResult(StatusCodes.Status403Forbidden, totpError, "forbidden");
+                return totpError;
             }
 
             AuthType method = user.IsTotpEnabled ? AuthType.TimeBasedOneTimePassword : AuthType.Credentials;

@@ -1667,11 +1667,11 @@
       "setupTitle": "Zweiten Faktor einrichten",
       "verifyTitle": "Anmeldung bestätigen",
       "setupRequired": "Richte eine Authenticator-App oder einen Passkey ein, um fortzufahren.",
-      "title": "Zwei-Faktor-Authentifizierung",
       "caption": "Gib den 6-stelligen Code aus deiner Authenticator-App ein.",
       "digit": "Ziffer",
       "required": "Code für Zwei-Faktor-Authentifizierung ist erforderlich.",
       "invalid": "Ungültiger Code für Zwei-Faktor-Authentifizierung.",
+      "expired": "Die Anmeldezeit ist abgelaufen. Bitte melde dich erneut an.",
       "locked": "Zu viele Versuche. Bitte versuche es später erneut."
     },
     "loginButton": "Anmelden",

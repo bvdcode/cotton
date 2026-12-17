@@ -1680,11 +1680,11 @@
       "setupTitle": "设置第二个验证因素",
       "verifyTitle": "确认登录",
       "setupRequired": "请设置身份验证器或通行密钥以继续。",
-      "title": "双重认证",
       "caption": "请输入身份验证器应用中的 6 位验证码。",
       "digit": "数字",
       "required": "需要输入双重认证验证码。",
       "invalid": "双重认证验证码无效。",
+      "expired": "登录已超时。请重新登录。",
       "locked": "尝试次数过多，请稍后再试。"
     },
     "loginButton": "登录",

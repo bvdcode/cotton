@@ -4,18 +4,21 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { SignInFactorPage } from "./SignInFactorPage";
 
-const { get, confirm, verify, success, setAuthenticated } = vi.hoisted(() => ({
-  get: vi.fn(),
-  confirm: vi.fn(),
-  verify: vi.fn(),
-  success: vi.fn(),
-  setAuthenticated: vi.fn(),
-}));
+const { get, confirm, verify, success, error, setAuthenticated } = vi.hoisted(
+  () => ({
+    get: vi.fn(),
+    confirm: vi.fn(),
+    verify: vi.fn(),
+    success: vi.fn(),
+    error: vi.fn(),
+    setAuthenticated: vi.fn(),
+  }),
+);
 
 vi.mock("@features/auth", () => ({
   useAuth: () => ({ setAuthenticated }),
 }));
-vi.mock("@shared/ui/notifications", () => ({ toast: { success } }));
+vi.mock("@shared/ui/notifications", () => ({ toast: { success, error } }));
 vi.mock("@shared/api/recoveryCodesApi", () => ({
   recoveryCodesApi: { confirm },
 }));
@@ -42,14 +45,16 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
-function renderFactor(hasTotp = true, hasPasskey = false) {
-  get.mockResolvedValue({ hasTotp, hasPasskey, returnUrl: "/" });
+function renderFactor(
+  hasTotp = true,
+  hasPasskey = false,
+  from: string | null = "/files",
+) {
+  get.mockResolvedValue({ hasTotp, hasPasskey, returnUrl: "/settings" });
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter
-        initialEntries={[
-          { pathname: "/login/factor", state: { from: "/files" } },
-        ]}
+        initialEntries={[{ pathname: "/login/factor", state: { from } }]}
       >
         <Routes>
           <Route path="/login/factor" element={<SignInFactorPage />} />
@@ -71,6 +76,47 @@ async function startRecovery() {
     clipboardData: { getData: () => "123456" },
   });
 }
+
+async function submitCode(code = "123456") {
+  fireEvent.paste(await screen.findByLabelText("twoFactor.digit 1"), {
+    clipboardData: { getData: () => code },
+  });
+  fireEvent.click(screen.getByText("loginButton"));
+}
+
+it.each([
+  ["/files", "/files"],
+  [null, "/settings"],
+])(
+  "restarts an expired sign-in and keeps the destination for %s",
+  async (from, expected) => {
+    renderFactor(true, false, from);
+    verify.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 400, data: { code: "sign_in_factor_expired" } },
+    });
+    await submitCode();
+    expect(await screen.findByText("Login " + expected)).toBeInTheDocument();
+    expect(error).toHaveBeenCalledWith("twoFactor.expired");
+    expect(success).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  ["invalid_totp", "twoFactor.invalid"],
+  ["totp_locked", "twoFactor.locked"],
+])("shows the specific error for %s", async (code, key) => {
+  renderFactor();
+  verify.mockRejectedValueOnce({
+    isAxiosError: true,
+    response: { status: 403, data: { code } },
+  });
+  await submitCode();
+  expect(await screen.findByText(key)).toBeInTheDocument();
+  expect(setAuthenticated).not.toHaveBeenCalled();
+  expect(confirm).not.toHaveBeenCalled();
+});
 
 it("returns to login with the original destination if sign-in expired after recovery", async () => {
   renderFactor();
@@ -117,16 +163,15 @@ it("keeps setup open if confirmation failed and allows another attempt", async (
 it("allows a passkey-only user to retry with the new authenticator without reusing the ticket", async () => {
   renderFactor(false, true);
   await startRecovery();
-  verify.mockRejectedValueOnce(new Error("verification failed"));
+  verify.mockRejectedValueOnce({ isAxiosError: true });
   fireEvent.click(screen.getByText("totp.confirm.button"));
-  expect(await screen.findByText("errorMessage")).toBeInTheDocument();
+  expect(
+    await screen.findByText("common:errors.serverUnavailableDescription"),
+  ).toBeInTheDocument();
   expect(success).not.toHaveBeenCalled();
   expect(screen.queryByText("totp.confirm.button")).not.toBeInTheDocument();
-  fireEvent.paste(await screen.findByLabelText("twoFactor.digit 1"), {
-    clipboardData: { getData: () => "654321" },
-  });
   verify.mockResolvedValueOnce({ user: { username: "member" }, codes: [] });
-  fireEvent.click(screen.getByText("loginButton"));
+  await submitCode("654321");
   expect(await screen.findByText("Files")).toBeInTheDocument();
   expect(verify).toHaveBeenLastCalledWith("654321");
   expect(get).toHaveBeenCalledTimes(1);

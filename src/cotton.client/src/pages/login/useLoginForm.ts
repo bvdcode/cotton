@@ -19,15 +19,14 @@ import {
   toCredentialRequestOptions,
 } from "@shared/passkeys/webauthn";
 import {
-  getApiErrorMessage,
   hasApiErrorToastBeenDispatched,
   isAxiosError,
 } from "@shared/api/httpClient";
 import { getUsernameError } from "@shared/validation/username";
 import {
+  getTotpErrorKey,
   isEmail,
   normalizeTwoFactorCode,
-  tryGetTwoFactorHint,
   type ToastSeverity,
 } from "./loginUtils";
 import {
@@ -69,7 +68,7 @@ export const useLoginForm = ({
   const returnPath = getSafeAuthReturnPath(
     readStringProperty(location.state, "from") ?? "/",
   );
-  const { t } = useTranslation("login");
+  const { t } = useTranslation(["login", "common"]);
   const { setAuthenticated } = useAuth();
   const [searchParams] = useSearchParams();
   const [initialDemoCredentials] = useState<DemoCredentials | null>(() =>
@@ -144,29 +143,22 @@ export const useLoginForm = ({
       navigate(returnPath);
     } catch (e) {
       if (isAxiosError<{ code?: string }>(e)) {
-        if (e.response?.data?.code === "sign_in_factor_required") {
+        if (!e.response) {
+          showToast(t("common:errors.serverUnavailableDescription"), "error");
+          return;
+        }
+        if (e.response.data?.code === "sign_in_factor_required") {
           navigate("/login/factor", { state: location.state });
           return;
         }
-        const status = e.response?.status;
-        const serverMessage = getApiErrorMessage(e) ?? undefined;
-        const hint = tryGetTwoFactorHint({ status, serverMessage });
-
-        if (hint === "required") {
+        const errorKey = getTotpErrorKey(e.response);
+        if (errorKey) {
           setRequiresTwoFactor(true);
-          setTwoFactorCode("");
-          return;
-        }
-
-        if (hint === "invalid") {
-          setRequiresTwoFactor(true);
-          showToast(t("twoFactor.invalid"), "error");
-          return;
-        }
-
-        if (hint === "locked") {
-          setRequiresTwoFactor(true);
-          showToast(t("twoFactor.locked"), "error");
+          if (errorKey === "twoFactor.required") {
+            setTwoFactorCode("");
+          } else {
+            showToast(t(errorKey), "error");
+          }
           return;
         }
 

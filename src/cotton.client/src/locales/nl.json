@@ -1672,11 +1672,11 @@
       "setupTitle": "Stel een tweede factor in",
       "verifyTitle": "Bevestig je aanmelding",
       "setupRequired": "Stel een authenticator-app of passkey in om door te gaan.",
-      "title": "Tweestapsverificatie",
       "caption": "Voer de 6-cijferige code uit uw authenticator-app in.",
       "digit": "Cijfer",
       "required": "Code voor tweestapsverificatie is vereist.",
       "invalid": "Ongeldige code voor tweestapsverificatie.",
+      "expired": "De tijd om in te loggen is verstreken. Log opnieuw in.",
       "locked": "Te veel pogingen. Probeer het later opnieuw."
     },
     "loginButton": "Inloggen",

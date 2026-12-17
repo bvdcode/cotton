@@ -75,7 +75,12 @@ export const LoginPage = () => {
           {showFirstRunAlert && <FirstRunNotice />}
           <LoginActions form={form} isFirstRunMode={isFirstRunMode} />
           {!showFirstRunAlert && (
-            <Button component={Link} to="/login/recover" size="small">
+            <Button
+              component={Link}
+              to="/login/recover"
+              size="small"
+              color="inherit"
+            >
               {t("recovery.use")}
             </Button>
           )}
@@ -133,11 +138,16 @@ const LoginHeader = ({ form }: LoginHeaderProps) => {
         display: "flex",
         justifyContent: "space-between",
         alignItems: "center",
+        gap: 1.5,
         mb: 3,
       }}
     >
-      <Typography variant="h4" component="h1">
-        {form.requiresTwoFactor ? t("twoFactor.title") : t("title")}
+      <Typography
+        variant="h4"
+        component="h1"
+        sx={{ minWidth: 0, overflowWrap: "anywhere" }}
+      >
+        {form.requiresTwoFactor ? t("twoFactor.verifyTitle") : t("title")}
       </Typography>
       <Avatar src="/assets/icons/icon.svg" alt="App Logo" />
     </Box>

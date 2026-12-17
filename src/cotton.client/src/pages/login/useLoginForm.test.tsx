@@ -92,10 +92,14 @@ describe("useLoginForm", () => {
     mocks.toastError.mockReset();
   });
 
-  it("shows the localized message when login is rejected", async () => {
-    mocks.login.mockRejectedValue(
-      buildLoginError("Invalid username or password"),
-    );
+  it.each([
+    [buildLoginError("Invalid username or password"), "errorMessage"],
+    [
+      new AxiosError("Network Error"),
+      "common:errors.serverUnavailableDescription",
+    ],
+  ] as const)("shows the localized message for %s", async (failure, key) => {
+    mocks.login.mockRejectedValue(failure);
     render(
       <MemoryRouter>
         <LoginFormProbe />
@@ -111,8 +115,8 @@ describe("useLoginForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "submit" }));
 
     await waitFor(() => {
-      expect(mocks.toastError).toHaveBeenCalledWith("errorMessage", {
-        toastId: "login:error:errorMessage",
+      expect(mocks.toastError).toHaveBeenCalledWith(key, {
+        toastId: `login:error:${key}`,
       });
     });
     expect(mocks.toastError).not.toHaveBeenCalledWith(

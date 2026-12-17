@@ -1671,11 +1671,11 @@
       "setupTitle": "Configurer un second facteur",
       "verifyTitle": "Confirmer la connexion",
       "setupRequired": "Configurez une application d’authentification ou une clé d’accès pour continuer.",
-      "title": "Authentification à deux facteurs",
       "caption": "Saisissez le code à 6 chiffres de votre application d'authentification.",
       "digit": "Chiffre",
       "required": "Le code d'authentification à deux facteurs est requis.",
       "invalid": "Code d'authentification à deux facteurs invalide.",
+      "expired": "Le délai de connexion a expiré. Veuillez vous reconnecter.",
       "locked": "Trop de tentatives. Veuillez réessayer plus tard."
     },
     "loginButton": "Se connecter",

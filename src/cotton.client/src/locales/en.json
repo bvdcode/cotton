@@ -1468,11 +1468,11 @@
       "setupTitle": "Set up a sign-in factor",
       "verifyTitle": "Confirm sign-in",
       "setupRequired": "Set up an authenticator or passkey to continue.",
-      "title": "Two-factor authentication",
       "caption": "Enter the 6-digit code from your authenticator app.",
       "digit": "Digit",
       "required": "Two-factor authentication code is required.",
       "invalid": "Invalid two-factor authentication code.",
+      "expired": "Sign-in expired. Sign in again.",
       "locked": "Too many attempts. Please try again later."
     },
     "loginButton": "Login",

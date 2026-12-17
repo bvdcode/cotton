@@ -30,10 +30,10 @@ namespace Cotton.Server.Handlers.Auth
             string[]? codes = null;
             if (user.IsTotpEnabled)
             {
-                string? error = await mediator.Send(new ValidateLoginTotpRequest(user, request.Code, request.Address, request.UserAgent), ct);
+                ApiProblemResult? error = await mediator.Send(new ValidateLoginTotpRequest(user, request.Code, request.Address, request.UserAgent), ct);
                 if (error is not null)
                 {
-                    return new ApiProblemResult(403, error, "invalid_totp");
+                    return error;
                 }
             }
             else

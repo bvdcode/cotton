@@ -1672,11 +1672,11 @@
       "setupTitle": "Nastavte druhý faktor",
       "verifyTitle": "Potvrďte přihlášení",
       "setupRequired": "Pro pokračování nastavte ověřovací aplikaci nebo přístupový klíč.",
-      "title": "Dvoufaktorové ověření",
       "caption": "Zadejte šestimístný kód z aplikace autentizátoru.",
       "digit": "Číslice",
       "required": "Kód dvoufaktorového ověření je vyžadován.",
       "invalid": "Neplatný kód dvoufaktorového ověření.",
+      "expired": "Čas pro přihlášení vypršel. Přihlaste se znovu.",
       "locked": "Příliš mnoho pokusů. Zkuste to prosím později."
     },
     "loginButton": "Přihlásit se",

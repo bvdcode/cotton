@@ -7,6 +7,7 @@ using Cotton.Database.Models;
 using Cotton.Server.Abstractions;
 using Cotton.Server.Extensions;
 using Cotton.Server.Helpers;
+using Cotton.Server.Models.Results;
 using Cotton.Server.Providers;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
@@ -15,16 +16,16 @@ using System.Net;
 namespace Cotton.Server.Handlers.Auth
 {
     public record ValidateLoginTotpRequest(
-        User User, string? TwoFactorCode, IPAddress ClientIpAddress, string UserAgent) : IRequest<string?>;
+        User User, string? TwoFactorCode, IPAddress ClientIpAddress, string UserAgent) : IRequest<ApiProblemResult?>;
 
     public class ValidateLoginTotpRequestHandler(
         CottonDbContext _dbContext,
         IStreamCipher _crypto,
         SettingsProvider _settings,
         INotificationsProvider _notifications,
-        IGeoLookupService _geoLookup) : IRequestHandler<ValidateLoginTotpRequest, string?>
+        IGeoLookupService _geoLookup) : IRequestHandler<ValidateLoginTotpRequest, ApiProblemResult?>
     {
-        public async Task<string?> Handle(ValidateLoginTotpRequest request, CancellationToken cancellationToken)
+        public async Task<ApiProblemResult?> Handle(ValidateLoginTotpRequest request, CancellationToken cancellationToken)
         {
             User user = request.User;
             if (!user.IsTotpEnabled)
@@ -34,7 +35,7 @@ namespace Cotton.Server.Handlers.Auth
 
             if (string.IsNullOrWhiteSpace(request.TwoFactorCode))
             {
-                return "Two-factor authentication code is required";
+                return new ApiProblemResult(StatusCodes.Status403Forbidden, "Two-factor authentication code is required", "totp_required");
             }
 
             if (user.TotpSecretEncrypted is null)
@@ -51,7 +52,7 @@ namespace Cotton.Server.Handlers.Auth
                     maxFailedAttempts,
                     request.ClientIpAddress,
                     request.UserAgent);
-                return "Maximum number of TOTP verification attempts exceeded";
+                return new ApiProblemResult(StatusCodes.Status403Forbidden, "Maximum number of TOTP verification attempts exceeded", "totp_locked");
             }
 
             string secret = await _crypto.DecryptStringAsync(
@@ -68,7 +69,7 @@ namespace Cotton.Server.Handlers.Auth
                     user.TotpFailedAttempts,
                     request.ClientIpAddress,
                     request.UserAgent);
-                return "Invalid two-factor authentication code";
+                return new ApiProblemResult(StatusCodes.Status403Forbidden, "Invalid two-factor authentication code", "invalid_totp");
             }
 
             user.TotpFailedAttempts = 0;

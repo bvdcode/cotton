@@ -188,6 +188,7 @@ namespace Cotton.Server.IntegrationTests
             using HttpResponseMessage locked = await _client.PostAsJsonAsync(Login,
                 new { username = "alice", password = "oldpassword", twoFactorCode = original.ComputeTotp() });
             Assert.That(locked.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(await locked.Content.ReadAsStringAsync(), Does.Contain("totp_locked"));
             using HttpResponseMessage reset = await _client.PostAsJsonAsync("/api/v1/auth/reset-password",
                 new { token = resetToken, newPassword = "ReplacementPass_234" });
             reset.EnsureSuccessStatusCode();

@@ -1673,11 +1673,11 @@
       "setupTitle": "Configura un secondo fattore",
       "verifyTitle": "Conferma l’accesso",
       "setupRequired": "Per continuare, configura un’app di autenticazione o una passkey.",
-      "title": "Autenticazione a due fattori",
       "caption": "Inserisca il codice a 6 cifre dalla Sua app di autenticazione.",
       "digit": "Cifra",
       "required": "Il codice di autenticazione a due fattori è obbligatorio.",
       "invalid": "Codice di autenticazione a due fattori non valido.",
+      "expired": "Il tempo per accedere è scaduto. Accedi di nuovo.",
       "locked": "Troppi tentativi. Riprovi più tardi."
     },
     "loginButton": "Accedi",

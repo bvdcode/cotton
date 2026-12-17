@@ -72,11 +72,11 @@ namespace Cotton.Server.IntegrationTests
 
             using HttpResponseMessage missing = await PostLoginAsync("totpuser", "testpassword", "8.8.8.8");
             await AssertProblemAsync(missing, HttpStatusCode.Forbidden,
-                "Two-factor authentication code is required", "forbidden", "/api/v1/auth/login");
+                "Two-factor authentication code is required", "totp_required", "/api/v1/auth/login");
 
             using HttpResponseMessage invalid = await PostTotpLoginAsync("invalid");
             await AssertProblemAsync(invalid, HttpStatusCode.Forbidden,
-                "Invalid two-factor authentication code", "forbidden", "/api/v1/auth/login");
+                "Invalid two-factor authentication code", "invalid_totp", "/api/v1/auth/login");
             Assert.That(await GetTotpFailedAttemptsAsync("totpuser"), Is.EqualTo(1));
 
             using HttpResponseMessage valid = await PostTotpLoginAsync(totp.ComputeTotp());
@@ -84,6 +84,31 @@ namespace Cotton.Server.IntegrationTests
             AuthSessionResponseDto signedIn = (await valid.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!;
             Assert.That(ReadAuthenticationMethod(signedIn), Is.EqualTo(AuthType.TimeBasedOneTimePassword.ToString()));
             Assert.That(await GetTotpFailedAttemptsAsync("totpuser"), Is.Zero);
+        }
+
+        [Test]
+        public async Task PendingSignIn_DistinguishesIncorrectCodesFromLockout()
+        {
+            const string verify = "/api/v1/auth/login/factor/totp/verify";
+            AuthSessionResponseDto login = await LoginAsync("totpuser", "testpassword");
+            _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
+            Totp totp = await SetUpTotpAsync();
+            _client.DefaultRequestHeaders.Authorization = null;
+            await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
+            SettingsProvider settings = scope.ServiceProvider.GetRequiredService<SettingsProvider>();
+            await settings.UpdateSettingsAsync(current => current.AuthenticationPolicy = AuthenticationPolicy.RequireTwoFactor, "http://localhost");
+            using HttpResponseMessage pending = await PostLoginAsync("totpuser", "testpassword", "8.8.8.8");
+            Assert.That(pending.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            _client.DefaultRequestHeaders.Add("Cookie", pending.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
+
+            using HttpResponseMessage invalid = await _client.PostAsJsonAsync(verify, new { twoFactorCode = "abcdef" });
+            await AssertProblemAsync(invalid, HttpStatusCode.Forbidden, "Invalid two-factor authentication code", "invalid_totp", verify);
+            CottonDbContext db = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
+            User user = await db.Users.SingleAsync(item => item.Id == login.User.Id);
+            user.TotpFailedAttempts = settings.GetServerSettings().TotpMaxFailedAttempts;
+            await db.SaveChangesAsync();
+            using HttpResponseMessage locked = await _client.PostAsJsonAsync(verify, new { twoFactorCode = totp.ComputeTotp() });
+            await AssertProblemAsync(locked, HttpStatusCode.Forbidden, "Maximum number of TOTP verification attempts exceeded", "totp_locked", verify);
         }
 
         [Test]

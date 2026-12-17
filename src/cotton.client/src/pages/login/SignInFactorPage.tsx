@@ -15,6 +15,7 @@ import { readStringProperty } from "@shared/utils/typeGuards";
 import { TotpSetupForm } from "../profile/components/TotpSetupForm";
 import { RecoveryCodesDialog } from "../profile/components/RecoveryCodesDialog";
 import { TwoFactorFields } from "./components/TwoFactorFields";
+import { getTotpErrorKey } from "./loginUtils";
 
 const factorQueryKey = ["pending-sign-in-factor"];
 
@@ -39,13 +40,11 @@ export function SignInFactorPage() {
   const [error, setError] = useState("");
   const [codes, setCodes] = useState<string[]>([]);
   const enroll = data !== undefined && !data.hasTotp && !data.hasPasskey;
+  const from =
+    readStringProperty(location.state, "from") ?? data?.returnUrl ?? "/";
   const returnToLogin = () =>
-    navigate("/login", { replace: true, state: location.state });
-  const proceed = () =>
-    navigate(
-      readStringProperty(location.state, "from") ?? data?.returnUrl ?? "/",
-      { replace: true },
-    );
+    navigate("/login", { replace: true, state: { from } });
+  const proceed = () => navigate(from, { replace: true });
   const run = async (
     action: () => Promise<void>,
     failure = t("profile:recovery.confirmFailed"),
@@ -57,8 +56,12 @@ export function SignInFactorPage() {
     setBusy(true);
     try {
       await action();
-    } catch {
-      setError(failure);
+    } catch (error) {
+      if (isAxiosError(error) && !error.response) {
+        setError(t("common:errors.serverUnavailableDescription"));
+      } else {
+        setError(failure);
+      }
     } finally {
       setBusy(false);
     }
@@ -74,30 +77,37 @@ export function SignInFactorPage() {
     }
   };
   const verify = async () => {
-    if (!ticket) {
-      accept(await signInFactorApi.verify(code));
-      return;
+    if (ticket) {
+      await recoveryCodesApi.confirm(ticket, code);
+      queryClient.setQueryData<typeof data>(
+        factorQueryKey,
+        (current) => current && { ...current, hasTotp: true },
+      );
+      setTicket("");
+      setSetup(null);
+      setRecovering(false);
+      setCode("");
     }
-    await recoveryCodesApi.confirm(ticket, code);
-    queryClient.setQueryData<typeof data>(factorQueryKey, (current) =>
-      current && { ...current, hasTotp: true },
-    );
-    setTicket("");
-    setSetup(null);
-    setRecovering(false);
-    setCode("");
     try {
       accept(await signInFactorApi.verify(code));
     } catch (failure) {
-      if (
-        isAxiosError<{ code?: string }>(failure) &&
-        failure.response?.data?.code === "sign_in_factor_expired"
-      ) {
-        toast.success(t("profile:recovery.updatedSignInAgain"));
+      if (!isAxiosError<{ code?: string }>(failure)) {
+        setError(t("errorMessage"));
+        return;
+      }
+      if (!failure.response) {
+        throw failure;
+      }
+      if (failure.response.data?.code === "sign_in_factor_expired") {
+        if (ticket) {
+          toast.success(t("profile:recovery.updatedSignInAgain"));
+        } else {
+          toast.error(t("twoFactor.expired"));
+        }
         returnToLogin();
         return;
       }
-      setError(t("errorMessage"));
+      setError(t(getTotpErrorKey(failure.response) ?? "errorMessage"));
     }
   };
   return (
