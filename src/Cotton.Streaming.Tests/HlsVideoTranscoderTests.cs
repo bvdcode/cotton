@@ -17,6 +17,20 @@ namespace Cotton.Streaming.Tests
     public class HlsVideoTranscoderTests
     {
         [Test]
+        public async Task PlanningAgainWithDimensions_ReusesSingleDecodedAudioFrameFormat()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-single-audio-frame.mkv");
+            CancellationToken token = TestContext.CurrentContext.CancellationToken;
+            VideoTranscoder transcoder = new();
+            await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token);
+
+            HlsVideoPlan initial = await transcoder.PlanAsync(input, token);
+            Assert.That(initial.Audio is { Format: not null }, Is.True);
+            HlsVideoPlan updated = await transcoder.PlanAsync(input, token, (64, 64));
+            Assert.That(updated.Audio, Is.EqualTo(initial.Audio));
+        }
+
+        [Test]
         public async Task Original_CopiesH264AtASeekBoundaryAndKeepsCompatibleAudio()
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-avc-aac.mkv");

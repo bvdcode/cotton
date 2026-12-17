@@ -90,7 +90,7 @@ namespace Cotton.Streaming
                 throw new InvalidDataException("The video track contains no playable segments.");
             }
 
-            (int StreamIndex, AudioFormat? Format)? audio = await PlanAudioAsync(container, allocator, cancellationToken);
+            (int StreamIndex, AudioFormat? Format)? audio = await packets.GetAudioAsync(Engine, cancellationToken);
             RequireDecoder(video);
             ContainerStreamInfo? videoInfo = container.Info.StreamInfo?.GetValueOrDefault(video.StreamIndex);
             FrameRate? frameRate = videoInfo?.NominalFrameRate ?? videoInfo?.AverageFrameRate;
@@ -106,26 +106,6 @@ namespace Cotton.Streaming
             }
 
             return new HlsVideoPlan(video.StreamIndex, audio, renditions);
-        }
-
-        private static async Task<(int StreamIndex, AudioFormat? Format)?> PlanAudioAsync(
-            IIndexedPacketTimingReader container, MediaBufferAllocator allocator, CancellationToken cancellationToken)
-        {
-            EncodedStreamInfo? audio = container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Audio);
-            if (audio is null || container.GetPacketCount(audio.StreamIndex) == 0)
-            {
-                return null;
-            }
-            if (HlsCopyPlan.CanCopyAudio(audio, container))
-            {
-                return (audio.StreamIndex, null);
-            }
-
-            await using AudioSession session = Engine.OpenAudio(new BorrowedContainerReader(container), allocator,
-                audio.StreamIndex, cancellationToken: cancellationToken);
-            using AudioFrame first = await session.ReadFrameAsync(cancellationToken)
-                ?? throw new InvalidDataException("The audio track contains no decoded samples.");
-            return (audio.StreamIndex, first.Format);
         }
 
         internal async Task<byte[]> TranscodeSegmentAsync(
