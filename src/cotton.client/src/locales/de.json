@@ -1860,7 +1860,7 @@
         "codeRequired": "Bitte gib den 6-stelligen Code ein.",
         "invalidCode": "Ungültiger Code für die Zwei-Faktor-Authentifizierung.",
         "alreadyEnabled": "2FA ist bereits aktiviert.",
-        "setupNotInitiated": "Die 2FA-Einrichtung wurde nicht gestartet. Erzeuge zuerst einen QR-Code.",
+        "setupNotInitiated": "Starte die Einrichtung erneut, um einen neuen QR-Code zu erhalten.",
         "disableFailed": "2FA konnte nicht deaktiviert werden.",
         "invalidPassword": "Ungültiges Passwort."
       }

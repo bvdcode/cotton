@@ -1865,7 +1865,7 @@
         "codeRequired": "Digite o código de 6 dígitos.",
         "invalidCode": "Código de autenticação de dois fatores inválido.",
         "alreadyEnabled": "O 2FA já está ativado.",
-        "setupNotInitiated": "A configuração do 2FA não foi iniciada. Gere um QR code primeiro.",
+        "setupNotInitiated": "Reinicie a configuração para obter um novo código QR.",
         "disableFailed": "Falha ao desativar o 2FA.",
         "invalidPassword": "Senha inválida."
       }

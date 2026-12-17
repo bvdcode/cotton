@@ -85,6 +85,8 @@ export function SignInFactorPage() {
       if (isExpiredSignIn(error)) {
         expire();
       } else if (getApiErrorCode(error) === "sign_in_factors_changed") {
+        setSetup(null);
+        setCode("");
         await queryClient.invalidateQueries({ queryKey: factorQueryKey });
         setError(t("profile:passkeys.errors.factorsChanged"));
       } else if (getApiErrorCode(error) === "invalid_recovery_proof") {
@@ -109,6 +111,10 @@ export function SignInFactorPage() {
     }
   };
   const verify = async () => {
+    if (code.length !== 6) {
+      setError(t("twoFactor.required"));
+      return;
+    }
     if (ticket) {
       await recoveryCodesApi.confirm(ticket, code);
       queryClient.setQueryData<typeof data>(
@@ -127,12 +133,22 @@ export function SignInFactorPage() {
         setError(t("errorMessage"));
         return;
       }
-      if (!failure.response || (!ticket && isExpiredSignIn(failure))) {
+      if (
+        !failure.response ||
+        (!ticket && isExpiredSignIn(failure)) ||
+        getApiErrorCode(failure) === "sign_in_factors_changed"
+      ) {
         throw failure;
       }
       if (isExpiredSignIn(failure)) {
         toast.success(t("profile:recovery.updatedSignInAgain"));
         returnToLogin();
+        return;
+      }
+      if (getApiErrorCode(failure) === "totp_setup_required") {
+        setSetup(null);
+        setCode("");
+        setError(t("profile:totp.errors.setupNotInitiated"));
         return;
       }
       setError(t(getTotpErrorKey(failure.response) ?? "errorMessage"));

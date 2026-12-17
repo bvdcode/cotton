@@ -1865,7 +1865,7 @@
         "codeRequired": "Zadejte prosím šestimístný kód.",
         "invalidCode": "Neplatný kód dvoufaktorového ověření.",
         "alreadyEnabled": "2FA je již zapnuto.",
-        "setupNotInitiated": "Nastavení 2FA nebylo zahájeno. Nejprve vygenerujte QR kód.",
+        "setupNotInitiated": "Spusťte nastavení znovu a získejte nový QR kód.",
         "disableFailed": "Vypnutí 2FA se nezdařilo.",
         "invalidPassword": "Neplatné heslo."
       }

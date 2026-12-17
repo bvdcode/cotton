@@ -2,6 +2,7 @@ import { needsRecentFactor } from "@shared/api/recoveryCodesApi";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import {
+  getApiErrorCode,
   getApiErrorMessage,
   isAxiosError,
 } from "../../../shared/api/httpClient";
@@ -62,6 +63,11 @@ export const TotpSettingsCard = ({
     }
   };
 
+  const resetSetup = () => {
+    setTotpSetup(null);
+    setTotpCode("");
+  };
+
   const handleConfirmTotp = async () => {
     setTotpError(null);
     setTotpSuccess(false);
@@ -77,12 +83,32 @@ export const TotpSettingsCard = ({
       if (issued?.length) {
         setCodes(issued);
       }
-      const refreshed = await authApi.me();
-      onUserUpdate(refreshed);
+      resetSetup();
+      onUserUpdate(await authApi.me());
       setTotpSuccess(true);
-      setTotpSetup(null);
-      setTotpCode("");
     } catch (e) {
+      if (
+        getApiErrorCode(e) === "sign_in_factors_changed" ||
+        needsRecentFactor(e)
+      ) {
+        resetSetup();
+        setTotpError(
+          needsRecentFactor(e)
+            ? t("recovery.signIn")
+            : t("passkeys.errors.factorsChanged"),
+        );
+        try {
+          onUserUpdate(await authApi.me());
+        } catch (refreshError) {
+          setTotpError(
+            getApiErrorMessage(refreshError) ?? t("totp.errors.confirmFailed"),
+          );
+        }
+        return;
+      }
+      if (isAxiosError(e) && e.response?.status === 400) {
+        resetSetup();
+      }
       setTotpError(resolveTotpConfirmError(e, t));
     } finally {
       setTotpConfirmLoading(false);
@@ -196,9 +222,6 @@ const resolveTotpSetupError = <T,>(error: T, t: Translate) => {
 };
 
 const resolveTotpConfirmError = <T,>(error: T, t: Translate) => {
-  if (needsRecentFactor(error)) {
-    return t("recovery.signIn");
-  }
   if (isAxiosError(error)) {
     const statusMessage = getConfirmStatusMessage(error.response?.status, t);
     if (statusMessage) {

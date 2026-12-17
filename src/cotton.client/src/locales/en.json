@@ -1661,7 +1661,7 @@
         "codeRequired": "Please enter the 6-digit code.",
         "invalidCode": "Invalid two-factor authentication code.",
         "alreadyEnabled": "2FA is already enabled.",
-        "setupNotInitiated": "2FA setup has not been initiated. Generate a QR code first.",
+        "setupNotInitiated": "Start setup again to get a new QR code.",
         "disableFailed": "Failed to disable 2FA.",
         "invalidPassword": "Invalid password."
       }

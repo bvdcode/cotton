@@ -45,6 +45,10 @@ vi.mock("@shared/api/signInFactorApi", () => ({
     get,
     cancel,
     recover,
+    setup: async () => ({
+      secretBase32: "EXAMPLE",
+      otpAuthUri: "otpauth://totp/example",
+    }),
     usePasskey,
     verify,
   }),
@@ -256,4 +260,52 @@ it("keeps the recovery code field open when the backup code is rejected", async 
   ).toBeInTheDocument();
   expect(screen.getByLabelText("profile:recovery.code")).toBeInTheDocument();
   expect(confirm).not.toHaveBeenCalled();
+});
+
+async function startTotpEnrollment() {
+  renderFactor(false, false);
+  fireEvent.click(await screen.findByText("profile:totp.sectionTitle"));
+  fireEvent.paste(await screen.findByLabelText("totp.confirm.digit 1"), {
+    clipboardData: { getData: () => "123456" },
+  });
+}
+
+it.each([true, false])(
+  "replaces a stale QR code with the available sign-in factor (passkey: %s)",
+  async (hasPasskey) => {
+    await startTotpEnrollment();
+    get.mockResolvedValueOnce({ hasPasskey, hasTotp: !hasPasskey });
+    verify.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 409, data: { code: "sign_in_factors_changed" } },
+    });
+    fireEvent.click(screen.getByText("totp.confirm.button"));
+    expect(
+      await screen.findByText("profile:passkeys.errors.factorsChanged"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("totp.confirm.button")).not.toBeInTheDocument();
+    if (hasPasskey) {
+      expect(
+        await screen.findByText("passkey.loginButton"),
+      ).toBeInTheDocument();
+    } else {
+      expect(await screen.findByLabelText("twoFactor.digit 1")).toHaveValue("");
+    }
+    expect(verify).toHaveBeenCalledOnce();
+    expect(setAuthenticated).not.toHaveBeenCalled();
+  },
+);
+
+it("allows a new QR code after pending setup expires", async () => {
+  await startTotpEnrollment();
+  verify.mockRejectedValueOnce({
+    isAxiosError: true,
+    response: { status: 400, data: { code: "totp_setup_required" } },
+  });
+  fireEvent.click(screen.getByText("totp.confirm.button"));
+  expect(
+    await screen.findByText("profile:totp.errors.setupNotInitiated"),
+  ).toBeInTheDocument();
+  expect(screen.getByText("profile:totp.sectionTitle")).toBeInTheDocument();
+  expect(screen.queryByText("totp.confirm.button")).not.toBeInTheDocument();
 });

@@ -1863,7 +1863,7 @@
         "codeRequired": "Voer de 6-cijferige code in.",
         "invalidCode": "Ongeldige code voor tweestapsverificatie.",
         "alreadyEnabled": "2FA is al ingeschakeld.",
-        "setupNotInitiated": "De 2FA-installatie is niet gestart. Genereer eerst een QR-code.",
+        "setupNotInitiated": "Start de configuratie opnieuw voor een nieuwe QR-code.",
         "disableFailed": "2FA uitschakelen mislukt.",
         "invalidPassword": "Ongeldig wachtwoord."
       }

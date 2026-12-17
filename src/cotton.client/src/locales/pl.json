@@ -1868,7 +1868,7 @@
         "codeRequired": "Wprowadź 6-cyfrowy kod.",
         "invalidCode": "Nieprawidłowy kod uwierzytelniania dwuskładnikowego.",
         "alreadyEnabled": "2FA jest już włączone.",
-        "setupNotInitiated": "Konfiguracja 2FA nie została rozpoczęta. Najpierw wygeneruj kod QR.",
+        "setupNotInitiated": "Rozpocznij konfigurację ponownie, aby uzyskać nowy kod QR.",
         "disableFailed": "Nie udało się wyłączyć 2FA.",
         "invalidPassword": "Nieprawidłowe hasło."
       }
