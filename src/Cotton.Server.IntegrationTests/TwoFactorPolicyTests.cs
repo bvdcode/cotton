@@ -16,6 +16,25 @@ namespace Cotton.Server.IntegrationTests
         private const string Policy = "/api/v1/settings/authentication-policy/require-two-factor";
         private const string MemberPassword = "UserPass_123";
 
+        [Test]
+        public async Task SignIn_PasswordChangedAfterChallenge_ExpiresReadAndSetup()
+        {
+            await BeginAdminFactorAsync();
+            await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
+            CottonDbContext db = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
+            User user = await db.Users.SingleAsync(item => item.Username == "admin");
+            user.PasswordPhc = "changed";
+            await db.SaveChangesAsync();
+
+            using HttpResponseMessage read = await _client!.GetAsync(Factor);
+            using HttpResponseMessage setup = await _client.PostAsync(Factor + "/totp/setup", null);
+            foreach (HttpResponseMessage response in new[] { read, setup })
+            {
+                Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+                Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("sign_in_factor_expired"));
+            }
+        }
+
         [TestCase("/totp/setup")]
         [TestCase("/passkey/setup")]
         [TestCase("/totp/verify")]

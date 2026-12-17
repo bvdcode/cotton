@@ -8,7 +8,6 @@ using Cotton.Database.Models.Enums;
 using Cotton.Server.Providers;
 using Cotton.Server.Services;
 using Cotton.Server.Services.DatabaseIntegrity;
-using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Models.Enums;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Caching.Memory;
@@ -19,7 +18,6 @@ namespace Cotton.Server.Auth
     public class SignInFactorChallenge(SettingsProvider settings, IHttpContextAccessor accessor, IMemoryCache cache,
         CottonDbContext database, IDatabaseIntegrityVerifier integrity)
     {
-        internal const string ExpiredMessage = "Sign-in expired. Sign in again.";
         private const string CookieName = "__Host-Cotton.Factor";
         private static readonly KeyedAsyncGate<string> Operations = new(StringComparer.Ordinal);
         private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
@@ -63,19 +61,13 @@ namespace Cotton.Server.Auth
             return null;
         }
 
-        internal async Task<(PendingFactorSignIn Challenge, User User)> ReadAsync(CancellationToken ct) =>
-            await TryReadAsync(ct) ?? throw new BadRequestException(ExpiredMessage);
-
-        internal async Task<(PendingFactorSignIn Challenge, User User)?> TryReadAsync(CancellationToken ct)
+        internal async Task<(PendingFactorSignIn Challenge, User User)> ReadAsync(CancellationToken ct)
         {
-            if (GetCurrentAttempt() is not { } pending)
-            {
-                return null;
-            }
+            PendingFactorSignIn pending = GetCurrentAttempt() ?? throw new SignInFactorExpiredException();
             User? user = await database.Users.FindAsync([pending.UserId], ct);
             if (user is null || user.PasswordPhc != pending.PasswordHash)
             {
-                return null;
+                throw new SignInFactorExpiredException();
             }
             integrity.RequireValid(database, user, "auth.sign-in-factor");
             return (pending, user);
