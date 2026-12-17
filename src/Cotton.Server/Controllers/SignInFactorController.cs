@@ -11,7 +11,6 @@ using Cotton.Server.Models;
 using Cotton.Server.Models.Dto;
 using Cotton.Server.Models.Requests;
 using EasyExtensions.AspNetCore.Exceptions;
-
 using EasyExtensions.Mediator;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -30,8 +29,8 @@ namespace Cotton.Server.Controllers
         [HttpPost("totp/setup")]
         public async Task<TotpSetup> Setup(CancellationToken ct)
         {
-            User user = await GetUnenrolledUserAsync(ct);
-            TotpOperationResult result = await mediator.Send(new SetupTotpRequest(user.Id, Request.Host.Host), ct);
+            Guid userId = await mediator.Send(new GetUnenrolledSignInUserIdQuery(), ct);
+            TotpOperationResult result = await mediator.Send(new SetupTotpRequest(userId, Request.Host.Host), ct);
             return result.Setup ?? throw new BadRequestException(result.Error!);
         }
 
@@ -42,8 +41,8 @@ namespace Cotton.Server.Controllers
         [HttpPost("passkey/setup")]
         public async Task<PasskeyRegistrationOptionsResponseDto> BeginRegistration(CancellationToken ct)
         {
-            User user = await GetUnenrolledUserAsync(ct);
-            return await mediator.Send(new BeginPasskeyRegistrationRequest(user.Id, null), ct);
+            Guid userId = await mediator.Send(new GetUnenrolledSignInUserIdQuery(), ct);
+            return await mediator.Send(new BeginPasskeyRegistrationRequest(userId, null), ct);
         }
 
         [HttpPost("passkey/register")]
@@ -73,17 +72,6 @@ namespace Cotton.Server.Controllers
         {
             (_, User user) = await challenge.ReadAsync(ct);
             return await mediator.Send(new PrepareFactorRecoveryRequest(user, recoveryCode, Request.Host.Host), ct);
-        }
-
-        private async Task<User> GetUnenrolledUserAsync(CancellationToken ct)
-        {
-            SignInFactorsDto factors = await mediator.Send(new GetSignInFactorsQuery(), ct);
-            if (factors.HasPasskey || factors.HasTotp)
-            {
-                throw new BadRequestException("Use an existing sign-in factor.");
-            }
-            (_, User user) = await challenge.ReadAsync(ct);
-            return user;
         }
     }
 }

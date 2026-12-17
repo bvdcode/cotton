@@ -92,6 +92,25 @@ namespace Cotton.Server.IntegrationTests
 
         [TestCase(false)]
         [TestCase(true)]
+        public async Task FirstEnrollment_RejectsBothSetupRoutesAfterEitherFactorIsEnabled(bool passkey)
+        {
+            await BeginAdminFactorAsync();
+            using HttpResponseMessage registration = passkey ? await RegisterKeyAsync() : await RegisterTotpAsync();
+            registration.EnsureSuccessStatusCode();
+            HttpClient client = _client!;
+            client.DefaultRequestHeaders.Remove("Cookie");
+            await BeginSignInAsync();
+            SignInFactorsDto factors = (await client.GetFromJsonAsync<SignInFactorsDto>(Factor))!;
+            Assert.That(factors.HasPasskey, Is.EqualTo(passkey));
+            Assert.That(factors.HasTotp, Is.EqualTo(!passkey));
+            using HttpResponseMessage totpSetup = await client.PostAsync(Factor + "/totp/setup", null);
+            using HttpResponseMessage keySetup = await client.PostAsync(Factor + "/passkey/setup", null);
+            Assert.That(totpSetup.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(keySetup.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
         public async Task CancelDuringFirstEnrollment_WaitsForRecoveryCodes(bool passkey)
         {
             string cookie = await BeginAdminFactorAsync();
@@ -162,6 +181,11 @@ namespace Cotton.Server.IntegrationTests
             await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
             SettingsProvider settings = scope.ServiceProvider.GetRequiredService<SettingsProvider>();
             await settings.UpdateSettingsAsync(current => current.AuthenticationPolicy = AuthenticationPolicy.RequireTwoFactor, "http://localhost");
+            return await BeginSignInAsync();
+        }
+
+        private async Task<string> BeginSignInAsync()
+        {
             using HttpResponseMessage challenge = await PostLoginAsync("admin", "testpassword", "8.8.8.8");
             Assert.That(challenge.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
             string cookie = challenge.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
