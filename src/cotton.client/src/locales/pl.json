@@ -2072,6 +2072,7 @@
         "loadFailed": "Nie udało się załadować kluczy dostępu.",
         "notSupported": "Ta przeglądarka nie obsługuje kluczy dostępu.",
         "cancelled": "Tworzenie klucza dostępu anulowane.",
+        "factorsChanged": "Metody logowania uległy zmianie. Spróbuj ponownie.",
         "addFailed": "Nie udało się dodać klucza dostępu.",
         "deleteFailed": "Nie udało się usunąć klucza dostępu.",
         "renameFailed": "Nie udało się zmienić nazwy klucza dostępu."

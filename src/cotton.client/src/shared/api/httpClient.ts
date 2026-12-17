@@ -87,6 +87,12 @@ export const extractApiErrorMessage = (
   );
 };
 
+export function getApiErrorCode<T>(error: T): string | undefined {
+  if (axios.isAxiosError<{ code?: string }>(error)) {
+    return error.response?.data?.code;
+  }
+}
+
 export const getApiErrorMessage = <T>(error: T): string | null => {
   if (!axios.isAxiosError<JsonValue>(error)) {
     return null;

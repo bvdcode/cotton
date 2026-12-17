@@ -2064,6 +2064,7 @@
         "loadFailed": "Passkeys konnten nicht geladen werden.",
         "notSupported": "Dieser Browser unterstützt keine Passkeys.",
         "cancelled": "Passkey-Erstellung wurde abgebrochen.",
+        "factorsChanged": "Die Anmeldemethoden haben sich geändert. Versuche es erneut.",
         "addFailed": "Passkey konnte nicht hinzugefügt werden.",
         "deleteFailed": "Passkey konnte nicht gelöscht werden.",
         "renameFailed": "Passkey konnte nicht umbenannt werden."

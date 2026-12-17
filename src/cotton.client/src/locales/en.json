@@ -1865,6 +1865,7 @@
         "loadFailed": "Failed to load passkeys.",
         "notSupported": "This browser does not support passkeys.",
         "cancelled": "Passkey creation was cancelled.",
+        "factorsChanged": "Sign-in methods changed. Try again.",
         "addFailed": "Failed to add passkey.",
         "deleteFailed": "Failed to delete passkey.",
         "renameFailed": "Failed to rename passkey."

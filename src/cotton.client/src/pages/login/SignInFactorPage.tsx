@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@features/auth";
-import { isAxiosError } from "@shared/api/httpClient";
+import { getApiErrorCode, isAxiosError } from "@shared/api/httpClient";
 import { createSignInFactorApi } from "@shared/api/signInFactorApi";
 import { recoveryCodesApi } from "@shared/api/recoveryCodesApi";
 import type { TotpSetup } from "@shared/api/totpApi";
@@ -18,10 +18,7 @@ import { TwoFactorFields } from "./components/TwoFactorFields";
 import { getTotpErrorKey } from "./loginUtils";
 
 function isExpiredSignIn<T>(failure: T) {
-  return (
-    isAxiosError<{ code?: string }>(failure) &&
-    failure.response?.data?.code === "sign_in_factor_expired"
-  );
+  return getApiErrorCode(failure) === "sign_in_factor_expired";
 }
 
 export function SignInFactorPage() {
@@ -87,6 +84,11 @@ export function SignInFactorPage() {
     } catch (error) {
       if (isExpiredSignIn(error)) {
         expire();
+      } else if (getApiErrorCode(error) === "sign_in_factors_changed") {
+        await queryClient.invalidateQueries({ queryKey: factorQueryKey });
+        setError(t("profile:passkeys.errors.factorsChanged"));
+      } else if (getApiErrorCode(error) === "invalid_recovery_proof") {
+        setError(t("profile:recovery.invalid"));
       } else if (isAxiosError(error) && !error.response) {
         setError(t("common:errors.serverUnavailableDescription"));
       } else {
@@ -184,7 +186,7 @@ export function SignInFactorPage() {
                       setSetup(recovery.setup);
                       setTicket(recovery.ticket);
                       setRecoveryCode("");
-                    })
+                    }, t("profile:recovery.failed"))
                   }
                 >
                   {t("firstRun.continueButton")}

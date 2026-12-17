@@ -18,6 +18,11 @@ const passkeysApi = vi.hoisted(() => ({
 
 vi.mock("../../../shared/api/passkeysApi", () => ({ passkeysApi }));
 
+vi.mock("../../../shared/passkeys/webauthn", () => ({
+  isPasskeySupported: () => true,
+  createPasskey: async () => ({ id: "new-credential" }),
+}));
+
 const createCredential = (
   values: Partial<PasskeyCredential> = {},
 ): PasskeyCredential => ({
@@ -82,6 +87,27 @@ afterEach(async () => {
 });
 
 describe("PasskeysCard", () => {
+  it("refreshes the passkey list after another registration wins", async () => {
+    passkeysApi.list
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([createCredential({ label: "Other device" })]);
+    passkeysApi.beginRegistration.mockResolvedValueOnce({
+      requestId: "registration",
+      options: {},
+    });
+    passkeysApi.finishRegistration.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 409, data: { code: "sign_in_factors_changed" } },
+    });
+    await renderExpandedCard();
+    fireEvent.click(screen.getByText(ru.profile.passkeys.add));
+    expect(
+      await screen.findByText(ru.profile.passkeys.errors.factorsChanged),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Other device")).toBeInTheDocument();
+    expect(passkeysApi.finishRegistration).toHaveBeenCalledOnce();
+  });
+
   it("keeps long labels constrained and renders a localized fallback", async () => {
     const longLabel =
       `Очень длинная пользовательская метка ${"ключ ".repeat(40)}`.trim();

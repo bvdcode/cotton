@@ -2075,6 +2075,7 @@
         "loadFailed": "无法加载通行密钥。",
         "notSupported": "此浏览器不支持通行密钥。",
         "cancelled": "已取消创建通行密钥。",
+        "factorsChanged": "登录方式已更改，请重试。",
         "addFailed": "无法添加通行密钥。",
         "deleteFailed": "无法删除通行密钥。",
         "renameFailed": "无法重命名通行密钥。"

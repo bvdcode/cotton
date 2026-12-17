@@ -2069,6 +2069,7 @@
         "loadFailed": "Nepodařilo se načíst přístupové klíče.",
         "notSupported": "Tento prohlížeč nepodporuje přístupové klíče.",
         "cancelled": "Vytvoření přístupového klíče bylo zrušeno.",
+        "factorsChanged": "Způsoby přihlášení se změnily. Zkuste to znovu.",
         "addFailed": "Nepodařilo se přidat přístupový klíč.",
         "deleteFailed": "Nepodařilo se odstranit přístupový klíč.",
         "renameFailed": "Nepodařilo se přejmenovat přístupový klíč."

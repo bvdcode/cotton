@@ -2069,6 +2069,7 @@
         "loadFailed": "Falha ao carregar passkeys.",
         "notSupported": "Este navegador não suporta passkeys.",
         "cancelled": "Criação da passkey cancelada.",
+        "factorsChanged": "Os métodos de início de sessão mudaram. Tente novamente.",
         "addFailed": "Falha ao adicionar passkey.",
         "deleteFailed": "Falha ao excluir passkey.",
         "renameFailed": "Falha ao renomear passkey."

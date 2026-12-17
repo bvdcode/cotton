@@ -1,3 +1,4 @@
+import { getApiErrorCode } from "@shared/api/httpClient";
 import { needsRecentFactor } from "@shared/api/recoveryCodesApi";
 import {
   Alert,
@@ -29,9 +30,8 @@ import {
   type PasskeyCredential,
 } from "../../../shared/api/passkeysApi";
 import {
+  createPasskey,
   isPasskeySupported,
-  serializeAttestationCredential,
-  toCredentialCreationOptions,
 } from "../../../shared/passkeys/webauthn";
 import {
   formatPasskeyDateTime,
@@ -59,6 +59,7 @@ export const PasskeysCard = ({
   showRecovery?: boolean;
 }) => {
   const { t } = useTranslation("profile");
+  const [revision, setRevision] = useState(0);
   const [codes, setCodes] = useState<string[]>([]);
   const theme = useTheme();
   const fullScreenRenameDialog = useMediaQuery(theme.breakpoints.down("sm"));
@@ -82,7 +83,6 @@ export const PasskeysCard = ({
 
     const load = async () => {
       setLoading(true);
-      setError(null);
       try {
         const response = await passkeysApi.list();
         if (mounted) {
@@ -104,7 +104,7 @@ export const PasskeysCard = ({
     return () => {
       mounted = false;
     };
-  }, [t]);
+  }, [revision, t]);
 
   const openRenameDialog = (credential: PasskeyCredential) => {
     setRenameCredential(credential);
@@ -127,34 +127,33 @@ export const PasskeysCard = ({
     setError(null);
     try {
       const optionsResponse = await passkeysApi.beginRegistration(null);
-      const credential = await navigator.credentials.create({
-        publicKey: toCredentialCreationOptions(optionsResponse.options),
-      });
-
-      if (!(credential instanceof PublicKeyCredential)) {
+      const credential = await createPasskey(optionsResponse.options);
+      if (!credential) {
         setError(t("passkeys.errors.cancelled"));
         return;
       }
 
-      const serializedCredential = serializeAttestationCredential(credential);
       const saved = await passkeysApi.finishRegistration(
         optionsResponse.requestId,
         null,
-        serializedCredential,
+        credential,
       );
       const { recoveryCodes, ...credentialInfo } = saved;
       setCodes(recoveryCodes ?? []);
       setCredentials((current) => [credentialInfo, ...current]);
     } catch (caught) {
-      setError(
-        isPasskeyCreationCancelled(caught)
-          ? t("passkeys.errors.cancelled")
-          : t(
-              needsRecentFactor(caught)
-                ? "recovery.signIn"
-                : "passkeys.errors.addFailed",
-            ),
-      );
+      if (getApiErrorCode(caught) === "sign_in_factors_changed") {
+        setRevision((current) => current + 1);
+        setError(t("passkeys.errors.factorsChanged"));
+        return;
+      }
+      if (isPasskeyCreationCancelled(caught)) {
+        setError(t("passkeys.errors.cancelled"));
+      } else if (needsRecentFactor(caught)) {
+        setError(t("recovery.signIn"));
+      } else {
+        setError(t("passkeys.errors.addFailed"));
+      }
     } finally {
       setAdding(false);
     }

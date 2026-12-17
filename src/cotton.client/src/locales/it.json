@@ -2070,6 +2070,7 @@
         "loadFailed": "Impossibile caricare le passkey.",
         "notSupported": "Questo browser non supporta le passkey.",
         "cancelled": "Creazione passkey annullata.",
+        "factorsChanged": "I metodi di accesso sono cambiati. Riprova.",
         "addFailed": "Impossibile aggiungere la passkey.",
         "deleteFailed": "Impossibile eliminare la passkey.",
         "renameFailed": "Impossibile rinominare la passkey."

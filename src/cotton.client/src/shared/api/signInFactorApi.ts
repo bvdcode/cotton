@@ -4,8 +4,7 @@ import type { RecoverySetup } from "./recoveryCodesApi";
 import type { TotpSetup } from "./totpApi";
 import {
   serializeAssertionCredential,
-  serializeAttestationCredential,
-  toCredentialCreationOptions,
+  createPasskey,
   toCredentialRequestOptions,
 } from "../passkeys/webauthn";
 import type {
@@ -66,15 +65,13 @@ export function createSignInFactorApi(fragment: string) {
         const { data } = await httpClient.post<
           Options<PublicKeyCredentialCreationOptionsJson>
         >(endpoint + "/passkey/setup", undefined, { headers });
-        const credential = await navigator.credentials.create({
-          publicKey: toCredentialCreationOptions(data.options),
-        });
-        if (!(credential instanceof PublicKeyCredential)) {
+        const credential = await createPasskey(data.options);
+        if (!credential) {
           throw new Error("Passkey creation cancelled");
         }
         return finish("/passkey/register", {
           requestId: data.requestId,
-          credential: serializeAttestationCredential(credential),
+          credential,
         });
       }
       const { data } = await httpClient.post<

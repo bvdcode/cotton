@@ -2067,6 +2067,7 @@
         "loadFailed": "Passkeys konden niet worden geladen.",
         "notSupported": "Deze browser ondersteunt geen passkeys.",
         "cancelled": "Passkey aanmaken is geannuleerd.",
+        "factorsChanged": "De aanmeldmethoden zijn gewijzigd. Probeer het opnieuw.",
         "addFailed": "Passkey toevoegen is mislukt.",
         "deleteFailed": "Passkey verwijderen is mislukt.",
         "renameFailed": "Passkey hernoemen is mislukt."

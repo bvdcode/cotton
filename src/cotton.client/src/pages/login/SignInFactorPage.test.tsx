@@ -4,17 +4,34 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { SignInFactorPage } from "./SignInFactorPage";
 
-const { get, cancel, confirm, verify, success, error, setAuthenticated } =
-  vi.hoisted(() => ({
-    get: vi.fn(),
-    cancel: vi.fn(),
-    confirm: vi.fn(),
-    verify: vi.fn(),
-    success: vi.fn(),
-    error: vi.fn(),
-    setAuthenticated: vi.fn(),
-  }));
+const {
+  get,
+  cancel,
+  confirm,
+  verify,
+  success,
+  error,
+  setAuthenticated,
+  recover,
+  usePasskey,
+} = vi.hoisted(() => ({
+  get: vi.fn(),
+  usePasskey: vi.fn(),
+  recover: vi.fn(async () => ({
+    ticket: "ticket",
+    setup: { secretBase32: "TEST", otpAuthUri: "otpauth://totp/test" },
+  })),
+  cancel: vi.fn(),
+  confirm: vi.fn(),
+  verify: vi.fn(),
+  success: vi.fn(),
+  error: vi.fn(),
+  setAuthenticated: vi.fn(),
+}));
 
+vi.mock("@shared/passkeys/webauthn", () => ({
+  isPasskeySupported: () => true,
+}));
 vi.mock("@features/auth", () => ({
   useAuth: () => ({ setAuthenticated }),
 }));
@@ -27,10 +44,8 @@ vi.mock("@shared/api/signInFactorApi", () => ({
     attemptId,
     get,
     cancel,
-    recover: async () => ({
-      ticket: "ticket",
-      setup: { secretBase32: "TEST", otpAuthUri: "otpauth://totp/test" },
-    }),
+    recover,
+    usePasskey,
     verify,
   }),
 }));
@@ -74,12 +89,16 @@ function renderFactor(
   );
 }
 
-async function startRecovery() {
+async function enterRecoveryCode() {
   fireEvent.click(await screen.findByText("profile:recovery.use"));
   fireEvent.change(screen.getByLabelText("profile:recovery.code"), {
     target: { value: "recovery-code" },
   });
   fireEvent.click(screen.getByText("firstRun.continueButton"));
+}
+
+async function startRecovery() {
+  await enterRecoveryCode();
   fireEvent.paste(await screen.findByLabelText("totp.confirm.digit 1"), {
     clipboardData: { getData: () => "123456" },
   });
@@ -206,4 +225,35 @@ it("allows a passkey-only user to retry with the new authenticator without reusi
   expect(verify).toHaveBeenLastCalledWith("654321");
   expect(get).toHaveBeenCalledTimes(1);
   expect(confirm).toHaveBeenCalledTimes(1);
+});
+
+it("refreshes the available factors after a registration conflict without replaying the credential", async () => {
+  usePasskey.mockRejectedValueOnce({
+    isAxiosError: true,
+    response: { status: 409, data: { code: "sign_in_factors_changed" } },
+  });
+  renderFactor(false, false);
+  const add = await screen.findByText("profile:passkeys.add");
+  get.mockResolvedValue({ hasTotp: false, hasPasskey: true });
+  fireEvent.click(add);
+  expect(await screen.findByText("passkey.loginButton")).toBeInTheDocument();
+  expect(
+    await screen.findByText("profile:passkeys.errors.factorsChanged"),
+  ).toBeInTheDocument();
+  expect(usePasskey).toHaveBeenCalledOnce();
+  expect(setAuthenticated).not.toHaveBeenCalled();
+});
+
+it("keeps the recovery code field open when the backup code is rejected", async () => {
+  recover.mockRejectedValueOnce({
+    isAxiosError: true,
+    response: { status: 403, data: { code: "invalid_recovery_proof" } },
+  });
+  renderFactor();
+  await enterRecoveryCode();
+  expect(
+    await screen.findByText("profile:recovery.invalid"),
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText("profile:recovery.code")).toBeInTheDocument();
+  expect(confirm).not.toHaveBeenCalled();
 });
