@@ -10,7 +10,6 @@ using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using Microsoft.EntityFrameworkCore.Storage;
 using System.Data;
 
@@ -44,8 +43,7 @@ namespace Cotton.Server.Handlers.Auth.Recovery
                 await transaction.CommitAsync(ct);
                 return codes;
             }
-            catch (Exception ex) when (ex is DbUpdateConcurrencyException
-                || ex.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
+            catch (Exception ex) when (FactorEnrollmentConflict.IsConcurrentUpdate(ex))
             {
                 logger.LogInformation("Concurrent recovery-code replacement for user {UserId}.", request.UserId);
                 return new ApiProblemResult(409, "Recovery codes changed. Try again.", "recovery_codes_changed");

@@ -11,6 +11,36 @@ namespace Cotton.Server.IntegrationTests
     public class AuthTotpTests : AuthEndpointTestBase
     {
         [Test]
+        public async Task Totp_SetupIsBoundToTheSessionUntilConfirmation()
+        {
+            AuthSessionResponseDto first = await LoginAsync("totpuser", "testpassword");
+            AuthSessionResponseDto second = await LoginAsync("totpuser", "testpassword");
+            HttpClient client = _client!;
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", first.AccessToken);
+            using HttpResponseMessage start = await client.PostAsync("/api/v1/auth/totp/setup", null);
+            start.EnsureSuccessStatusCode();
+            TotpSetup setup = (await start.Content.ReadFromJsonAsync<TotpSetup>())!;
+            Totp factor = new(Base32Encoding.ToBytes(setup.SecretBase32));
+
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", second.AccessToken);
+            using HttpResponseMessage other = await client.PostAsJsonAsync("/api/v1/auth/totp/confirm",
+                new ConfirmTotpRequestDto { TwoFactorCode = factor.ComputeTotp() });
+            Assert.That(other.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            using HttpResponseMessage another = await client.PostAsync("/api/v1/auth/totp/setup", null);
+            another.EnsureSuccessStatusCode();
+            Assert.That((await another.Content.ReadFromJsonAsync<TotpSetup>())!.SecretBase32, Is.Not.EqualTo(setup.SecretBase32));
+
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", first.AccessToken);
+            using HttpResponseMessage repeated = await client.PostAsync("/api/v1/auth/totp/setup", null);
+            repeated.EnsureSuccessStatusCode();
+            Assert.That((await repeated.Content.ReadFromJsonAsync<TotpSetup>())!.SecretBase32, Is.EqualTo(setup.SecretBase32));
+            using HttpResponseMessage completed = await client.PostAsJsonAsync("/api/v1/auth/totp/confirm",
+                new ConfirmTotpRequestDto { TwoFactorCode = factor.ComputeTotp() });
+            completed.EnsureSuccessStatusCode();
+            Assert.That(await completed.Content.ReadFromJsonAsync<string[]>(), Has.Length.EqualTo(10));
+        }
+
+        [Test]
         public async Task Totp_Setup_Confirm_And_Disable_Reset_Failed_Attempts()
         {
             Assert.That(_client, Is.Not.Null);

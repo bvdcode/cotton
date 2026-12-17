@@ -45,21 +45,26 @@ namespace Cotton.Server.Controllers
             CancellationToken cancellationToken)
         {
             ConfirmTotpRequest command = new(
-                User.GetUserId(),
+                TotpEnrollment.ForSession(User),
                 request.TwoFactorCode,
                 Request.GetTrustedClientIPAddress(),
                 Request.Headers.UserAgent.ToString(),
                 FirstFactorOnly: RequireFactorProofAttribute.IsFirstEnrollment(HttpContext));
             TotpOperationResult result = await _mediator.Send(command, cancellationToken);
+            if (result.Status == TotpOperationStatus.Conflict)
+            {
+                return FactorEnrollmentConflict.FactorsChanged();
+            }
             return ToActionResult(result);
         }
 
         [SkipTwoFactorRequirement]
         [RequireFactorProof(allowFirstEnrollment: true)]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         [HttpPost("totp/setup")]
         public async Task<IActionResult> Setup(CancellationToken cancellationToken)
         {
-            SetupTotpRequest command = new(User.GetUserId(), Request.Host.Host);
+            SetupTotpRequest command = new(TotpEnrollment.ForSession(User), Request.Host.Host);
             TotpOperationResult result = await _mediator.Send(command, cancellationToken);
             return ToActionResult(result);
         }

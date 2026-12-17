@@ -92,6 +92,10 @@ namespace Cotton.Server.Auth
         {
             if (Context.Request.Cookies[CookieName] is string id)
             {
+                if (cache.Get<PendingFactorSignIn>((typeof(PendingFactorSignIn), id)) is { } pending)
+                {
+                    TotpEnrollment.ForSignIn(pending.UserId, pending.AttemptId).Clear(cache);
+                }
                 cache.Remove((typeof(PendingFactorSignIn), id));
                 Context.Response.Cookies.Delete(CookieName, new CookieOptions { Path = "/", Secure = true });
             }

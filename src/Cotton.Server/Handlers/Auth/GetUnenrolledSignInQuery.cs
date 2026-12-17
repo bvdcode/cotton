@@ -5,5 +5,5 @@ using EasyExtensions.Mediator.Contracts;
 
 namespace Cotton.Server.Handlers.Auth
 {
-    public record GetUnenrolledSignInUserIdQuery : IRequest<Guid>;
+    public record GetUnenrolledSignInQuery : IRequest<(Guid UserId, string AttemptId)>;
 }

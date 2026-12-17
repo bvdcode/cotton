@@ -36,16 +36,55 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
-        public async Task SignIn_ConcurrentFirstPasskeys_IssuesOneSessionAndLeavesOtherAttemptUsable()
+        public async Task TotpEnrollment_CancellingAnotherAttemptKeepsFirstQrCodeValid()
         {
             await BeginAdminFactorAsync();
-            using HttpRequestMessage first = await PrepareKeyRegistrationAsync();
-            HttpClient client = _client!;
-            client.DefaultRequestHeaders.Remove("Cookie");
-            client.DefaultRequestHeaders.Remove(CottonClientHeaders.SignInAttempt);
-            await BeginSignInAsync();
-            using HttpRequestMessage second = await PrepareKeyRegistrationAsync();
+            using HttpRequestMessage first = await PrepareTotpRegistrationAsync();
+            await BeginSeparateSignInAsync();
+            await SetupTotpAsync();
+            using HttpResponseMessage cancel = await _client!.DeleteAsync(Factor);
+            cancel.EnsureSuccessStatusCode();
 
+            await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
+            CottonDbContext db = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
+            Assert.That((await db.Users.SingleAsync()).TotpSecretEncrypted, Is.Null);
+            using HttpResponseMessage completed = await _client.SendAsync(first);
+            completed.EnsureSuccessStatusCode();
+            Assert.That((await completed.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!.RecoveryCodes, Has.Length.EqualTo(10));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task TotpEnrollment_OtherDeviceFinishedFirst_ReportsConflictAndKeepsSignInUsable(bool passkey)
+        {
+            await BeginAdminFactorAsync();
+            using HttpRequestMessage stale = await PrepareTotpRegistrationAsync();
+            await BeginSeparateSignInAsync();
+            using HttpResponseMessage winner = passkey ? await RegisterKeyAsync() : await RegisterTotpAsync();
+            winner.EnsureSuccessStatusCode();
+            using HttpResponseMessage conflict = await _client!.SendAsync(stale);
+            Assert.That(conflict.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(await conflict.Content.ReadAsStringAsync(), Does.Contain("sign_in_factors_changed"));
+            using HttpRequestMessage read = new(HttpMethod.Get, Factor);
+            CopyAttemptHeaders(stale.Headers, read);
+            using HttpResponseMessage current = await _client.SendAsync(read);
+            SignInFactorsDto factors = (await current.Content.ReadFromJsonAsync<SignInFactorsDto>())!;
+            Assert.That(factors.HasPasskey, Is.EqualTo(passkey));
+            Assert.That(factors.HasTotp, Is.EqualTo(!passkey));
+            Assert.That(await GetTotpFailedAttemptsAsync("admin"), Is.Zero);
+        }
+
+        [TestCase(true, true)]
+        [TestCase(false, true)]
+        [TestCase(false, false)]
+        public async Task SignIn_ConcurrentFirstFactors_IssuesOneSessionAndLeavesOtherAttemptUsable(bool firstKey, bool secondKey)
+        {
+            await BeginAdminFactorAsync();
+            using HttpRequestMessage first = firstKey ? await PrepareKeyRegistrationAsync() : await PrepareTotpRegistrationAsync();
+            await BeginSeparateSignInAsync();
+            using HttpRequestMessage second = secondKey ? await PrepareKeyRegistrationAsync() : await PrepareTotpRegistrationAsync();
+
+            HttpClient client = _client!;
             HttpResponseMessage[] results = await Task.WhenAll(client.SendAsync(first), client.SendAsync(second));
             using HttpResponseMessage success = results.Single(response => response.IsSuccessStatusCode);
             using HttpResponseMessage conflict = results.Single(response => !response.IsSuccessStatusCode);
@@ -54,12 +93,18 @@ namespace Cotton.Server.IntegrationTests
             Assert.That((await success.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!.RecoveryCodes, Has.Length.EqualTo(10));
 
             using HttpRequestMessage read = new(HttpMethod.Get, Factor);
-            CopyAttemptHeaders(conflict.RequestMessage!, read);
+            CopyAttemptHeaders(conflict.RequestMessage!.Headers, read);
             using HttpResponseMessage current = await client.SendAsync(read);
-            Assert.That((await current.Content.ReadFromJsonAsync<SignInFactorsDto>())!.HasPasskey, Is.True);
+            SignInFactorsDto factors = (await current.Content.ReadFromJsonAsync<SignInFactorsDto>())!;
+            bool keyWon = success.RequestMessage!.RequestUri!.AbsolutePath.EndsWith("/passkey/register", StringComparison.Ordinal);
+            Assert.That(factors.HasPasskey, Is.EqualTo(keyWon));
+            Assert.That(factors.HasTotp, Is.EqualTo(!keyWon));
             await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
             CottonDbContext db = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
-            Assert.That(await db.UserPasskeyCredentials.CountAsync(), Is.EqualTo(1));
+            Assert.That(await db.UserPasskeyCredentials.CountAsync(), Is.EqualTo(keyWon ? 1 : 0));
+            User user = await db.Users.SingleAsync();
+            Assert.That(user.TotpSecretEncrypted is not null, Is.EqualTo(!keyWon));
+            Assert.That(user.TotpFailedAttempts, Is.Zero);
             Assert.That(await db.UserRecoveryCodes.CountAsync(), Is.EqualTo(10));
         }
 
@@ -245,12 +290,24 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
+        public async Task MissingTotpSetup_AllowsStartingSetupOnTheSameSignIn()
+        {
+            await BeginAdminFactorAsync();
+            using HttpResponseMessage missing = await _client!.PostAsJsonAsync(Factor + "/totp/verify", new { twoFactorCode = "123456" });
+            Assert.That(missing.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(await missing.Content.ReadAsStringAsync(), Does.Contain("totp_setup_required"));
+            using HttpResponseMessage enrolled = await RegisterTotpAsync();
+            enrolled.EnsureSuccessStatusCode();
+        }
+
+        [Test]
         public async Task InvalidEnrollmentCode_AllowsRetryOnTheSameSignIn()
         {
             await BeginAdminFactorAsync();
             Totp totp = await SetupTotpAsync();
             using HttpResponseMessage invalid = await _client!.PostAsJsonAsync(Factor + "/totp/verify", new { twoFactorCode = "abcdef" });
             Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(await invalid.Content.ReadAsStringAsync(), Does.Contain("invalid_totp"));
             using HttpResponseMessage retry = await _client!.PostAsJsonAsync(Factor + "/totp/verify", new { twoFactorCode = totp.ComputeTotp() });
             retry.EnsureSuccessStatusCode();
             Assert.That((await retry.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!.RecoveryCodes, Has.Length.EqualTo(10));
@@ -268,6 +325,13 @@ namespace Cotton.Server.IntegrationTests
             await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
             SettingsProvider settings = scope.ServiceProvider.GetRequiredService<SettingsProvider>();
             await settings.UpdateSettingsAsync(current => current.AuthenticationPolicy = AuthenticationPolicy.RequireTwoFactor, "http://localhost");
+        }
+
+        private async Task BeginSeparateSignInAsync()
+        {
+            _client!.DefaultRequestHeaders.Remove("Cookie");
+            _client.DefaultRequestHeaders.Remove(CottonClientHeaders.SignInAttempt);
+            await BeginSignInAsync();
         }
 
         private async Task<string> BeginSignInAsync()
@@ -349,14 +413,25 @@ namespace Cotton.Server.IntegrationTests
             {
                 Content = JsonContent.Create(new { start.RequestId, credential = authenticator.Register(start.Options) })
             };
-            CopyAttemptHeaders(options.RequestMessage!, request);
+            CopyAttemptHeaders(options.RequestMessage!.Headers, request);
             return request;
         }
 
-        private static void CopyAttemptHeaders(HttpRequestMessage source, HttpRequestMessage target)
+        private static void CopyAttemptHeaders(HttpRequestHeaders source, HttpRequestMessage target)
         {
-            target.Headers.Add("Cookie", source.Headers.GetValues("Cookie"));
-            target.Headers.Add(CottonClientHeaders.SignInAttempt, source.Headers.GetValues(CottonClientHeaders.SignInAttempt));
+            target.Headers.Add("Cookie", source.GetValues("Cookie"));
+            target.Headers.Add(CottonClientHeaders.SignInAttempt, source.GetValues(CottonClientHeaders.SignInAttempt));
+        }
+
+        private async Task<HttpRequestMessage> PrepareTotpRegistrationAsync()
+        {
+            Totp totp = await SetupTotpAsync();
+            HttpRequestMessage request = new(HttpMethod.Post, Factor + "/totp/verify")
+            {
+                Content = JsonContent.Create(new { twoFactorCode = totp.ComputeTotp() })
+            };
+            CopyAttemptHeaders(_client!.DefaultRequestHeaders, request);
+            return request;
         }
 
         private async Task<HttpResponseMessage> RegisterTotpAsync()

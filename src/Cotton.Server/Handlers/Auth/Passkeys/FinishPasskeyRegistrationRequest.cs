@@ -10,7 +10,6 @@ using Cotton.Localization;
 using Cotton.Server.Abstractions;
 using Cotton.Server.Extensions;
 using Cotton.Server.Models.Dto;
-using Cotton.Server.Models.Results;
 using Cotton.Server.Providers;
 using Cotton.Server.Services;
 using Cotton.Server.Services.Passkeys;
@@ -19,7 +18,6 @@ using EasyExtensions.Passkeys;
 using EasyExtensions.Passkeys.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using Microsoft.Extensions.Caching.Memory;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
@@ -92,18 +90,17 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
                     && !await _dbContext.UserPasskeyCredentials.AnyAsync(key => key.UserId == userId, ct);
                 if (command.FirstFactorOnly && !firstFactor)
                 {
-                    return FactorsChanged();
+                    return FactorEnrollmentConflict.FactorsChanged();
                 }
                 codes = firstFactor ? await RecoveryCodeBatch.ReplaceAsync(_dbContext, userId, ct) : null;
                 await _dbContext.UserPasskeyCredentials.AddAsync(credential, ct);
                 await _dbContext.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
             }
-            catch (Exception ex) when (ex is DbUpdateConcurrencyException
-                || ex.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
+            catch (Exception ex) when (FactorEnrollmentConflict.IsConcurrentUpdate(ex))
             {
                 _logger.LogInformation("Concurrent passkey registration for user {UserId}.", userId);
-                return FactorsChanged();
+                return FactorEnrollmentConflict.FactorsChanged();
             }
 
             await _enrollment.InvalidateAsync(userId);
@@ -119,8 +116,5 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
             response.RecoveryCodes = codes;
             return response;
         }
-
-        private static ApiProblemResult FactorsChanged() =>
-            new(StatusCodes.Status409Conflict, "Sign-in factors changed. Try again.", "sign_in_factors_changed");
     }
 }

@@ -30,8 +30,9 @@ namespace Cotton.Server.Controllers
         [HttpPost("totp/setup")]
         public async Task<TotpSetup> Setup(CancellationToken ct)
         {
-            Guid userId = await mediator.Send(new GetUnenrolledSignInUserIdQuery(), ct);
-            TotpOperationResult result = await mediator.Send(new SetupTotpRequest(userId, Request.Host.Host), ct);
+            (Guid userId, string attemptId) = await mediator.Send(new GetUnenrolledSignInQuery(), ct);
+            TotpOperationResult result = await mediator.Send(new SetupTotpRequest(
+                TotpEnrollment.ForSignIn(userId, attemptId), Request.Host.Host), ct);
             return result.Setup ?? throw new BadRequestException(result.Error!);
         }
 
@@ -42,7 +43,7 @@ namespace Cotton.Server.Controllers
         [HttpPost("passkey/setup")]
         public async Task<PasskeyRegistrationOptionsResponseDto> BeginRegistration(CancellationToken ct)
         {
-            Guid userId = await mediator.Send(new GetUnenrolledSignInUserIdQuery(), ct);
+            (Guid userId, _) = await mediator.Send(new GetUnenrolledSignInQuery(), ct);
             return await mediator.Send(new BeginPasskeyRegistrationRequest(userId, null), ct);
         }
 
