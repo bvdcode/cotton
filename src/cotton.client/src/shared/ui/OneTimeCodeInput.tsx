@@ -67,6 +67,7 @@ export const OneTimeCodeInput = ({
             flex: 1,
             minWidth: 0,
             "& .MuiInputBase-input": {
+              px: 0,
               textAlign: "center",
               fontWeight: 700,
             },
