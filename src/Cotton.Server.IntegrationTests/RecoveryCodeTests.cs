@@ -17,6 +17,49 @@ namespace Cotton.Server.IntegrationTests
         private const string Codes = "/api/v1/auth/recovery-codes";
 
         [Test]
+        public async Task Recovery_RevokesRecentProofAcrossSessionsWithoutSigningOut()
+        {
+            AuthSessionResponseDto session = await LoginAsync("alice", "oldpassword");
+            HttpClient client = _client!;
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+            (Totp original, string[] codes) = await EnrollAsync();
+            client.DefaultRequestHeaders.Authorization = null;
+            string first = await SignInWithTotpAsync(original);
+            string second = await SignInWithTotpAsync(original);
+            using HttpResponseMessage start = await BeginAsync(codes[0]);
+            start.EnsureSuccessStatusCode();
+            FactorRecoverySetup setup = (await start.Content.ReadFromJsonAsync<FactorRecoverySetup>())!;
+            Totp replacement = new(Base32Encoding.ToBytes(setup.Setup.SecretBase32));
+            using HttpResponseMessage finish = await FinishAsync(setup.Ticket, replacement.ComputeTotp());
+            finish.EnsureSuccessStatusCode();
+
+            foreach (string token in new[] { first, second })
+            {
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using HttpResponseMessage sessions = await client.GetAsync("/api/v1/auth/sessions");
+                sessions.EnsureSuccessStatusCode();
+                using HttpResponseMessage options = await client.PostAsJsonAsync("/api/v1/auth/passkeys/registration/options", new { });
+                using HttpResponseMessage reissue = await client.PostAsync(Codes, null);
+                Assert.That(options.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+                Assert.That(await options.Content.ReadAsStringAsync(), Does.Contain("recent_factor_required"));
+                Assert.That(reissue.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+                Assert.That(await reissue.Content.ReadAsStringAsync(), Does.Contain("recent_factor_required"));
+            }
+            client.DefaultRequestHeaders.Authorization = null;
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await SignInWithTotpAsync(replacement));
+            using HttpResponseMessage allowed = await client.PostAsync(Codes, null);
+            allowed.EnsureSuccessStatusCode();
+        }
+
+        private async Task<string> SignInWithTotpAsync(Totp totp)
+        {
+            using HttpResponseMessage signIn = await _client!.PostAsJsonAsync(Login,
+                new { username = "alice", password = "oldpassword", twoFactorCode = totp.ComputeTotp() });
+            signIn.EnsureSuccessStatusCode();
+            return (await signIn.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!.AccessToken;
+        }
+
+        [Test]
         public async Task Recovery_AmbiguousEmailRejectsProof_AndUniqueUsernameStillWorks()
         {
             AuthSessionResponseDto session = await LoginAsync("alice", "oldpassword");

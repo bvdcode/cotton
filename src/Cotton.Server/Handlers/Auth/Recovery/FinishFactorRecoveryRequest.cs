@@ -24,7 +24,8 @@ namespace Cotton.Server.Handlers.Auth.Recovery
         : IRequest<ActionResult>;
 
     public class FinishFactorRecoveryRequestHandler(CottonDbContext db, IMemoryCache cache, IStreamCipher cipher,
-        IDatabaseIntegrityVerifier integrity, TwoFactorEnrollmentCache enrollment, INotificationsProvider notifications,
+        IDatabaseIntegrityVerifier integrity, TwoFactorEnrollmentCache enrollment, RecentFactorProof proof,
+        INotificationsProvider notifications,
         SettingsProvider settings, ILogger<FinishFactorRecoveryRequestHandler> logger)
         : IRequestHandler<FinishFactorRecoveryRequest, ActionResult>
     {
@@ -69,6 +70,7 @@ namespace Cotton.Server.Handlers.Auth.Recovery
                 return Expired();
             }
 
+            proof.Invalidate(user.Id);
             cache.Remove(key);
             await enrollment.InvalidateAsync(user.Id);
             await notifications.SendOtpRecoveredAsync(settings, logger, user.Id);
