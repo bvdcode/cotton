@@ -3,5 +3,6 @@
 
 namespace Cotton.Streaming
 {
-    internal record HlsVariant(string Name, int BandwidthBitsPerSecond, string PlaylistUrl);
+    internal record HlsVariant(string Name, long BandwidthBitsPerSecond, string PlaylistUrl,
+        long? AverageBandwidthBitsPerSecond = null);
 }

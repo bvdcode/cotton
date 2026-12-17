@@ -92,7 +92,7 @@ namespace Cotton.Streaming.Tests
             await using HlsByteSource source = new(File.OpenRead(path));
             MediaBufferAllocator allocator = new(HlsSegmentBuffer.MaximumBytes);
             await using IContainerCueIndex cues = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0, cancellationToken: token);
-            HlsDeferredVodPlan schedule = HlsVodPlanner.CreateDeferred(cues, allocator, new()
+            HlsDeferredVodPlan schedule = await HlsVodPlanner.CreateDeferredAsync(cues, allocator, new()
             {
                 VideoMode = HlsTrackMode.Copy,
                 Planning = new() { TargetDuration = VideoTranscoder.TargetDuration },
@@ -102,9 +102,34 @@ namespace Cotton.Streaming.Tests
             Assert.That(second, Is.GreaterThan(first));
             Assert.That(schedule.EstimateSizeFromCues(1).MayExceed(second), Is.True);
 
-            Assert.That(await HlsCueInput.GetPeakBandwidthAsync(schedule, second - 1, token), Is.Null);
-            Assert.That(await HlsCueInput.GetPeakBandwidthAsync(schedule, second, token),
-                Is.EqualTo(HlsCopyBudget.Bandwidth(second, HlsManifestBuilder.SegmentDurationSeconds)));
+            HlsSegmentSizeCheck problem = await schedule.CheckSegmentSizesAsync(second - 1, cancellationToken: token);
+            Assert.That(problem.Status, Is.EqualTo(HlsSegmentSizeStatus.BoundExceedsLimit));
+            Assert.That(problem.SegmentNumber, Is.EqualTo(1));
+            Assert.That((await schedule.CheckSegmentSizesAsync(second, cancellationToken: token)).GuaranteesFit, Is.True);
+        }
+
+        [Test]
+        public async Task Original_AdvertisesPeakAndAverageTransportRatesFromCues()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-avc-burst.mkv");
+            CancellationToken token = TestContext.CurrentContext.CancellationToken;
+            VideoTranscoder transcoder = new();
+            await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token, preferCues: true);
+            HlsVideoPlan plan = await transcoder.PlanAsync(input, token);
+            string master = plan.BuildMasterPlaylist(quality => $"{quality}.m3u8");
+
+            await using HlsByteSource source = new(File.OpenRead(path));
+            MediaBufferAllocator allocator = new(HlsSegmentBuffer.MaximumBytes);
+            await using IContainerCueIndex cues = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0, cancellationToken: token);
+            HlsDeferredVodPlan schedule = await HlsVodPlanner.CreateDeferredAsync(cues, allocator, new()
+            {
+                VideoMode = HlsTrackMode.Copy,
+                Planning = new() { TargetDuration = VideoTranscoder.TargetDuration },
+            }, token);
+            await schedule.CheckSegmentSizesAsync(HlsSegmentBuffer.MaximumBytes, cancellationToken: token);
+            HlsVodBandwidth rates = schedule.CalculateBandwidth(token);
+            Assert.That(rates.Peak, Is.GreaterThan(rates.Average));
+            Assert.That(master, Does.Contain($"#EXT-X-STREAM-INF:BANDWIDTH={rates.Peak},AVERAGE-BANDWIDTH={rates.Average},"));
         }
 
         private const int NearLimit = (int)(HlsSegmentBuffer.MaximumBytes * 184L / 188) - 256 * 1024;

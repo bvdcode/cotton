@@ -17,8 +17,8 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\Cotton.Media\Cotton.Media.csproj" />
-		<PackageReference Include="Mediana.Containers.MpegTs" Version="0.1.95" />
-		<PackageReference Include="Mediana.Streaming.Hls" Version="0.1.95" />
+		<PackageReference Include="Mediana.Containers.MpegTs" Version="0.1.96" />
+		<PackageReference Include="Mediana.Streaming.Hls" Version="0.1.96" />
 		<PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="11.0.0" />
 		<Compile Include="..\Common\Concurrency\*.cs" Link="Concurrency\%(Filename)%(Extension)" />
 		<InternalsVisibleTo Include="Cotton.Streaming.Tests" />

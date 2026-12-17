@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using Cotton.Media;
 using Mediana;
-using Mediana.Codecs;
 using Mediana.Containers;
 using Mediana.Containers.Matroska;
-using Mediana.Containers.MpegTs;
 using Mediana.Core;
-using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Streaming.Hls;
@@ -43,31 +39,21 @@ namespace Cotton.Streaming
                 }
 
                 EncodedStreamInfo? audio = cues.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Audio);
-                HlsAacEncoding? encoding = audio is not null && !HlsCopyPlan.CanCopyAudio(audio)
-                    ? await PrepareAudioAsync(cues, audio, allocator, engine, token)
-                    : null;
-                HlsVodOptions options = new()
+                HlsVodOptions options = HlsCopyPlan.Options(engine, cues.VideoStreamIndex, audio);
+                HlsDeferredVodPlan schedule = await HlsVodPlanner.CreateDeferredAsync(cues, allocator, options, token);
+                HlsSegmentSizeCheck check = await schedule.CheckSegmentSizesAsync(cancellationToken: token);
+                if (check.Status is not (HlsSegmentSizeStatus.Verified or HlsSegmentSizeStatus.Estimated))
                 {
-                    VideoMode = HlsTrackMode.Copy,
-                    VideoStreamIndex = cues.VideoStreamIndex,
-                    AudioStreamIndex = audio?.StreamIndex,
-                    AudioEncoding = encoding,
-                    RequireAac = true,
-                    Transport = new() { MaximumOutputBytes = HlsSegmentBuffer.MaximumBytes },
-                    Planning = new() { TargetDuration = VideoTranscoder.TargetDuration },
-                };
-                HlsDeferredVodPlan schedule = HlsVodPlanner.CreateDeferred(cues, allocator, options, token);
-                if (await GetPeakBandwidthAsync(schedule, HlsSegmentBuffer.MaximumBytes, token) is not int peak)
-                {
+                    logger?.LogDebug("Cannot copy HLS segment {Segment} from cues: {Reason}", check.SegmentNumber, check.Reason);
                     return null;
                 }
 
+                HlsVodBandwidth rates = schedule.CalculateBandwidth(token);
                 MediaTimeRange[] windows = schedule.Windows.Select(w => new MediaTimeRange(w.Start, w.End)).ToArray();
-                double seconds = HlsManifestBuilder.Seconds(new(windows[0].Start, windows[^1].End));
-                int bandwidth = Math.Max(HlsCopyBudget.Bandwidth(source.Length!.Value, seconds), peak);
-                HlsRenditionPlan original = new(HlsRendition.Original, "Original", bandwidth, windows, resetTransport: true);
+                HlsRenditionPlan original = new(HlsRendition.Original, "Original", rates.Peak, windows,
+                    resetTransport: true, averageBandwidth: rates.Average);
                 HlsVideoPlan plan = new(cues.VideoStreamIndex,
-                    audio is null ? null : (audio.StreamIndex, encoding?.InputFormat), [original]);
+                    audio is null ? null : (audio.StreamIndex, schedule.AudioEncoding?.InputFormat), [original]);
                 HlsCueInput result = new(source, cues, allocator, schedule, plan);
                 cues = null;
                 return result;
@@ -84,52 +70,6 @@ namespace Cotton.Streaming
                     await cues.DisposeAsync();
                 }
             }
-        }
-
-        internal static async ValueTask<int?> GetPeakBandwidthAsync(HlsDeferredVodPlan schedule, long maximumBytes,
-            CancellationToken token)
-        {
-            int peak = 0;
-            foreach (HlsCueSizeEstimate estimate in schedule.EstimateSizesFromCues(token))
-            {
-                long? size = estimate.EstimatedMaximumBytes;
-                if (estimate.Number == 0 || estimate.MayExceed(maximumBytes))
-                {
-                    MpegTsSizeEstimate verified = await schedule.EstimateSizeAsync(estimate.Number, token);
-                    size = verified.MaximumBytes;
-                }
-                if (size is not long bytes || bytes > maximumBytes)
-                {
-                    return null;
-                }
-
-                HlsVideoWindow window = schedule.Windows[estimate.Number];
-                double seconds = HlsManifestBuilder.Seconds(new(window.Start, window.End));
-                peak = Math.Max(peak, HlsCopyBudget.Bandwidth(bytes, seconds));
-            }
-            return peak;
-        }
-
-        private static async Task<HlsAacEncoding> PrepareAudioAsync(IContainerCueIndex cues, EncodedStreamInfo audio,
-            MediaBufferAllocator allocator, MediaEngine engine, CancellationToken token)
-        {
-            await using ContainerCueWindow window = await cues.OpenWindowAsync(0, 1, token);
-            EncodedStreamInfo configured = window.Reader.Streams.Single(s => s.StreamIndex == audio.StreamIndex);
-            IAudioDecoderFactory decoder = MediaDecoderRegistry.FindAudioDecoder(configured)
-                ?? throw new NotSupportedException($"Unsupported audio codec '{audio.CodecId}'.");
-            await using AudioSession session = engine.OpenAudio(new BorrowedContainerReader(window.Reader),
-                allocator, audio.StreamIndex, cancellationToken: token);
-            using AudioFrame first = await session.ReadFrameAsync(token)
-                ?? throw new NotSupportedException("No audio samples in the first cue window.");
-            MediaTimestamp start = first.Timestamp ?? throw new NotSupportedException("Missing audio timestamp.");
-            TimeBase clock = new(1, first.Format.SampleRate);
-            MediaTimeRange audible = new(start.Rescale(clock, TimestampRounding.NearestEven),
-                cues.End.Rescale(clock, TimestampRounding.NearestEven));
-            int bitRate = HlsRenditionProfile.Plan(HlsRendition.Source).AudioBitRate;
-            return new HlsAacEncoding(audio.StreamIndex, decoder, first.Format, audible, new() { BitRate = bitRate }, 2)
-            {
-                FillGapsWithSilence = true,
-            };
         }
     }
 }

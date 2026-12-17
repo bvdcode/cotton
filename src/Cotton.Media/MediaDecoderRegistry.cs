@@ -135,13 +135,10 @@ namespace Cotton.Media
             return builder.Build();
         }
 
-        public static IAudioDecoderFactory? FindAudioDecoder(EncodedStreamInfo stream) =>
-            AudioDecoders.FirstOrDefault(decoder => Supports(decoder, stream));
-
         public static bool SupportsDecoding(EncodedStreamInfo stream) => stream.Kind switch
         {
             MediaKind.Video => VideoDecoders.Any(decoder => Supports(decoder, stream)),
-            MediaKind.Audio => FindAudioDecoder(stream) is not null,
+            MediaKind.Audio => AudioDecoders.Any(decoder => Supports(decoder, stream)),
             MediaKind.Subtitle or MediaKind.Data => false,
             _ => throw new ArgumentOutOfRangeException(nameof(stream)),
         };

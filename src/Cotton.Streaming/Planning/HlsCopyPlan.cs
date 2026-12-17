@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana;
 using Mediana.Codecs;
 using Mediana.Codecs.Aac;
 using Mediana.Codecs.H264;
@@ -12,11 +13,33 @@ using Mediana.Core.Metadata;
 using Mediana.Core.Timing;
 using Mediana.Execution;
 using Mediana.Formats;
+using Mediana.Streaming.Hls;
 
 namespace Cotton.Streaming
 {
     internal static class HlsCopyPlan
     {
+        public static HlsVodOptions Options(MediaEngine engine, int videoIndex, EncodedStreamInfo? audio,
+            IIndexedPacketTimingReader? reader = null)
+        {
+            bool encodeAudio = audio is not null && !(reader is null ? CanCopyAudio(audio) : CanCopyAudio(reader, audio));
+            return new()
+            {
+                VideoMode = HlsTrackMode.Copy,
+                VideoStreamIndex = videoIndex,
+                AudioStreamIndex = audio?.StreamIndex,
+                AudioMode = encodeAudio ? HlsTrackMode.Encode : HlsTrackMode.Automatic,
+                AacPreparation = audio is null ? null : new HlsAacPreparation(engine)
+                {
+                    Channels = 2,
+                    Encoder = new() { BitRate = HlsRenditionProfile.Plan(HlsRendition.Source).AudioBitRate },
+                },
+                RequireAac = true,
+                Transport = new() { MaximumOutputBytes = HlsSegmentBuffer.MaximumBytes },
+                Planning = new() { TargetDuration = VideoTranscoder.TargetDuration },
+            };
+        }
+
         public static bool CanCopyAudio(IIndexedPacketTimingReader reader, EncodedStreamInfo audio) =>
             CanCopyAudio(audio)
             && (reader is IIndexedDecodeTimingReader || reader.GetPacketTiming(audio.StreamIndex, 0).DecodeTime.HasValue)

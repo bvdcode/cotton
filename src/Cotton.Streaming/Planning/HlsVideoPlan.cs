@@ -21,7 +21,7 @@ namespace Cotton.Streaming
 
         public string BuildMasterPlaylist(Func<string, string> playlistUrl) =>
             HlsManifestBuilder.BuildMaster(
-                Renditions.Select(r => new HlsVariant(r.Name, r.Bandwidth, playlistUrl(r.Quality))),
+                Renditions.Select(r => new HlsVariant(r.Name, r.Bandwidth, playlistUrl(r.Quality), r.AverageBandwidth)),
                 Renditions.Any(r => r.ResetTransport));
 
         public HlsRenditionPlan? ResolveRendition(string? quality)

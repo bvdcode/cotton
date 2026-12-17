@@ -9,16 +9,18 @@ namespace Cotton.Streaming
     {
         internal HlsRendition Rendition { get; }
         internal string Name { get; }
-        internal int Bandwidth { get; }
+        internal long Bandwidth { get; }
+        internal long? AverageBandwidth { get; }
         internal IReadOnlyList<MediaTimeRange> Segments { get; }
         internal bool ResetTransport { get; }
 
-        internal HlsRenditionPlan(HlsRendition rendition, string name, int bandwidth,
-            IReadOnlyList<MediaTimeRange> segments, bool resetTransport = false)
+        internal HlsRenditionPlan(HlsRendition rendition, string name, long bandwidth,
+            IReadOnlyList<MediaTimeRange> segments, bool resetTransport = false, long? averageBandwidth = null)
         {
             Rendition = rendition;
             Name = name;
             Bandwidth = bandwidth;
+            AverageBandwidth = averageBandwidth;
             Segments = segments;
             ResetTransport = resetTransport;
         }

@@ -65,6 +65,10 @@ namespace Cotton.Streaming
             {
                 sb.Append("#EXT-X-STREAM-INF:");
                 sb.Append("BANDWIDTH=").Append(variant.BandwidthBitsPerSecond.ToString(CultureInfo.InvariantCulture));
+                if (variant.AverageBandwidthBitsPerSecond is long average)
+                {
+                    sb.Append(",AVERAGE-BANDWIDTH=").Append(average.ToString(CultureInfo.InvariantCulture));
+                }
                 sb.Append(",NAME=\"").Append(variant.Name).Append('"');
                 sb.Append('\n');
                 sb.Append(variant.PlaylistUrl).Append('\n');
