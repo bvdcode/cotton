@@ -5,6 +5,19 @@ namespace Cotton.Previews.Tests
 {
     public class MultiStreamMetadataTests
     {
+        [TestCase("av1.mkv", 64, 48)]
+        [TestCase("dv.avi", 720, 576)]
+        [TestCase("mpeg4.mp4", 64, 48)]
+        [TestCase("msmpeg4v3.avi", 64, 48)]
+        [TestCase("wmv2.avi", 64, 48)]
+        public async Task ReadAsync_ExtractsFrameDimensions(string fixture, int width, int height)
+        {
+            await using FileStream stream = OpenFixture(fixture);
+            MediaMetadataInfo metadata = await MediaMetadataReader.ReadAsync(stream, TestContext.CurrentContext.CancellationToken);
+
+            Assert.That((metadata.Width, metadata.Height), Is.EqualTo((width, height)));
+        }
+
         [Test]
         public async Task ReadAsync_VideoWithTwoAudioTracks_PreservesEveryTrack()
         {

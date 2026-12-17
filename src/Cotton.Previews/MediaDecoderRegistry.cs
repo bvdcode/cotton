@@ -120,6 +120,11 @@ namespace Cotton.Previews
                 .AddStreamMetadataReader(new Eac3StreamMetadataReader())
                 .AddStreamMetadataReader(new H264StreamMetadataReader())
                 .AddStreamMetadataReader(new HevcStreamMetadataReader())
+                .AddStreamMetadataReader(new Av1StreamMetadataReader())
+                .AddStreamMetadataReader(new DvStreamMetadataReader())
+                .AddStreamMetadataReader(new Mpeg4StreamMetadataReader())
+                .AddStreamMetadataReader(new MicrosoftMpeg4StreamMetadataReader(MicrosoftMpeg4Configuration.Version3CodecId))
+                .AddStreamMetadataReader(new MicrosoftMpeg4StreamMetadataReader(MicrosoftMpeg4Configuration.Wmv2CodecId))
                 .AddStreamMetadataReader(new MjpegStreamMetadataReader())
                 .AddStreamMetadataReader(new Vp9StreamMetadataReader());
 
