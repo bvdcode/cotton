@@ -68,18 +68,20 @@ namespace Cotton.Streaming
             }
         }
 
-        internal Task<HlsVideoPlan> PlanAsync(HlsIndexedInput input, CancellationToken cancellationToken,
-            (int Width, int Height)? dimensions = null) =>
-            input switch
-            {
-                HlsCueInput cues => Task.FromResult(cues.Plan),
-                HlsPacketInput packets => PlanPacketsAsync(packets.Container, input.Allocator, cancellationToken, dimensions),
-                _ => throw new ArgumentOutOfRangeException(nameof(input)),
-            };
-
-        internal static async Task<HlsVideoPlan> PlanPacketsAsync(IIndexedPacketTimingReader container,
-            MediaBufferAllocator allocator, CancellationToken cancellationToken, (int Width, int Height)? dimensions = null)
+        internal async Task<HlsVideoPlan> PlanAsync(HlsIndexedInput input, CancellationToken cancellationToken,
+            (int Width, int Height)? dimensions = null)
         {
+            if (await input.GetCopyAsync(Engine, logger, cancellationToken) is HlsCopyPlan copy)
+            {
+                return copy.Plan;
+            }
+
+            if (input is not HlsPacketInput packets)
+            {
+                throw new InvalidDataException("Encoding requires a packet index.");
+            }
+            IIndexedPacketTimingReader container = packets.Container;
+            MediaBufferAllocator allocator = input.Allocator;
             EncodedStreamInfo video = container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video)
                 ?? throw new NotSupportedException("The container has no video track.");
             using VideoSegmentPlan segments = VideoSegmentPlanner.Create(container, video.StreamIndex, TargetDuration, allocator, cancellationToken);
@@ -89,24 +91,14 @@ namespace Cotton.Streaming
             }
 
             (int StreamIndex, AudioFormat? Format)? audio = await PlanAudioAsync(container, allocator, cancellationToken);
-            HlsRenditionPlan? original = await HlsCopyPlan.TryCreateAsync(
-                container, video, audio, segments, allocator, cancellationToken);
-            IReadOnlyList<HlsRenditionPlan> renditions;
-            if (original is not null)
-            {
-                renditions = [original];
-            }
-            else
-            {
-                RequireDecoder(video);
-                ContainerStreamInfo? videoInfo = container.Info.StreamInfo?.GetValueOrDefault(video.StreamIndex);
-                FrameRate? frameRate = videoInfo?.NominalFrameRate ?? videoInfo?.AverageFrameRate;
-                IReadOnlyList<MediaTimeRange> windows = Array.AsReadOnly(segments.ToArray());
-                renditions = EncodedRenditions
-                    .Where(rendition => HlsRenditionProfile.CanAdvertise(rendition.Rendition, frameRate, dimensions))
-                    .Select(rendition => new HlsRenditionPlan(rendition.Rendition, rendition.Name, rendition.Bandwidth, windows))
-                    .ToArray();
-            }
+            RequireDecoder(video);
+            ContainerStreamInfo? videoInfo = container.Info.StreamInfo?.GetValueOrDefault(video.StreamIndex);
+            FrameRate? frameRate = videoInfo?.NominalFrameRate ?? videoInfo?.AverageFrameRate;
+            IReadOnlyList<MediaTimeRange> windows = Array.AsReadOnly(segments.ToArray());
+            IReadOnlyList<HlsRenditionPlan> renditions = EncodedRenditions
+                .Where(rendition => HlsRenditionProfile.CanAdvertise(rendition.Rendition, frameRate, dimensions))
+                .Select(rendition => new HlsRenditionPlan(rendition.Rendition, rendition.Name, rendition.Bandwidth, windows))
+                .ToArray();
 
             if (renditions.Count == 0)
             {
@@ -124,7 +116,7 @@ namespace Cotton.Streaming
             {
                 return null;
             }
-            if (HlsCopyPlan.CanCopyAudio(container, audio))
+            if (HlsCopyPlan.CanCopyAudio(audio, container))
             {
                 return (audio.StreamIndex, null);
             }
@@ -139,39 +131,26 @@ namespace Cotton.Streaming
         internal async Task<byte[]> TranscodeSegmentAsync(
             HlsIndexedInput input, HlsVideoPlan plan, HlsRenditionPlan rendition, int segmentIndex, CancellationToken cancellationToken)
         {
-            input.Source.BeginStreaming();
-            MediaTimeRange interval = rendition.Segments[segmentIndex];
-            if (input is HlsCueInput cues)
+            if (rendition.Rendition == HlsRendition.Original)
             {
-                IReadOnlyList<MediaTimeRange> windows = cues.Plan.Renditions[0].Segments;
-                if (!rendition.ResetTransport || windows.Count != rendition.Segments.Count || windows[segmentIndex] != interval)
-                {
-                    throw new InvalidDataException("The video cue schedule has changed.");
-                }
-                return await cues.WriteSegmentAsync(segmentIndex, cancellationToken);
+                HlsCopyPlan copy = await input.GetCopyAsync(Engine, logger, cancellationToken)
+                    ?? throw new InvalidDataException("The HLS copy schedule is no longer available.");
+                input.Source.BeginStreaming();
+                return await copy.WriteSegmentAsync(rendition, segmentIndex, cancellationToken);
             }
-            if (input is not HlsPacketInput packets || rendition.ResetTransport)
+
+            if (input is not HlsPacketInput packets)
             {
                 throw new InvalidDataException("The video packet index does not match the playlist.");
             }
 
-            List<MediaTrackRequest> tracks = [];
-            int audioBitRate;
-            if (rendition.Rendition == HlsRendition.Original)
-            {
-                tracks.Add(new PacketCopyRequest(plan.VideoStreamIndex, 0, PacketCopyAlignment.PresentationStarts));
-                audioBitRate = HlsRenditionProfile.Plan(HlsRendition.Source).AudioBitRate;
-            }
-            else
-            {
-                HlsEncoderPlan profile = HlsRenditionProfile.Plan(rendition.Rendition);
-                tracks.Add(CreateVideoEncoder(plan.VideoStreamIndex, profile, interval));
-                audioBitRate = profile.AudioBitRate;
-            }
-
+            input.Source.BeginStreaming();
+            MediaTimeRange interval = rendition.Segments[segmentIndex];
+            HlsEncoderPlan profile = HlsRenditionProfile.Plan(rendition.Rendition);
+            List<MediaTrackRequest> tracks = [CreateVideoEncoder(plan.VideoStreamIndex, profile, interval)];
             if (plan.Audio is { } audio)
             {
-                tracks.Add(CreateAudioTrack(audio.StreamIndex, audio.Format, audioBitRate, interval));
+                tracks.Add(CreateAudioTrack(audio.StreamIndex, audio.Format, profile.AudioBitRate, interval));
             }
 
             using HlsSegmentBuffer output = new();

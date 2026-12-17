@@ -4,6 +4,7 @@
 using Mediana;
 using Mediana.Containers;
 using Mediana.Core.Memory;
+using Microsoft.Extensions.Logging;
 
 namespace Cotton.Streaming
 {
@@ -12,5 +13,8 @@ namespace Cotton.Streaming
     {
         public ContainerSession Session { get; } = session;
         public IIndexedPacketTimingReader Container { get; } = container;
+
+        public override async ValueTask<HlsCopyPlan?> GetCopyAsync(MediaEngine engine, ILogger? logger, CancellationToken token) =>
+            Copy ??= await HlsCopyPlan.TryCreateAsync(Container, engine, Allocator, logger, token);
     }
 }

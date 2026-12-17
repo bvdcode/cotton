@@ -29,24 +29,33 @@ namespace Cotton.Streaming.Tests
             Assert.That(segment, Is.Not.Empty);
         }
 
-        [Test]
-        public async Task DeferredPlaylist_RemainsUsableWhenCueIndexIsReopened()
+        [TestCase("hls-avc-aac.mkv", true)]
+        [TestCase("hls-avc-aac.mkv", false)]
+        [TestCase("hls-avc-mp2.mkv", false)]
+        [TestCase("hls-avc-mp2.mkv", true)]
+        [TestCase("hls-h264.avi", false)]
+        public async Task OriginalPlaylist_RemainsUsableWhenIndexIsReopened(string filename, bool preferCues)
         {
-            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-avc-aac.mkv");
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", filename);
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
             VideoTranscoder transcoder = new();
             HlsVideoPlan plan;
+            HlsRenditionPlan original;
+            byte[] expected;
             await using (HlsIndexedInput input = await transcoder.OpenInputAsync(
-                new HlsByteSource(File.OpenRead(path)), token, preferCues: true))
+                new HlsByteSource(File.OpenRead(path)), token, preferCues))
             {
                 plan = await transcoder.PlanAsync(input, token);
-                Assert.That(plan.Renditions.Single().ResetTransport, Is.True);
+                original = plan.ResolveRendition("original")!;
+                Assert.That(original, Is.Not.Null);
+                expected = await transcoder.TranscodeSegmentAsync(input, plan, original, original.SegmentCount - 1, token);
             }
 
             await using HlsIndexedInput reopened = await transcoder.OpenInputAsync(
-                new HlsByteSource(File.OpenRead(path)), token, preferCues: true);
-            byte[] last = await transcoder.TranscodeSegmentAsync(reopened, plan, plan.Renditions.Single(), 1, token);
+                new HlsByteSource(File.OpenRead(path)), token, preferCues);
+            byte[] last = await transcoder.TranscodeSegmentAsync(reopened, plan, original, original.SegmentCount - 1, token);
             Assert.That(last, Is.Not.Empty);
+            Assert.That(last, Is.EqualTo(expected));
         }
 
         [Test]

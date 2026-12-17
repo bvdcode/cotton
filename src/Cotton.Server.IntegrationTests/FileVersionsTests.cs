@@ -65,11 +65,14 @@ namespace Cotton.Server.IntegrationTests
 
             if (originalSegmentSeconds is int seconds)
             {
-                Assert.That(playlist.Contains("#EXT-X-INDEPENDENT-SEGMENTS", StringComparison.Ordinal), Is.EqualTo(!split));
+                bool independent = filename == "hls-h264.avi";
+                Assert.That(playlist.Contains("#EXT-X-INDEPENDENT-SEGMENTS", StringComparison.Ordinal), Is.EqualTo(independent));
+                Assert.That(playlist, Does.Contain("AVERAGE-BANDWIDTH="));
                 string preferred = playlist.Split('\n').Single(line => line.StartsWith("/api/", StringComparison.Ordinal));
                 Assert.That(preferred, Does.Contain("quality=original"));
                 playlist = await _client.GetStringAsync(preferred);
                 Assert.That(playlist, Does.Contain($"#EXTINF:{seconds}.000000"));
+                Assert.That(playlist.Contains("#EXT-X-INDEPENDENT-SEGMENTS", StringComparison.Ordinal), Is.EqualTo(independent));
                 Assert.That(playlist.Contains("#EXT-X-DISCONTINUITY", StringComparison.Ordinal), Is.EqualTo(split));
                 string segment = playlist.Split('\n').Single(line => line.Contains("/seg-1.ts?", StringComparison.Ordinal));
                 Assert.That(segment, Does.Contain("quality=original"));

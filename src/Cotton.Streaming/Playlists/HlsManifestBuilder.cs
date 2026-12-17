@@ -14,7 +14,7 @@ namespace Cotton.Streaming
         public const string ContentType = "application/vnd.apple.mpegurl";
 
         public static string Build(IReadOnlyList<MediaTimeRange> segments, Func<int, string> segmentUrlFactory,
-            bool resetTransport = false)
+            bool resetTransport = false, bool independentSegments = true)
         {
             ArgumentNullException.ThrowIfNull(segments);
             ArgumentNullException.ThrowIfNull(segmentUrlFactory);
@@ -24,7 +24,7 @@ namespace Cotton.Streaming
 
             sb.Append("#EXTM3U\n");
             sb.Append("#EXT-X-VERSION:4\n");
-            if (!resetTransport)
+            if (independentSegments)
             {
                 sb.Append("#EXT-X-INDEPENDENT-SEGMENTS\n");
             }
@@ -49,14 +49,14 @@ namespace Cotton.Streaming
             return sb.ToString();
         }
 
-        public static string BuildMaster(IEnumerable<HlsVariant> variants, bool resetTransport = false)
+        public static string BuildMaster(IEnumerable<HlsVariant> variants, bool independentSegments = true)
         {
             ArgumentNullException.ThrowIfNull(variants);
 
             StringBuilder sb = new StringBuilder(256);
             sb.Append("#EXTM3U\n");
             sb.Append("#EXT-X-VERSION:4\n");
-            if (!resetTransport)
+            if (independentSegments)
             {
                 sb.Append("#EXT-X-INDEPENDENT-SEGMENTS\n");
             }

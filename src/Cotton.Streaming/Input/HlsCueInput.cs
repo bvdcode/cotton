@@ -8,24 +8,13 @@ using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Streaming.Hls;
-using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 
 namespace Cotton.Streaming
 {
     internal class HlsCueInput(HlsByteSource source, IContainerCueIndex index, MediaBufferAllocator allocator,
-        HlsDeferredVodPlan schedule, HlsVideoPlan plan) : HlsIndexedInput(source, index, allocator)
+        HlsCopyPlan copy) : HlsIndexedInput(source, index, allocator, copy)
     {
-        public HlsVideoPlan Plan { get; } = plan;
-        public override long SizeBytes => base.SizeBytes + (long)schedule.Windows.Count * Unsafe.SizeOf<HlsVideoWindow>();
-
-        public async Task<byte[]> WriteSegmentAsync(int number, CancellationToken token)
-        {
-            using HlsSegmentBuffer output = new();
-            await schedule.WriteSegmentAsync(number, output, token);
-            return output.ToArray();
-        }
-
         public static async Task<HlsCueInput?> TryOpenAsync(HlsByteSource source, MediaBufferAllocator allocator,
             MediaEngine engine, ILogger? logger, CancellationToken token)
         {
@@ -48,13 +37,9 @@ namespace Cotton.Streaming
                     return null;
                 }
 
-                HlsVodBandwidth rates = schedule.CalculateBandwidth(token);
                 MediaTimeRange[] windows = schedule.Windows.Select(w => new MediaTimeRange(w.Start, w.End)).ToArray();
-                HlsRenditionPlan original = new(HlsRendition.Original, "Original", rates.Peak, windows,
-                    resetTransport: true, averageBandwidth: rates.Average);
-                HlsVideoPlan plan = new(cues.VideoStreamIndex,
-                    audio is null ? null : (audio.StreamIndex, schedule.AudioEncoding?.InputFormat), [original]);
-                HlsCueInput result = new(source, cues, allocator, schedule, plan);
+                HlsCopyPlan copy = HlsCopyPlan.Create(schedule, options, windows, schedule.AudioEncoding, token);
+                HlsCueInput result = new(source, cues, allocator, copy);
                 cues = null;
                 return result;
             }
