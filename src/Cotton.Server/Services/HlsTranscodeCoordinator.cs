@@ -1,6 +1,7 @@
 ﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Concurrency;
 using Cotton.Server.Models.Configuration;
 using Microsoft.Extensions.Options;
 
