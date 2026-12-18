@@ -3,14 +3,14 @@
 
 namespace Cotton.Previews.Tests.TestInfrastructure
 {
-    internal class ReadTrackingStream(Stream source) : Stream
+    internal class ReadTrackingStream(Stream source, long? declaredLength = null) : Stream
     {
         public long BytesRead { get; private set; }
         public long SynchronousBytesRead { get; private set; }
         public override bool CanRead => source.CanRead;
         public override bool CanSeek => source.CanSeek;
         public override bool CanWrite => false;
-        public override long Length => source.Length;
+        public override long Length => declaredLength ?? source.Length;
         public override long Position
         {
             get => source.Position;

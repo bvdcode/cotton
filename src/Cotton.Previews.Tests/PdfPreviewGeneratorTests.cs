@@ -1,6 +1,7 @@
 ﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Previews.Tests.TestInfrastructure;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using System.IO.Compression;
@@ -113,6 +114,32 @@ namespace Cotton.Previews.Tests
                 Assert.That(blue.B, Is.GreaterThan(220));
                 Assert.That(blue.R, Is.LessThan(30));
             });
+        }
+
+        [Test]
+        public async Task GeneratePreviewWebPAsync_SkipsLargeSecondPage()
+        {
+            const int length = 4 * 1024 * 1024;
+            byte[] pdf = CreatePdfBytes([
+                "<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << >> >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << >> /Contents 5 0 R >>",
+                $"<< /Length {length} >>\nstream\n{new string(' ', length)}\nendstream",
+            ]);
+            using ReadTrackingStream source = new(new MemoryStream(pdf));
+
+            AssertWebpSignature(await _generator.GeneratePreviewWebPAsync(source, 200));
+            Assert.That(source.BytesRead, Is.LessThan(length / 2));
+            Assert.That(source.SynchronousBytesRead, Is.Zero);
+        }
+
+        [Test]
+        public async Task GeneratePreviewWebPAsync_RejectsOversizedSourceBeforeReading()
+        {
+            using ReadTrackingStream source = new(new MemoryStream(), declaredLength: 128 * 1024 * 1024 + 1);
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await _generator.GeneratePreviewWebPAsync(source, 200));
+            Assert.That(source.BytesRead, Is.Zero);
         }
 
         [Test]
