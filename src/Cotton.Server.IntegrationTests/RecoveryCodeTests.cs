@@ -17,6 +17,29 @@ namespace Cotton.Server.IntegrationTests
         private const string Codes = "/api/v1/auth/recovery-codes";
 
         [Test]
+        public async Task Recovery_ConfirmingOneSetupExpiresOtherTicketsButKeepsUnusedCodes()
+        {
+            AuthSessionResponseDto session = await LoginAsync("alice", "oldpassword");
+            _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+            (_, string[] codes) = await EnrollAsync();
+            _client.DefaultRequestHeaders.Authorization = null;
+            using HttpResponseMessage first = await BeginAsync(codes[0]);
+            using HttpResponseMessage second = await BeginAsync(codes[1]);
+            FactorRecoverySetup winner = (await first.Content.ReadFromJsonAsync<FactorRecoverySetup>())!;
+            FactorRecoverySetup stale = (await second.Content.ReadFromJsonAsync<FactorRecoverySetup>())!;
+
+            using HttpResponseMessage finish = await FinishAsync(winner.Ticket,
+                new Totp(Base32Encoding.ToBytes(winner.Setup.SecretBase32)).ComputeTotp());
+            finish.EnsureSuccessStatusCode();
+            using HttpResponseMessage retry = await FinishAsync(stale.Ticket,
+                new Totp(Base32Encoding.ToBytes(stale.Setup.SecretBase32)).ComputeTotp());
+            Assert.That(retry.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(await retry.Content.ReadAsStringAsync(), Does.Contain("factor_recovery_expired"));
+            using HttpResponseMessage fresh = await BeginAsync(codes[1]);
+            fresh.EnsureSuccessStatusCode();
+        }
+
+        [Test]
         public async Task Recovery_RevokesRecentProofAcrossSessionsWithoutSigningOut()
         {
             AuthSessionResponseDto session = await LoginAsync("alice", "oldpassword");

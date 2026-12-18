@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Data;
 using Cotton.Database.Models;
 using Cotton.Server.Abstractions;
+using Cotton.Server.Auth;
 using Cotton.Server.Extensions;
 using Cotton.Server.Providers;
 using Cotton.Server.Services;
@@ -15,6 +16,7 @@ using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions.Abstractions;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
+using Microsoft.Extensions.Caching.Memory;
 using System.Net;
 
 namespace Cotton.Server.Handlers.Auth
@@ -34,19 +36,32 @@ namespace Cotton.Server.Handlers.Auth
         SettingsProvider _settings,
         TwoFactorEnrollmentCache _enrollment,
         RecentFactorProof _proof,
+        IMemoryCache _cache,
         ILogger<DisableTotpRequestHandler> _logger) : IRequestHandler<DisableTotpRequest, TotpOperationResult>
     {
         public async Task<TotpOperationResult> Handle(
             DisableTotpRequest request,
             CancellationToken cancellationToken)
         {
+            TotpOperationResult result = await DisableAsync(request, cancellationToken);
+            if (result.Status == TotpOperationStatus.Success)
+            {
+                await _notifications.SendOtpDisabledAsync(
+                    _geoLookup, _settings, _logger, request.UserId, request.ClientIpAddress, request.UserAgent);
+            }
+            return result;
+        }
+
+        private async Task<TotpOperationResult> DisableAsync(DisableTotpRequest request, CancellationToken cancellationToken)
+        {
             if (string.IsNullOrWhiteSpace(request.Password))
             {
                 return new TotpOperationResult(TotpOperationStatus.BadRequest, "Password is required");
             }
 
+            await using IAsyncDisposable lease = await TotpEnrollment.EnterAsync(request.UserId, cancellationToken);
             await using IDbContextTransaction tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-            User? user = await _dbContext.Users.FindAsync([request.UserId], cancellationToken);
+            User? user = await FactorEnrollmentUser.ReadAsync(_dbContext, request.UserId, cancellationToken);
             if (user is null)
             {
                 return new TotpOperationResult(TotpOperationStatus.Unauthorized, "User not found");
@@ -73,15 +88,9 @@ namespace Cotton.Server.Handlers.Auth
             user.TotpFailedAttempts = 0;
             await _dbContext.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
+            TotpEnrollment.InvalidateAll(_cache, user.Id);
             _proof.Invalidate(user.Id);
             await _enrollment.InvalidateAsync(user.Id);
-            await _notifications.SendOtpDisabledAsync(
-                _geoLookup,
-                _settings,
-                _logger,
-                user.Id,
-                request.ClientIpAddress,
-                request.UserAgent);
             return new TotpOperationResult(TotpOperationStatus.Success);
         }
     }

@@ -51,16 +51,33 @@ namespace Cotton.Server.Handlers.Auth
                     "Two-factor authentication code is required");
             }
 
+            TotpOperationResult result = await CompleteEnrollmentAsync(request, cancellationToken);
+            if (result.Status == TotpOperationStatus.Success)
+            {
+                await _notifications.SendOtpEnabledAsync(
+                    _geoLookup, _settings, _logger, request.Enrollment.UserId, request.ClientIpAddress, request.UserAgent);
+            }
+            return result;
+        }
+
+        private async Task<TotpOperationResult> CompleteEnrollmentAsync(ConfirmTotpRequest request, CancellationToken ct)
+        {
+            await using IAsyncDisposable lease = await TotpEnrollment.EnterAsync(request.Enrollment.UserId, ct);
             TotpSetup? setup = request.Enrollment.Read(_cache);
             if (setup is null)
             {
+                if (request.Enrollment.HasStarted(_cache))
+                {
+                    request.Enrollment.Clear(_cache);
+                    return new TotpOperationResult(TotpOperationStatus.Conflict, "Sign-in factors changed. Try again.");
+                }
                 return new TotpOperationResult(TotpOperationStatus.BadRequest, "Start TOTP setup again.");
             }
 
             TotpOperationResult result;
             try
             {
-                result = await ConfirmAsync(request, setup, cancellationToken);
+                result = await ConfirmAsync(request, setup, ct);
             }
             catch (Exception ex) when (FactorEnrollmentConflict.IsConcurrentUpdate(ex))
             {
@@ -74,9 +91,8 @@ namespace Cotton.Server.Handlers.Auth
             }
             if (result.Status == TotpOperationStatus.Success)
             {
+                TotpEnrollment.InvalidateAll(_cache, request.Enrollment.UserId);
                 await _enrollment.InvalidateAsync(request.Enrollment.UserId);
-                await _notifications.SendOtpEnabledAsync(
-                    _geoLookup, _settings, _logger, request.Enrollment.UserId, request.ClientIpAddress, request.UserAgent);
             }
             return result;
         }

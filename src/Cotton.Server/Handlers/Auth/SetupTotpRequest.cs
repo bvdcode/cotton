@@ -26,7 +26,8 @@ namespace Cotton.Server.Handlers.Auth
             SetupTotpRequest request,
             CancellationToken cancellationToken)
         {
-            User? user = await _dbContext.Users.FindAsync([request.Enrollment.UserId], cancellationToken);
+            await using IAsyncDisposable lease = await TotpEnrollment.EnterAsync(request.Enrollment.UserId, cancellationToken);
+            User? user = await FactorEnrollmentUser.ReadAsync(_dbContext, request.Enrollment.UserId, cancellationToken);
             if (user is null)
             {
                 return new TotpOperationResult(TotpOperationStatus.Unauthorized, "User not found");

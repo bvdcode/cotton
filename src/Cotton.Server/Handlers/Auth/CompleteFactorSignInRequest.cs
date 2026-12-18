@@ -27,7 +27,7 @@ namespace Cotton.Server.Handlers.Auth
             (PendingFactorSignIn pending, User user) = await challenge.ReadAsync(ct);
             string[]? codes = null;
             TotpEnrollment enrollment = TotpEnrollment.ForSignIn(user.Id, pending.AttemptId);
-            if (user.IsTotpEnabled && enrollment.Read(cache) is null)
+            if (user.IsTotpEnabled && !enrollment.HasStarted(cache))
             {
                 ApiProblemResult? error = await mediator.Send(new ValidateLoginTotpRequest(user, request.Code, request.Address, request.UserAgent), ct);
                 if (error is not null)

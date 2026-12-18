@@ -3,6 +3,7 @@
 
 using Cotton.Database;
 using Cotton.Database.Models;
+using Cotton.Server.Auth;
 using Cotton.Server.Helpers;
 using Cotton.Server.Models;
 using Cotton.Server.Models.Dto;
@@ -26,6 +27,7 @@ namespace Cotton.Server.Handlers.Auth.Recovery
         public async Task<ActionResult<FactorRecoverySetup>> Handle(PrepareFactorRecoveryRequest request, CancellationToken ct)
         {
             User user = request.User;
+            await using IAsyncDisposable lease = await TotpEnrollment.EnterAsync(user.Id, ct);
             UserRecoveryCode? code = await RecoveryCodeBatch.FindAsync(db, integrity, user.Id, request.RecoveryCode, ct);
             if (code is null)
             {
@@ -37,7 +39,7 @@ namespace Cotton.Server.Handlers.Auth.Recovery
                 new Uri(new Uri(baseUrl + "/"), "assets/icons/icon-192.png"));
             string ticket = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
             cache.Set((typeof(PendingFactorRecovery), ticket), new PendingFactorRecovery(user.Id, code.Id, user.PasswordPhc, setup),
-                TimeSpan.FromMinutes(5));
+                TotpEnrollment.PendingOptions(cache, user.Id));
             return new FactorRecoverySetup(ticket, setup);
         }
 

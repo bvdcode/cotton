@@ -41,6 +41,29 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
+        public async Task Totp_DisablingDoesNotReactivateAnotherSessionsPendingSetup()
+        {
+            AuthSessionResponseDto first = await LoginAsync("totpuser", "testpassword");
+            AuthSessionResponseDto second = await LoginAsync("totpuser", "testpassword");
+            HttpClient client = _client!;
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", first.AccessToken);
+            using HttpResponseMessage start = await client.PostAsync("/api/v1/auth/totp/setup", null);
+            start.EnsureSuccessStatusCode();
+            TotpSetup pending = (await start.Content.ReadFromJsonAsync<TotpSetup>())!;
+            Totp stale = new(Base32Encoding.ToBytes(pending.SecretBase32));
+
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", second.AccessToken);
+            Totp active = await SetupAndConfirmTotpAsync();
+            await DisableWithProofAsync(active);
+
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", first.AccessToken);
+            using HttpResponseMessage confirm = await client.PostAsJsonAsync("/api/v1/auth/totp/confirm",
+                new ConfirmTotpRequestDto { TwoFactorCode = stale.ComputeTotp() });
+            Assert.That(confirm.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            await SetupAndConfirmTotpAsync();
+        }
+
+        [Test]
         public async Task Totp_Setup_Confirm_And_Disable_Reset_Failed_Attempts()
         {
             Assert.That(_client, Is.Not.Null);
@@ -49,26 +72,32 @@ namespace Cotton.Server.IntegrationTests
             _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
 
             Totp factor = await SetupAndConfirmTotpAsync();
-            using HttpResponseMessage proof = await _client.PostAsJsonAsync("/api/v1/auth/login", new
+            await DisableWithProofAsync(factor);
+            Assert.That(await GetTotpFailedAttemptsAsync("totpuser"), Is.Zero);
+
+            await SetTotpFailedAttemptsAsync("totpuser", 1);
+            await SetupAndConfirmTotpAsync();
+            Assert.That(await GetTotpFailedAttemptsAsync("totpuser"), Is.Zero);
+        }
+
+        private async Task DisableWithProofAsync(Totp factor)
+        {
+            HttpClient client = _client!;
+            using HttpResponseMessage proof = await client.PostAsJsonAsync("/api/v1/auth/login", new
             {
                 username = "totpuser", password = "testpassword", twoFactorCode = factor.ComputeTotp()
             });
             proof.EnsureSuccessStatusCode();
             AuthSessionResponseDto verified = (await proof.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!;
-            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", verified.AccessToken);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", verified.AccessToken);
 
             await SetTotpFailedAttemptsAsync("totpuser", 1);
             using HttpRequestMessage disableRequest = new(HttpMethod.Delete, "/api/v1/auth/totp/disable")
             {
                 Content = JsonContent.Create(new DisableTotpRequestDto { Password = "testpassword" }),
             };
-            using HttpResponseMessage disableResponse = await _client.SendAsync(disableRequest);
+            using HttpResponseMessage disableResponse = await client.SendAsync(disableRequest);
             Assert.That(disableResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(await GetTotpFailedAttemptsAsync("totpuser"), Is.Zero);
-
-            await SetTotpFailedAttemptsAsync("totpuser", 1);
-            await SetupAndConfirmTotpAsync();
-            Assert.That(await GetTotpFailedAttemptsAsync("totpuser"), Is.Zero);
         }
 
         private async Task<Totp> SetupAndConfirmTotpAsync()

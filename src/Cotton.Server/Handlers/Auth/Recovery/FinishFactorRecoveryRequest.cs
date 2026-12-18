@@ -5,6 +5,7 @@ using Cotton.Crypto;
 using Cotton.Database;
 using Cotton.Database.Models;
 using Cotton.Server.Abstractions;
+using Cotton.Server.Auth;
 using Cotton.Server.Extensions;
 using Cotton.Server.Helpers;
 using Cotton.Server.Models.Results;
@@ -36,7 +37,26 @@ namespace Cotton.Server.Handlers.Auth.Recovery
             {
                 return Expired();
             }
-            if (!TotpHelpers.VerifyCode(pending.Setup.SecretBase32, request.TwoFactorCode))
+            await using (IAsyncDisposable lease = await TotpEnrollment.EnterAsync(pending.UserId, ct))
+            {
+                if (cache.Get<PendingFactorRecovery>(key) != pending)
+                {
+                    return Expired();
+                }
+
+                ActionResult? failure = await ReplaceAsync(pending, request.TwoFactorCode, ct);
+                if (failure is not null)
+                {
+                    return failure;
+                }
+            }
+            await notifications.SendOtpRecoveredAsync(settings, logger, pending.UserId);
+            return new NoContentResult();
+        }
+
+        private async Task<ActionResult?> ReplaceAsync(PendingFactorRecovery pending, string codeValue, CancellationToken ct)
+        {
+            if (!TotpHelpers.VerifyCode(pending.Setup.SecretBase32, codeValue))
             {
                 return new ApiProblemResult(403, "Invalid authenticator code.", "invalid_totp");
             }
@@ -71,10 +91,9 @@ namespace Cotton.Server.Handlers.Auth.Recovery
             }
 
             proof.Invalidate(user.Id);
-            cache.Remove(key);
+            TotpEnrollment.InvalidateAll(cache, user.Id);
             await enrollment.InvalidateAsync(user.Id);
-            await notifications.SendOtpRecoveredAsync(settings, logger, user.Id);
-            return new NoContentResult();
+            return null;
         }
 
         private static ApiProblemResult Expired() => new(409, "Start factor recovery again.", "factor_recovery_expired");
