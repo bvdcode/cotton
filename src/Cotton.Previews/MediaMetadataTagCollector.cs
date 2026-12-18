@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Mediana.Containers;
 using Mediana.Core.Metadata;
 using System.Globalization;
 using System.Text;
@@ -13,6 +14,26 @@ namespace Cotton.Previews
         private const int MaxTotalBytes = 4 * 1024 * 1024;
         private int _totalBytes;
 
+        public Dictionary<string, string> CollectFormat(ContainerInfo container)
+        {
+            Dictionary<string, string> tags = Collect(container.Tags, container.Dates, MediaMetadataFields.FormatTags);
+            foreach (MediaProperty property in container.Metadata.Properties)
+            {
+                if (property.Namespace != "mdir" || property.Name is not ("trkn" or "disk")
+                    || property.Values is not [
+                        { Kind: MediaPropertyValueKind.UnsignedInteger } number,
+                        { Kind: MediaPropertyValueKind.UnsignedInteger } total])
+                {
+                    continue;
+                }
+                string value = total.AsUnsignedInteger() == 0
+                    ? number.AsUnsignedInteger().ToString(CultureInfo.InvariantCulture)
+                    : FormattableString.Invariant($"{number.AsUnsignedInteger()}/{total.AsUnsignedInteger()}");
+                Add(tags, NormalizeName(property.Name), value);
+            }
+            return tags;
+        }
+
         public Dictionary<string, string> Collect(
             IReadOnlyList<MediaTag>? tags, IReadOnlyList<MediaDateTimeTag>? dates,
             IReadOnlyCollection<string> allowedNames)
@@ -20,7 +41,12 @@ namespace Cotton.Previews
             Dictionary<string, string> result = new(StringComparer.OrdinalIgnoreCase);
             foreach (MediaTag tag in tags ?? [])
             {
-                string name = NormalizeName(tag.Name);
+                string name = (tag.Namespace, tag.Name) switch
+                {
+                    ("riff-info", "INAM") => "title",
+                    ("riff-info", "IART") => "artist",
+                    _ => NormalizeName(tag.Name),
+                };
                 if (allowedNames.Contains(name, StringComparer.OrdinalIgnoreCase))
                 {
                     Add(result, name, tag.Values[0]);

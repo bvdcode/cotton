@@ -14,6 +14,7 @@ namespace Cotton.Previews
 {
     public static class MediaMetadataReader
     {
+        public const string FormatNameKey = "media.format.format_name";
         private static readonly MediaEngine Engine = MediaDecoderRegistry.CreateMetadataEngine();
         private static readonly MediaOpenOptions ProbeOptions = new()
         {
@@ -39,10 +40,10 @@ namespace Cotton.Previews
             ContainerInfo container = info.Container ?? throw new InvalidDataException("Media container metadata is missing.");
             Dictionary<string, string> properties = new(StringComparer.Ordinal);
             MediaMetadataTagCollector tagCollector = new();
-            Dictionary<string, string> tags = tagCollector.Collect(container.Tags, container.Dates, MediaMetadataFields.FormatTags);
+            Dictionary<string, string> tags = tagCollector.CollectFormat(container);
             double? duration = container.DeclaredDuration is MediaDuration time
                 ? (double)time.Value * time.TimeBase.Numerator / time.TimeBase.Denominator : null;
-            properties["media.format.format_name"] = container.FormatId;
+            properties[FormatNameKey] = container.FormatId;
             if (duration is > 0)
             {
                 WriteNumber(properties, "media.format.bit_rate", inputLength * 8.0 / duration.Value);

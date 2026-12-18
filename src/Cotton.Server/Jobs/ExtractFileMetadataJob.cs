@@ -3,6 +3,7 @@
 
 using Cotton.Database;
 using Cotton.Database.Models;
+using Cotton.Previews;
 using Cotton.Server.Handlers.Files;
 using Cotton.Server.Services;
 using Cotton.Server.Services.FileMetadata;
@@ -97,6 +98,9 @@ namespace Cotton.Server.Jobs
             return _dbContext.FileManifests
                 .Where(x => (CottonDbContext.GetHstoreValue(x.Metadata, FileContentMetadataKeys.ExtractionVersion) ?? "")
                     != FileContentMetadataKeys.CurrentExtractionVersion)
+                .Where(x => (CottonDbContext.GetHstoreValue(x.Metadata, FileContentMetadataKeys.ExtractionVersion) ?? "")
+                    != FileContentMetadataKeys.PreviousExtractionVersion
+                    || FileContentMetadataKeys.UpdatedMediaFormats.Contains(CottonDbContext.GetHstoreValue(x.Metadata, MediaMetadataReader.FormatNameKey)))
                 .Where(x => x.NodeFiles.Any(file =>
                     file.ContentType.StartsWith("audio/")
                     || file.ContentType.StartsWith("video/")

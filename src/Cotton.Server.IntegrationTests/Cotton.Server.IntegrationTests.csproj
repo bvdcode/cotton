@@ -28,6 +28,7 @@
 		<None Update="Fixtures\short-video.mkv" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="..\Cotton.Streaming.Tests\Fixtures\hls-mjpeg.avi;..\Cotton.Streaming.Tests\Fixtures\hls-h264.avi;..\Cotton.Streaming.Tests\Fixtures\hls-avc-aac.mkv" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 		<None Update="Fixtures\hevc.mp4" CopyToOutputDirectory="PreserveNewest" />
+		<None Update="Fixtures\numbers.mp4;Fixtures\numbers.m4a;Fixtures\info.wav" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="..\Cotton.Previews.Tests\Fixtures\Media\video-1.webm" Link="Fixtures\video-1.webm" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="..\Cotton.Previews.Tests\Fixtures\Media\audio.mp3" Link="Fixtures\audio.mp3" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>

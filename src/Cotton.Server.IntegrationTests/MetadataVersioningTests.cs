@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Previews;
 using Cotton.Server.Handlers.Files;
 using static Cotton.Server.IntegrationTests.Helpers.PreviewFixtures;
 
@@ -56,8 +57,39 @@ namespace Cotton.Server.IntegrationTests
             Assert.That((await Pipeline.GetFileManifestMetadataStateAsync(file.Id)).Metadata, Is.EquivalentTo(firstResult));
         }
 
-        [Test]
-        public async Task CurrentVersion_SkipsExtractionInJobAndEndpoint()
+        [TestCase("numbers.m4a", "audio/mp4", "mp4", "media.track", "3/12", "media.disc", "1/2")]
+        [TestCase("numbers.mp4", "video/mp4", "mp4", "media.track", "7", "media.disc", "2")]
+        [TestCase("info.wav", "audio/wav", "wave", "media.title", "Sample", "media.artist", "Artist")]
+        public async Task Job_RefreshesOnlyOutdatedContainerTags(string name, string contentType, string format,
+            string firstKey, string firstValue, string secondKey, string secondValue)
+        {
+            Pipeline.SetBearer(await Pipeline.LoginAsync());
+            NodeDto root = await Pipeline.GetRootNodeAsync();
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+            NodeFileManifestDto file = await Pipeline.UploadAndCreateFileAsync(root.Id, name, contentType, bytes);
+            await Pipeline.UpdateFileManifestAsync(file.Id, manifest => manifest.Metadata = new Dictionary<string, string>
+            {
+                [FileContentMetadataKeys.ExtractionVersion] = "2",
+                [MediaMetadataReader.FormatNameKey] = format,
+                ["custom.label"] = "Keep",
+            });
+
+            await Pipeline.ExecuteExtractFileMetadataJobAsync();
+
+            Dictionary<string, string> metadata = (await Pipeline.GetFileManifestMetadataStateAsync(file.Id)).Metadata!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(metadata[FileContentMetadataKeys.ExtractionVersion], Is.EqualTo(FileContentMetadataKeys.CurrentExtractionVersion));
+                Assert.That(metadata.GetValueOrDefault(MediaMetadataReader.FormatNameKey), Is.EqualTo(format));
+                Assert.That(metadata.GetValueOrDefault(firstKey), Is.EqualTo(firstValue));
+                Assert.That(metadata.GetValueOrDefault(secondKey), Is.EqualTo(secondValue));
+                Assert.That(metadata["custom.label"], Is.EqualTo("Keep"));
+            });
+        }
+
+        [TestCase("2")]
+        [TestCase(FileContentMetadataKeys.CurrentExtractionVersion)]
+        public async Task UnchangedImageExtractor_SkipsExtractionInJobAndEndpoint(string version)
         {
             Pipeline.SetBearer(await Pipeline.LoginAsync());
             NodeDto root = await Pipeline.GetRootNodeAsync();
@@ -65,7 +97,7 @@ namespace Cotton.Server.IntegrationTests
                 CreateGradientPngBytes(32, 24));
             Dictionary<string, string> current = new()
             {
-                [FileContentMetadataKeys.ExtractionVersion] = FileContentMetadataKeys.CurrentExtractionVersion,
+                [FileContentMetadataKeys.ExtractionVersion] = version,
                 ["image.width"] = "777",
             };
             await Pipeline.UpdateFileManifestAsync(file.Id, manifest => manifest.Metadata = current);

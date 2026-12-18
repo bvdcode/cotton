@@ -6,7 +6,9 @@ namespace Cotton.Server.Services.FileMetadata
     internal static class FileContentMetadataKeys
     {
         public const string ExtractionVersion = "metadataExtractorVersion";
-        public const string CurrentExtractionVersion = "2";
+        public const string CurrentExtractionVersion = "3";
+        public const string PreviousExtractionVersion = "2";
+        public static readonly string[] UpdatedMediaFormats = ["mp4", "wave"];
         public const string ExtractionError = "contentMetadata.extractionError";
 
         public const string ImageWidth = "image.width";

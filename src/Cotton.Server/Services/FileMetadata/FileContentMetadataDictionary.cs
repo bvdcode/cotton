@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Previews;
 using Cotton.Server.Helpers;
 
 namespace Cotton.Server.Services.FileMetadata
@@ -46,7 +47,9 @@ namespace Cotton.Server.Services.FileMetadata
         {
             return metadata is not null
                 && metadata.TryGetValue(FileContentMetadataKeys.ExtractionVersion, out string? version)
-                && version == FileContentMetadataKeys.CurrentExtractionVersion;
+                && (version == FileContentMetadataKeys.CurrentExtractionVersion
+                    || (version == FileContentMetadataKeys.PreviousExtractionVersion
+                        && !FileContentMetadataKeys.UpdatedMediaFormats.Contains(metadata.GetValueOrDefault(MediaMetadataReader.FormatNameKey))));
         }
 
         public static bool IsProjectionKey(string key)
