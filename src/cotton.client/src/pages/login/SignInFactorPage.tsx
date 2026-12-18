@@ -70,6 +70,12 @@ export function SignInFactorPage() {
     }
   }, [codes.length, expire, loadError, signInFactorApi.attemptId]);
   const proceed = () => navigate(from, { replace: true });
+  const refreshFactors = async (message: string) => {
+    setSetup(null);
+    setCode("");
+    await queryClient.invalidateQueries({ queryKey: factorQueryKey });
+    setError(message);
+  };
   const run = async (
     action: () => Promise<void>,
     failure = t("profile:recovery.confirmFailed"),
@@ -85,10 +91,7 @@ export function SignInFactorPage() {
       if (isExpiredSignIn(error)) {
         expire();
       } else if (getApiErrorCode(error) === "sign_in_factors_changed") {
-        setSetup(null);
-        setCode("");
-        await queryClient.invalidateQueries({ queryKey: factorQueryKey });
-        setError(t("profile:passkeys.errors.factorsChanged"));
+        await refreshFactors(t("profile:passkeys.errors.factorsChanged"));
       } else if (getApiErrorCode(error) === "factor_recovery_expired") {
         setTicket("");
         setSetup(null);
@@ -151,9 +154,11 @@ export function SignInFactorPage() {
         return;
       }
       if (getApiErrorCode(failure) === "totp_setup_required") {
-        setSetup(null);
-        setCode("");
-        setError(t("profile:totp.errors.setupNotInitiated"));
+        await refreshFactors(
+          setup
+            ? t("profile:totp.errors.setupNotInitiated")
+            : t("profile:passkeys.errors.factorsChanged"),
+        );
         return;
       }
       setError(t(getTotpErrorKey(failure.response) ?? "errorMessage"));

@@ -336,6 +336,28 @@ it.each([true, false])(
   },
 );
 
+it.each([true, false])(
+  "reloads methods after TOTP is removed in another session (passkey=%s)",
+  async (hasPasskey) => {
+    renderFactor();
+    await screen.findByLabelText("twoFactor.digit 1");
+    get.mockResolvedValueOnce({ hasTotp: false, hasPasskey });
+    verify.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 400, data: { code: "totp_setup_required" } },
+    });
+    await submitCode();
+    expect(
+      await screen.findByText(
+        hasPasskey ? "passkey.loginButton" : "profile:totp.sectionTitle",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("twoFactor.digit 1")).not.toBeInTheDocument();
+    expect(cancel).not.toHaveBeenCalled();
+    expect(setAuthenticated).not.toHaveBeenCalled();
+  },
+);
+
 it("allows a new QR code after pending setup expires", async () => {
   await startTotpEnrollment();
   verify.mockRejectedValueOnce({
