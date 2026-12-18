@@ -27,6 +27,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
         IDatabaseIntegrityVerifier _integrity,
         SettingsProvider _settings,
         TwoFactorEnrollmentCache _enrollment,
+        RecentFactorProof _proof,
         INotificationsProvider _notifications,
         ILogger<DeletePasskeyRequestHandler> _logger)
         : IRequestHandler<DeletePasskeyRequest>
@@ -49,6 +50,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
             _dbContext.UserPasskeyCredentials.Remove(credential);
             await _dbContext.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
+            _proof.Invalidate(userId);
             await _enrollment.InvalidateAsync(userId);
             await _notifications.SendSecurityEmailAsync(
                 _settings,

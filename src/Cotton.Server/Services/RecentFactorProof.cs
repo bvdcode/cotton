@@ -11,7 +11,7 @@ namespace Cotton.Server.Services
         private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
         private readonly Lock _gate = new();
 
-        public void Record(Guid userId, string sessionId)
+        public Action Prepare(Guid userId, string sessionId)
         {
             lock (_gate)
             {
@@ -20,9 +20,16 @@ namespace Cotton.Server.Services
                     entry.SlidingExpiration = Lifetime;
                     return new CancellationTokenSource();
                 })!;
-                cache.Set((group, sessionId), true, new MemoryCacheEntryOptions()
-                    .SetAbsoluteExpiration(Lifetime)
-                    .AddExpirationToken(new CancellationChangeToken(group.Token)));
+                CancellationChangeToken invalidation = new(group.Token);
+                return () =>
+                {
+                    if (!invalidation.HasChanged)
+                    {
+                        cache.Set((group, sessionId), true, new MemoryCacheEntryOptions()
+                            .SetAbsoluteExpiration(Lifetime)
+                            .AddExpirationToken(invalidation));
+                    }
+                };
             }
         }
 

@@ -51,6 +51,51 @@ namespace Cotton.Server.IntegrationTests
             allowed.EnsureSuccessStatusCode();
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task RemovingFactor_RevokesRecentProofButKeepsSessions(bool removePasskey)
+        {
+            AuthSessionResponseDto login = await LoginAsync("alice", "oldpassword");
+            HttpClient client = _client!;
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
+            (Totp totp, _) = await EnrollAsync();
+            client.DefaultRequestHeaders.Authorization = null;
+            string first = await SignInWithTotpAsync(totp);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", first);
+            using PasskeyTestAuthenticator authenticator = new();
+            using HttpResponseMessage options = await client.PostAsJsonAsync("/api/v1/auth/passkeys/registration/options", new { });
+            options.EnsureSuccessStatusCode();
+            PasskeyRegistrationOptionsResponseDto start = (await options.Content.ReadFromJsonAsync<PasskeyRegistrationOptionsResponseDto>())!;
+            using HttpResponseMessage key = await client.PostAsJsonAsync("/api/v1/auth/passkeys/registration/verify",
+                new FinishPasskeyRegistrationRequestDto { RequestId = start.RequestId, Credential = authenticator.Register(start.Options) });
+            key.EnsureSuccessStatusCode();
+            Guid keyId = (await key.Content.ReadFromJsonAsync<PasskeyCredentialDto>())!.Id;
+            client.DefaultRequestHeaders.Authorization = null;
+            using HttpResponseMessage challenge = await client.PostAsJsonAsync("/api/v1/auth/passkeys/assertion/options", new { username = "alice" });
+            challenge.EnsureSuccessStatusCode();
+            PasskeyAssertionOptionsResponseDto assertion = (await challenge.Content.ReadFromJsonAsync<PasskeyAssertionOptionsResponseDto>())!;
+            using HttpResponseMessage signedIn = await client.PostAsJsonAsync("/api/v1/auth/passkeys/assertion/verify",
+                new FinishPasskeyAssertionRequestDto { RequestId = assertion.RequestId, Credential = authenticator.Assert(assertion.Options, null) });
+            signedIn.EnsureSuccessStatusCode();
+            string second = (await signedIn.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!.AccessToken;
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", removePasskey ? first : second);
+
+            using HttpRequestMessage remove = removePasskey
+                ? new(HttpMethod.Delete, $"/api/v1/auth/passkeys/{keyId}")
+                : new(HttpMethod.Delete, "/api/v1/auth/totp/disable") { Content = JsonContent.Create(new { password = "oldpassword" }) };
+            using HttpResponseMessage removed = await client.SendAsync(remove);
+            removed.EnsureSuccessStatusCode();
+            foreach (string token in new[] { first, second })
+            {
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using HttpResponseMessage sessions = await client.GetAsync("/api/v1/auth/sessions");
+                sessions.EnsureSuccessStatusCode();
+                using HttpResponseMessage reissue = await client.PostAsync(Codes, null);
+                Assert.That(reissue.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+                Assert.That(await reissue.Content.ReadAsStringAsync(), Does.Contain("recent_factor_required"));
+            }
+        }
+
         private async Task<string> SignInWithTotpAsync(Totp totp)
         {
             using HttpResponseMessage signIn = await _client!.PostAsJsonAsync(Login,

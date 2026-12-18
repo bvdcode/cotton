@@ -33,6 +33,7 @@ namespace Cotton.Server.Handlers.Auth
         IGeoLookupService _geoLookup,
         SettingsProvider _settings,
         TwoFactorEnrollmentCache _enrollment,
+        RecentFactorProof _proof,
         ILogger<DisableTotpRequestHandler> _logger) : IRequestHandler<DisableTotpRequest, TotpOperationResult>
     {
         public async Task<TotpOperationResult> Handle(
@@ -72,6 +73,7 @@ namespace Cotton.Server.Handlers.Auth
             user.TotpFailedAttempts = 0;
             await _dbContext.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
+            _proof.Invalidate(user.Id);
             await _enrollment.InvalidateAsync(user.Id);
             await _notifications.SendOtpDisabledAsync(
                 _geoLookup,

@@ -63,12 +63,15 @@ namespace Cotton.Server.Services
             Guid? passkeyId = null)
         {
             var (dbToken, accessToken, refreshToken) = await CreateSessionTokensAsync(user, trustDevice, authType);
-            await SaveSessionAsync(user, dbToken, passkeyId, cancellationToken);
-            AddRefreshTokenToCookies(refreshToken, trustDevice);
+            Action? recordProof = null;
             if (authType is AuthType.TimeBasedOneTimePassword or AuthType.Passkey)
             {
-                _factorProof.Record(user.Id, dbToken.SessionId!);
+                recordProof = _factorProof.Prepare(user.Id, dbToken.SessionId!);
             }
+
+            await SaveSessionAsync(user, dbToken, passkeyId, cancellationToken);
+            recordProof?.Invoke();
+            AddRefreshTokenToCookies(refreshToken, trustDevice);
 
             HttpRequest request = GetRequest();
             await _notifications.SendSuccessfulLoginAsync(
