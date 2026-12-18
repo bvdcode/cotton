@@ -1820,6 +1820,7 @@
       "use": "Usar un código de recuperación",
       "code": "Código de recuperación",
       "invalid": "Comprueba tus credenciales y el código de recuperación.",
+      "expired": "La recuperación ha caducado. Vuelve a introducir un código de recuperación.",
       "updatedSignInAgain": "Se ha actualizado la aplicación de autenticación. Vuelve a iniciar sesión.",
       "confirmFailed": "Comprueba el código de autenticación. Si la configuración ha caducado, vuelve a empezar."
     },

@@ -14,9 +14,14 @@ const {
   setAuthenticated,
   recover,
   usePasskey,
+  setup,
 } = vi.hoisted(() => ({
   get: vi.fn(),
   usePasskey: vi.fn(),
+  setup: vi.fn(async () => ({
+    secretBase32: "EXAMPLE",
+    otpAuthUri: "otpauth://totp/example",
+  })),
   recover: vi.fn(async () => ({
     ticket: "ticket",
     setup: { secretBase32: "TEST", otpAuthUri: "otpauth://totp/test" },
@@ -45,10 +50,7 @@ vi.mock("@shared/api/signInFactorApi", () => ({
     get,
     cancel,
     recover,
-    setup: async () => ({
-      secretBase32: "EXAMPLE",
-      otpAuthUri: "otpauth://totp/example",
-    }),
+    setup,
     usePasskey,
     verify,
   }),
@@ -195,6 +197,44 @@ it("finishes sign-in automatically while the challenge is active", async () => {
   expect(await screen.findByText("Files")).toBeInTheDocument();
   expect(setAuthenticated).toHaveBeenCalledWith(true, user);
   expect(success).not.toHaveBeenCalled();
+});
+
+it("returns to recovery code entry when the recovery ticket expired", async () => {
+  renderFactor();
+  await startRecovery();
+  confirm.mockRejectedValueOnce({
+    isAxiosError: true,
+    response: { status: 409, data: { code: "factor_recovery_expired" } },
+  });
+  fireEvent.click(screen.getByText("totp.confirm.button"));
+  expect(
+    await screen.findByText("profile:recovery.expired"),
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText("profile:recovery.code")).toHaveValue("");
+  expect(screen.queryByText("totp.confirm.button")).not.toBeInTheDocument();
+  expect(verify).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("profile:recovery.code"), {
+    target: { value: "second-code" },
+  });
+  fireEvent.click(screen.getByText("firstRun.continueButton"));
+  expect(await screen.findByLabelText("totp.confirm.digit 1")).toHaveValue("");
+  expect(confirm).toHaveBeenCalledOnce();
+});
+
+it("refreshes sign-in methods on a conflict before displaying the QR", async () => {
+  renderFactor(false, false);
+  const button = await screen.findByText("profile:totp.sectionTitle");
+  get.mockResolvedValueOnce({ hasTotp: false, hasPasskey: true });
+  setup.mockRejectedValueOnce({
+    isAxiosError: true,
+    response: { status: 409, data: { code: "sign_in_factors_changed" } },
+  });
+  fireEvent.click(button);
+  expect(await screen.findByText("passkey.loginButton")).toBeInTheDocument();
+  expect(
+    screen.queryByText("profile:totp.sectionTitle"),
+  ).not.toBeInTheDocument();
+  expect(verify).not.toHaveBeenCalled();
 });
 
 it("keeps setup open if confirmation failed and allows another attempt", async () => {

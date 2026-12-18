@@ -231,8 +231,11 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(factors.HasTotp, Is.EqualTo(!passkey));
             using HttpResponseMessage totpSetup = await client.PostAsync(Factor + "/totp/setup", null);
             using HttpResponseMessage keySetup = await client.PostAsync(Factor + "/passkey/setup", null);
-            Assert.That(totpSetup.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-            Assert.That(keySetup.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            foreach (HttpResponseMessage result in new[] { totpSetup, keySetup })
+            {
+                Assert.That(result.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+                Assert.That(await result.Content.ReadAsStringAsync(), Does.Contain("sign_in_factors_changed"));
+            }
         }
 
         [TestCase(false)]

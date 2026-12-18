@@ -28,11 +28,18 @@ namespace Cotton.Server.Controllers
         public Task<SignInFactorsDto> Get(CancellationToken ct) => mediator.Send(new GetSignInFactorsQuery(), ct);
 
         [HttpPost("totp/setup")]
-        public async Task<TotpSetup> Setup(CancellationToken ct)
+        public async Task<ActionResult<TotpSetup>> Setup(CancellationToken ct)
         {
-            (Guid userId, string attemptId) = await mediator.Send(new GetUnenrolledSignInQuery(), ct);
+            if (await mediator.Send(new GetUnenrolledSignInQuery(), ct) is not { } attempt)
+            {
+                return FactorEnrollmentConflict.FactorsChanged();
+            }
             TotpOperationResult result = await mediator.Send(new SetupTotpRequest(
-                TotpEnrollment.ForSignIn(userId, attemptId), Request.Host.Host), ct);
+                TotpEnrollment.ForSignIn(attempt.UserId, attempt.AttemptId), Request.Host.Host), ct);
+            if (result.Status == TotpOperationStatus.Conflict)
+            {
+                return FactorEnrollmentConflict.FactorsChanged();
+            }
             return result.Setup ?? throw new BadRequestException(result.Error!);
         }
 
@@ -41,10 +48,13 @@ namespace Cotton.Server.Controllers
             mediator.Send(new CompleteFactorSignInRequest(request.TwoFactorCode, Request.GetTrustedClientIPAddress(), Request.Headers.UserAgent.ToString()), ct);
 
         [HttpPost("passkey/setup")]
-        public async Task<PasskeyRegistrationOptionsResponseDto> BeginRegistration(CancellationToken ct)
+        public async Task<ActionResult<PasskeyRegistrationOptionsResponseDto>> BeginRegistration(CancellationToken ct)
         {
-            (Guid userId, _) = await mediator.Send(new GetUnenrolledSignInQuery(), ct);
-            return await mediator.Send(new BeginPasskeyRegistrationRequest(userId, null), ct);
+            if (await mediator.Send(new GetUnenrolledSignInQuery(), ct) is not { } attempt)
+            {
+                return FactorEnrollmentConflict.FactorsChanged();
+            }
+            return await mediator.Send(new BeginPasskeyRegistrationRequest(attempt.UserId, null), ct);
         }
 
         [HttpPost("passkey/register")]

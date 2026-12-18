@@ -89,6 +89,11 @@ export function SignInFactorPage() {
         setCode("");
         await queryClient.invalidateQueries({ queryKey: factorQueryKey });
         setError(t("profile:passkeys.errors.factorsChanged"));
+      } else if (getApiErrorCode(error) === "factor_recovery_expired") {
+        setTicket("");
+        setSetup(null);
+        setCode("");
+        setError(t("profile:recovery.expired"));
       } else if (getApiErrorCode(error) === "invalid_recovery_proof") {
         setError(t("profile:recovery.invalid"));
       } else if (isAxiosError(error) && !error.response) {

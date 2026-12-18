@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Alert, Button, Stack, TextField } from "@mui/material";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { getApiErrorCode } from "@shared/api/httpClient";
 import {
   recoveryCodesApi,
   type RecoverySetup,
@@ -41,8 +42,14 @@ export function RecoverFactorPage() {
         setPassword("");
         setCode("");
       }
-    } catch {
-      setError(t(setup ? "recovery.confirmFailed" : "recovery.invalid"));
+    } catch (failure) {
+      if (getApiErrorCode(failure) === "factor_recovery_expired") {
+        setSetup(null);
+        setOtp("");
+        setError(t("recovery.expired"));
+      } else {
+        setError(t(setup ? "recovery.confirmFailed" : "recovery.invalid"));
+      }
     } finally {
       setBusy(false);
     }

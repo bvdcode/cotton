@@ -1817,6 +1817,7 @@
       "use": "Wiederherstellungscode verwenden",
       "code": "Wiederherstellungscode",
       "invalid": "Prüfe deine Anmeldedaten und den Wiederherstellungscode.",
+      "expired": "Zeit abgelaufen. Gib erneut einen Code ein.",
       "updatedSignInAgain": "Authenticator-App aktualisiert. Melde dich erneut an.",
       "confirmFailed": "Prüfe den Authenticator-Code. Starte bei abgelaufener Einrichtung erneut."
     },

@@ -1821,6 +1821,7 @@
       "use": "Utiliser un code de récupération",
       "code": "Code de récupération",
       "invalid": "Vérifiez vos identifiants et le code de récupération.",
+      "expired": "La récupération a expiré. Saisissez à nouveau un code de récupération.",
       "updatedSignInAgain": "Application d’authentification mise à jour. Reconnectez-vous.",
       "confirmFailed": "Vérifiez le code d’authentification. Si le délai a expiré, recommencez."
     },

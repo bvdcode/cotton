@@ -1618,6 +1618,7 @@
       "use": "Use a recovery code",
       "code": "Recovery code",
       "invalid": "Check your sign-in details and recovery code.",
+      "expired": "Recovery expired. Enter a recovery code again.",
       "updatedSignInAgain": "Authenticator updated. Sign in again.",
       "confirmFailed": "Check the authenticator code. If setup expired, start again."
     },

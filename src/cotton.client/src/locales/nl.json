@@ -1820,6 +1820,7 @@
       "use": "Een herstelcode gebruiken",
       "code": "Herstelcode",
       "invalid": "Controleer je inloggegevens en herstelcode.",
+      "expired": "De herstelsessie is verlopen. Voer opnieuw een herstelcode in.",
       "updatedSignInAgain": "Authenticator-app bijgewerkt. Meld je opnieuw aan.",
       "confirmFailed": "Controleer de authenticatiecode. Begin opnieuw als de tijd is verstreken."
     },
