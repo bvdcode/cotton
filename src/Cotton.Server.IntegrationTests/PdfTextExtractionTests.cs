@@ -93,6 +93,14 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
+        public async Task Extract_InterruptedStorageRead_RemainsRetryable()
+        {
+            using ArchiveProbeStream source = new(4096, (_, _) => throw new EndOfStreamException());
+            IOException? error = await Assert.ThrowsAsync<IOException>(async () => await CreateExtractor().ExtractAsync(source));
+            Assert.That(error!.InnerException, Is.TypeOf<EndOfStreamException>());
+        }
+
+        [Test]
         public async Task Extract_Cancellation_IsPropagated()
         {
             using MemoryStream source = new(PdfTestDocument.Create("Cancelled"));

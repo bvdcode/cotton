@@ -3,9 +3,9 @@
 
 using Mediana.IO;
 
-namespace Cotton.Previews
+namespace Cotton.Media
 {
-    internal class MediaMetadataSource(Stream stream) : IRandomAccessByteSource
+    internal class MediaReadSource(Stream stream) : IRandomAccessByteSource
     {
         private readonly RandomAccessStreamByteSource _source = new(stream, leaveOpen: true);
 

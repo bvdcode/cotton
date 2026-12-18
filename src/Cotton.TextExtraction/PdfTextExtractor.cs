@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Media;
 using Mediana.Documents;
 using Mediana.Documents.Pdf;
-using Mediana.IO;
 using Microsoft.Extensions.Logging;
 
 namespace Cotton.TextExtraction
@@ -17,16 +17,23 @@ namespace Cotton.TextExtraction
 
         protected override async Task ReadTextAsync(Stream source, TextExtractionBuffer text, CancellationToken cancellationToken)
         {
-            await using RandomAccessStreamByteSource input = new(source, leaveOpen: true);
-            using PdfDocument document = await PdfReader.OpenAsync(input, cancellationToken: cancellationToken);
-            await foreach (DocumentTextBlock block in document.ReadTextAsync(cancellationToken: cancellationToken))
+            await using MediaReadSource input = new(source);
+            try
             {
-                text.AppendNormalized(block.Text);
-                text.AppendLineBreak();
-                if (text.IsTruncated)
+                using PdfDocument document = await PdfReader.OpenAsync(input, cancellationToken: cancellationToken);
+                await foreach (DocumentTextBlock block in document.ReadTextAsync(cancellationToken: cancellationToken))
                 {
-                    break;
+                    text.AppendNormalized(block.Text);
+                    text.AppendLineBreak();
+                    if (text.IsTruncated)
+                    {
+                        break;
+                    }
                 }
+            }
+            catch (EndOfStreamException ex)
+            {
+                throw new InvalidDataException("Incomplete PDF syntax.", ex);
             }
         }
     }

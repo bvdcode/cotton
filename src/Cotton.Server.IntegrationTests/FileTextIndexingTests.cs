@@ -65,6 +65,27 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
+        public async Task Index_UnterminatedPdfString_RecordsErrorAndContinuesBatch()
+        {
+            byte[] broken = PdfTestDocument.Create("Broken");
+            int closing = broken.AsSpan().IndexOf(") Tj"u8);
+            broken[closing] = (byte)' ';
+            FileManifest invalid = await AddFileAsync("broken.pdf", PdfTextExtractor.ContentType, broken);
+            FileManifest valid = await AddFileAsync("valid.pdf", PdfTextExtractor.ContentType, PdfTestDocument.Create("Valid document"));
+            _db.ChangeTracker.Clear();
+
+            await _services.GetRequiredService<IMediator>().Send(new IndexFileTextRequest([invalid.Id, valid.Id]), CancellationToken.None);
+            _db.ChangeTracker.Clear();
+
+            FileManifest failed = await _db.FileManifests.SingleAsync(file => file.Id == invalid.Id);
+            Assert.That(failed.TextIndexError, Is.Not.Empty);
+            Assert.That(failed.TextIndexVersion, Is.EqualTo(VectorIndexDefinition.Version));
+            Assert.That(await _db.FileEmbeddings.Select(vector => vector.FileManifestId).Distinct().ToListAsync(),
+                Is.EqualTo(new[] { valid.Id }));
+            Assert.That(await FileTextIndexQuery.Pending(_db, [PdfTextExtractor.ContentType]).AnyAsync(), Is.False);
+        }
+
+        [Test]
         public async Task Index_WorkerFailure_LeavesFilePending_AndCanBeRetried()
         {
             FileManifest manifest = await AddFileAsync("retry.pdf", PdfTextExtractor.ContentType, PdfTestDocument.Create("Retry document"));

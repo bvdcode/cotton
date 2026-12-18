@@ -29,7 +29,7 @@ namespace Cotton.Previews
             }
 
             stream.Position = 0;
-            await using MediaMetadataSource source = new(stream);
+            await using MediaReadSource source = new(stream);
             MediaInfo info = await Engine.ProbeAsync(source, ProbeOptions, cancellationToken).ConfigureAwait(false);
             return Describe(info, stream.Length);
         }

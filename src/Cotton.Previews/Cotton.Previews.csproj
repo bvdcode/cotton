@@ -14,6 +14,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<Compile Include="..\Common\Media\MediaReadSource.cs" Link="MediaReadSource.cs" />
 		<ProjectReference Include="..\Cotton.Media\Cotton.Media.csproj" />
 		<ProjectReference Include="..\Cotton.ContentTypes\Cotton.ContentTypes.csproj" />
 		<PackageReference Include="Mediana" Version="0.1.97" />
