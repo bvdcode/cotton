@@ -55,8 +55,9 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(error?.InnerException, Is.TypeOf<MediaMemoryLimitException>());
         }
 
-        [Test]
-        public async Task UnavailableMetadata_RecordsVersionAndError_AndDoesNotRetry()
+        [TestCase("Invalid file metadata.", "Invalid file metadata.")]
+        [TestCase("Invalid chunk: A\0B", "Invalid chunk: A\\0B")]
+        public async Task UnavailableMetadata_RecordsVersionAndError_AndDoesNotRetry(string message, string expected)
         {
             Pipeline.SetBearer(await Pipeline.LoginAsync());
             NodeDto root = await Pipeline.GetRootNodeAsync();
@@ -70,7 +71,7 @@ namespace Cotton.Server.IntegrationTests
                 ["image.width"] = "old",
             });
             RecordingContentMetadataExtractor extractor = new(["image/png"], (_, _) =>
-                throw new FileMetadataUnavailableException("Invalid file metadata."));
+                throw new FileMetadataUnavailableException(message));
             await using AsyncServiceScope scope = _factory!.Services.CreateAsyncScope();
             ExtractFileManifestMetadataRequestHandler handler = CreateHandler(scope, extractor);
             ExtractFileManifestMetadataRequest request = new() { FileManifestId = file.FileManifestId };
@@ -84,7 +85,7 @@ namespace Cotton.Server.IntegrationTests
             {
                 Assert.That(extractor.ContentTypes, Has.Count.EqualTo(1));
                 Assert.That(metadata[FileContentMetadataKeys.ExtractionVersion], Is.EqualTo(FileContentMetadataKeys.CurrentExtractionVersion));
-                Assert.That(metadata[FileContentMetadataKeys.ExtractionError], Is.EqualTo("Invalid file metadata."));
+                Assert.That(metadata[FileContentMetadataKeys.ExtractionError], Is.EqualTo(expected));
                 Assert.That(metadata["custom.label"], Is.EqualTo("Keep"));
                 Assert.That(metadata, Does.Not.ContainKey("image.width"));
             });

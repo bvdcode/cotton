@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Server.Helpers;
+
 namespace Cotton.Server.Services.FileMetadata
 {
     internal static class FileContentMetadataDictionary
@@ -35,7 +37,7 @@ namespace Cotton.Server.Services.FileMetadata
             Dictionary<string, string> result = ReplaceManagedValues(current, new Dictionary<string, string>());
             if (error is not null)
             {
-                result[FileContentMetadataKeys.ExtractionError] = error;
+                result[FileContentMetadataKeys.ExtractionError] = ProcessingErrorText.ForStorage(error);
             }
             return result;
         }
