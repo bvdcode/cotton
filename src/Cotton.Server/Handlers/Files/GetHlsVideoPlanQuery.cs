@@ -4,10 +4,10 @@
 using Cotton.Database.Models;
 using Cotton.Server.Extensions;
 using Cotton.Server.Services.FileMetadata;
+using Cotton.Server.Services.Streaming;
 using Cotton.Storage.Abstractions;
 using Cotton.Storage.Extensions;
 using Cotton.Storage.Pipelines;
-using Cotton.Streaming;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
 using System.Globalization;
@@ -18,16 +18,20 @@ namespace Cotton.Server.Handlers.Files
 
     internal class GetHlsVideoPlanQueryHandler(
         IStoragePipeline storage, HlsPlayback playback)
-        : IRequestHandler<GetHlsVideoPlanQuery, HlsVideoPlan>, IRequestHandler<GetHlsSegmentQuery, byte[]>
+        : IRequestHandler<GetHlsVideoPlanQuery, HlsVideoPlan>,
+          IRequestHandler<GetHlsPlaylistQuery, string>, IRequestHandler<GetHlsSegmentQuery, byte[]>
     {
         public Task<HlsVideoPlan> Handle(GetHlsVideoPlanQuery request, CancellationToken ct) =>
             playback.GetPlanAsync(Source(request.NodeFile.FileManifest), ct);
+
+        public Task<string> Handle(GetHlsPlaylistQuery request, CancellationToken ct) =>
+            playback.GetPlaylistAsync(Source(request.NodeFile.FileManifest), request.Rendition, request.SegmentUrl, ct);
 
         public Task<byte[]> Handle(GetHlsSegmentQuery request, CancellationToken ct) =>
             playback.GetSegmentAsync(Source(request.NodeFile.FileManifest), request.Plan, request.Rendition, request.SegmentIndex, ct);
 
         private HlsSource Source(FileManifest manifest) =>
-            new(manifest.Id, () => OpenSource(manifest), manifest.FileManifestChunks.Count > 1, GetDimensions(manifest));
+            new(manifest.Id, () => OpenSource(manifest), GetDimensions(manifest));
 
         private static (int Width, int Height)? GetDimensions(FileManifest manifest)
         {

@@ -7,8 +7,9 @@ using Mediana.Containers;
 using Mediana.Containers.Matroska;
 using Mediana.Core;
 using Mediana.Core.Memory;
-using Mediana.Core.Timing;
+using Mediana.IO;
 using Mediana.Streaming.Hls;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cotton.Streaming.Tests
 {
@@ -19,20 +20,20 @@ namespace Cotton.Streaming.Tests
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-avc-aac.mkv");
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
-            VideoTranscoder transcoder = new();
-            await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token);
-            HlsVideoPlan plan = await transcoder.PlanAsync(input, token);
-            HlsRenditionPlan original = plan.Renditions.Single();
-            Assert.That(original.Segments.Count, Is.GreaterThan(1));
-
-            IIndexedPacketTimingReader container = ((HlsPacketInput)input).Container;
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(path));
+            MediaBufferAllocator allocator = new(HlsRenditionProfile.SegmentSizeLimit);
+            IContainerReaderFactory factory = await MediaDecoderRegistry.IdentifyContainerAsync(source, token);
+            await using IContainerReader input = await factory.OpenAsync(source, allocator, token);
+            IIndexedPacketTimingReader container = (IIndexedPacketTimingReader)input;
+            HlsVodOptions options = new() { VideoMode = HlsTrackMode.Copy };
+            HlsVodPlan original = await HlsVodPlanner.CreateAsync(container, allocator, options, token);
+            Assert.That(original.SegmentCount, Is.GreaterThan(1));
             await using HlsTestPacketReader reader = new(container, (IIndexedPacketRangeReader)container) { ReplaceLaterKeyFrames = true };
-            HlsCopyPlan? result = await HlsCopyPlan.TryCreateAsync(reader, MediaDecoderRegistry.CreateBuilder().Build(), input.Allocator, null, token);
+            HlsVodPlan merged = await HlsVodPlanner.CreateAsync(reader, allocator, options, token);
 
             Assert.That(reader.InspectedLaterPacket, Is.True);
-            Assert.That(result, Is.Not.Null);
-            HlsRenditionPlan merged = result!.Plan.Renditions.Single();
-            Assert.That(merged.Segments, Is.EqualTo(new[] { new MediaTimeRange(original.Segments[0].Start, original.Segments[^1].End) }));
+            Assert.That(merged.SegmentCount, Is.EqualTo(1));
+            Assert.That(merged.Segments[0].Video.End, Is.EqualTo(original.Segments[^1].Video.End));
         }
 
         [Test]
@@ -40,13 +41,12 @@ namespace Cotton.Streaming.Tests
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-avc-burst.mkv");
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
-            await using HlsByteSource source = new(File.OpenRead(path));
-            MediaBufferAllocator allocator = new(HlsSegmentBuffer.MaximumBytes);
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(path));
+            MediaBufferAllocator allocator = new(HlsRenditionProfile.SegmentSizeLimit);
             await using IContainerCueIndex cues = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0, cancellationToken: token);
             HlsDeferredVodPlan schedule = await HlsVodPlanner.CreateDeferredAsync(cues, allocator, new()
             {
                 VideoMode = HlsTrackMode.Copy,
-                Planning = new() { TargetDuration = VideoTranscoder.TargetDuration },
             }, token);
             long first = (await schedule.EstimateSizeAsync(0, token)).MaximumBytes!.Value;
             long second = (await schedule.EstimateSizeAsync(1, token)).MaximumBytes!.Value;
@@ -59,41 +59,25 @@ namespace Cotton.Streaming.Tests
             Assert.That((await schedule.CheckSegmentSizesAsync(second, cancellationToken: token)).GuaranteesFit, Is.True);
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task Original_AdvertisesPeakAndAverageTransportRates(bool preferCues)
+        [Test]
+        public async Task Original_AdvertisesPeakAndAverageTransportRates()
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-avc-burst.mkv");
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
-            VideoTranscoder transcoder = new();
-            await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token, preferCues);
-            HlsVideoPlan plan = await transcoder.PlanAsync(input, token);
+            using HlsPlayback playback = new(1, 1, new(), NullLoggerFactory.Instance);
+            HlsSource source = new(Guid.NewGuid(), () => File.OpenRead(path), null);
+            HlsVideoPlan plan = await playback.GetPlanAsync(source, token);
             string master = plan.BuildMasterPlaylist(quality => $"{quality}.m3u8");
 
-            HlsVodBandwidth rates = await ReferenceRatesAsync(path, preferCues, token);
+            await using FileStream file = File.OpenRead(path);
+            await using MediaHlsSession session = await MediaFile.OpenHlsAsync(file,
+                HlsRenditionProfile.Options(HlsRendition.Original), token);
+            HlsVodBandwidth rates = session.Plan.CalculateBandwidth(token);
             Assert.That(rates.Peak, Is.GreaterThan(rates.Average));
             Assert.That(master, Does.Contain($"#EXT-X-STREAM-INF:BANDWIDTH={rates.Peak},AVERAGE-BANDWIDTH={rates.Average},"));
         }
 
-        private static async Task<HlsVodBandwidth> ReferenceRatesAsync(string path, bool preferCues, CancellationToken token)
-        {
-            await using HlsByteSource source = new(File.OpenRead(path));
-            MediaBufferAllocator allocator = new(HlsSegmentBuffer.MaximumBytes);
-            HlsVodOptions options = new() { VideoMode = HlsTrackMode.Copy, Planning = new() { TargetDuration = VideoTranscoder.TargetDuration } };
-            if (preferCues)
-            {
-                await using IContainerCueIndex cues = await MatroskaReader.OpenCueIndexAsync(source, allocator, 0, cancellationToken: token);
-                HlsDeferredVodPlan deferred = await HlsVodPlanner.CreateDeferredAsync(cues, allocator, options, token);
-                await deferred.CheckSegmentSizesAsync(HlsSegmentBuffer.MaximumBytes, cancellationToken: token);
-                return deferred.CalculateBandwidth(token);
-            }
-
-            await using IContainerReader reader = await new MatroskaReaderFactory().OpenAsync(source, allocator, token);
-            HlsVodPlan schedule = await HlsVodPlanner.CreateAsync((IIndexedPacketTimingReader)reader, allocator, options, token);
-            return schedule.CalculateBandwidth(token);
-        }
-
-        private const int NearLimit = (int)(HlsSegmentBuffer.MaximumBytes * 184L / 188) - 256 * 1024;
+        private const int NearLimit = (int)(HlsRenditionProfile.SegmentSizeLimit * 184L / 188) - 256 * 1024;
 
         [TestCase("hls-avc-aac.mkv", 65 * 1024 * 1024, null, null)]
         [TestCase("hls-avc-aac.mkv", 63 * 1024 * 1024, null, null)]
@@ -107,15 +91,17 @@ namespace Cotton.Streaming.Tests
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", filename);
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
-            VideoTranscoder transcoder = new();
-            await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token);
-            IIndexedPacketTimingReader container = ((HlsPacketInput)input).Container;
+            await using RandomAccessStreamByteSource source = new(File.OpenRead(path));
+            MediaBufferAllocator allocator = new(HlsRenditionProfile.SegmentSizeLimit);
+            IContainerReaderFactory factory = await MediaDecoderRegistry.IdentifyContainerAsync(source, token);
+            await using IContainerReader input = await factory.OpenAsync(source, allocator, token);
+            IIndexedPacketTimingReader container = (IIndexedPacketTimingReader)input;
             int video = container.Streams.Single(track => track.Kind == MediaKind.Video).StreamIndex;
             long count = container.GetPacketCount(video);
             await using HlsTestPacketReader reader = new(container, (IIndexedPacketRangeReader)container)
             {
                 Info = new ContainerInfo(container.Info.FormatId, streamInfo:
-                    [new ContainerStreamInfo(video, packetIndex: new(count, HlsSegmentBuffer.MaximumBytes + 1024))]),
+                    [new ContainerStreamInfo(video, packetIndex: new(count, HlsRenditionProfile.SegmentSizeLimit + 1024))]),
             };
             reader.Sizes[(video, count - 1)] = lastPacketBytes;
             if (audioPacketBytes.HasValue)
@@ -127,10 +113,22 @@ namespace Cotton.Streaming.Tests
                 }
             }
 
-            HlsPacketInput packets = new(input.Source, ((HlsPacketInput)input).Session, reader, input.Allocator);
-            HlsVideoPlan plan = await transcoder.PlanAsync(packets, token);
-            Assert.That(plan.ResolveRendition("original")?.SegmentCount, Is.EqualTo(expectedCopySegments));
-            Assert.That(plan.ResolveRendition("high") is not null, Is.EqualTo(!expectedCopySegments.HasValue));
+            HlsVodOptions options = new()
+            {
+                VideoMode = HlsTrackMode.Copy,
+                VideoStreamIndex = video,
+                AudioStreamIndex = container.Streams.FirstOrDefault(track => track.Kind == MediaKind.Audio)?.StreamIndex,
+                Transport = new() { MaximumOutputBytes = HlsRenditionProfile.SegmentSizeLimit },
+            };
+            if (expectedCopySegments is null)
+            {
+                await Assert.ThrowsAsync<NotSupportedException>(async () =>
+                    await HlsVodPlanner.CreateAsync(reader, allocator, options, token));
+                return;
+            }
+            HlsVodPlan plan = await HlsVodPlanner.CreateAsync(reader, allocator, options, token);
+            Assert.That(plan.CopiesVideo, Is.True);
+            Assert.That(plan.SegmentCount, Is.EqualTo(expectedCopySegments));
         }
     }
 }

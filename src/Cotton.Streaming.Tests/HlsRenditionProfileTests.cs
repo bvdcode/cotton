@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
-using Mediana.Core.Video;
+using Mediana;
 
 namespace Cotton.Streaming.Tests
 {
@@ -22,39 +22,38 @@ namespace Cotton.Streaming.Tests
             Assert.That(HlsRenditionProfile.Parse(input), Is.EqualTo(expected));
         }
 
-        [TestCase(HlsRendition.Low, 854, 480, 96_000)]
-        [TestCase(HlsRendition.Medium, 1280, 720, 128_000)]
-        [TestCase(HlsRendition.High, 1920, 1080, 192_000)]
-        [TestCase(HlsRendition.Source, null, null, 192_000)]
-        public void Plan_UsesExpectedDimensionsAndAudioBitrate(
-            HlsRendition rendition, int? expectedWidth, int? expectedHeight, int expectedAudioBitRate)
+        [TestCase(HlsRendition.Low, 854, 480, 34)]
+        [TestCase(HlsRendition.Medium, 1280, 720, 31)]
+        [TestCase(HlsRendition.High, 1920, 1080, 32)]
+        [TestCase(HlsRendition.Source, null, null, null)]
+        [TestCase(HlsRendition.Original, null, null, null)]
+        public void Options_KeepBrowserAndSizeLimitsWithoutForcingAudioEncoding(
+            HlsRendition rendition, int? expectedWidth, int? expectedHeight, int? quantizer)
         {
-            HlsEncoderPlan plan = HlsRenditionProfile.Plan(rendition);
-
+            MediaHlsOptions options = HlsRenditionProfile.Options(rendition);
             Assert.Multiple(() =>
             {
-                Assert.That(plan.MaximumWidth, Is.EqualTo(expectedWidth));
-                Assert.That(plan.MaximumHeight, Is.EqualTo(expectedHeight));
-                Assert.That(plan.AudioBitRate, Is.EqualTo(expectedAudioBitRate));
+                Assert.That(options.MaximumWidth, Is.EqualTo(expectedWidth));
+                Assert.That(options.MaximumHeight, Is.EqualTo(expectedHeight));
+                Assert.That(options.VideoQuantizer, Is.EqualTo(quantizer));
+                Assert.That(options.BrowserCompatible, Is.True);
+                Assert.That(options.AudioBitRate, Is.Null);
+                Assert.That(options.MaximumSegmentBytes, Is.EqualTo(64 * 1024 * 1024));
+                Assert.That(options.BufferBudgetBytes, Is.EqualTo(256 * 1024 * 1024));
             });
         }
 
-        [TestCase(HlsRendition.Source, 64, 48, 30, true)]
-        [TestCase(HlsRendition.Source, 5472, 3648, 12, false)]
-        [TestCase(HlsRendition.Source, null, null, 30, false)]
-        [TestCase(HlsRendition.Source, 64, 48, null, false)]
-        [TestCase(HlsRendition.High, 5472, 3648, 12, true)]
-        [TestCase(HlsRendition.High, 5472, 3648, 60, false)]
-        [TestCase(HlsRendition.High, null, null, null, true)]
-        [TestCase(HlsRendition.Medium, 5472, 3648, 60, true)]
-        [TestCase(HlsRendition.Low, 5472, 3648, 120, true)]
-        public void CanAdvertise_RespectsKnownGeometryAndCadence(
-            HlsRendition rendition, int? width, int? height, int? framesPerSecond, bool expected)
+        [TestCase(64, 48, true)]
+        [TestCase(1080, 1920, true)]
+        [TestCase(1920, 1080, true)]
+        [TestCase(5472, 3648, false)]
+        [TestCase(1919, 1080, false)]
+        [TestCase(0, 0, false)]
+        [TestCase(null, null, false)]
+        public void CanOfferSource_RequiresKnownBrowserSizedDimensions(int? width, int? height, bool expected)
         {
             (int Width, int Height)? dimensions = width is int w && height is int h ? (w, h) : null;
-            FrameRate? frameRate = framesPerSecond is int rate ? new FrameRate(rate, 1) : null;
-            Assert.That(HlsRenditionProfile.CanAdvertise(rendition, frameRate, dimensions),
-                Is.EqualTo(expected));
+            Assert.That(HlsRenditionProfile.CanOfferSource(dimensions), Is.EqualTo(expected));
         }
     }
 }

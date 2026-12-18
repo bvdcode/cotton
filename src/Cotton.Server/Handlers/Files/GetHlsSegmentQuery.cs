@@ -2,7 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Database.Models;
-using Cotton.Streaming;
+using Cotton.Server.Services.Streaming;
 using EasyExtensions.Mediator.Contracts;
 
 namespace Cotton.Server.Handlers.Files

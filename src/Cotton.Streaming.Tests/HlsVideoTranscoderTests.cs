@@ -11,23 +11,25 @@ using Mediana.Core.Memory;
 using Mediana.Core.Timing;
 using Mediana.Core.Video;
 using Mediana.IO;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cotton.Streaming.Tests
 {
     public class HlsVideoTranscoderTests
     {
         [Test]
-        public async Task PlanningAgainWithDimensions_ReusesSingleDecodedAudioFrameFormat()
+        public async Task PlanningAgainWithDimensions_PreservesSingleAudioFrame()
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-single-audio-frame.mkv");
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
-            VideoTranscoder transcoder = new();
-            await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token);
-
-            HlsVideoPlan initial = await transcoder.PlanAsync(input, token);
-            Assert.That(initial.Audio is { Format: not null }, Is.True);
-            HlsVideoPlan updated = await transcoder.PlanAsync(input, token, (64, 64));
-            Assert.That(updated.Audio, Is.EqualTo(initial.Audio));
+            using HlsPlayback playback = new(1, 1, new(), NullLoggerFactory.Instance);
+            HlsSource input = new(Guid.NewGuid(), () => File.OpenRead(path), null);
+            HlsVideoPlan plan = await playback.GetPlanAsync(input, token);
+            Assert.That(plan.ResolveRendition("source"), Is.Null);
+            HlsSource updated = input with { Dimensions = (64, 64) };
+            HlsVideoPlan revised = await playback.GetPlanAsync(updated, token);
+            byte[] bytes = await playback.GetSegmentAsync(updated, revised, revised.ResolveRendition("source")!, 0, token);
+            await AssertAacAsync(bytes, token);
         }
 
         [Test]
@@ -35,16 +37,13 @@ namespace Cotton.Streaming.Tests
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-avc-aac.mkv");
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
-            VideoTranscoder transcoder = new();
-            using ReadTrackingStream videoFile = new(File.OpenRead(path));
-            await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(videoFile), token);
-            long indexReads = videoFile.BytesRead;
-            HlsVideoPlan plan = await transcoder.PlanAsync(input, token);
-            Assert.That(videoFile.BytesRead - indexReads, Is.LessThan(videoFile.Length));
+            using HlsPlayback playback = new(1, 1, new(), NullLoggerFactory.Instance);
+            HlsSource input = new(Guid.NewGuid(), () => File.OpenRead(path), null);
+            HlsVideoPlan plan = await playback.GetPlanAsync(input, token);
             HlsRenditionPlan rendition = plan.Renditions.Single();
             Assert.That(rendition.Rendition, Is.EqualTo(HlsRendition.Original));
-            Assert.That(plan.Audio is { Format: null }, Is.True);
-            byte[] segment = await transcoder.TranscodeSegmentAsync(input, plan, rendition, 1, token);
+            byte[] segment = await playback.GetSegmentAsync(input, plan, rendition, 1, token);
+            await AssertAacAsync(segment, token);
 
             MediaEngine engine = MediaDecoderRegistry.CreateBuilder().AddContainer(new MpegTsReaderFactory()).Build();
             await using RandomAccessStreamByteSource source = new(File.OpenRead(path));
@@ -56,7 +55,7 @@ namespace Cotton.Streaming.Tests
             {
                 using (frame)
                 {
-                    if (frame.Timestamp!.Value.CompareTo(rendition.Segments[1].Start) < 0)
+                    if (frame.Timestamp!.Value.CompareTo(new MediaTimestamp(8, new TimeBase(1, 1))) < 0)
                     {
                         continue;
                     }
@@ -76,67 +75,70 @@ namespace Cotton.Streaming.Tests
             Assert.That(await remux.ReadFrameAsync(token), Is.Null);
         }
 
-        [TestCase("hls-avc-mp2.mkv", false)]
-        [TestCase("hls-avc-mp2-44100.mkv", false)]
-        [TestCase("hls-avc-mp2.mkv", true)]
-        [TestCase("hls-avc-mp2-44100.mkv", true)]
-        public async Task Original_CopiesVideoAndConvertsMp2ToAacThroughLastPacket(string filename, bool preferCues)
+        [TestCase("hls-avc-mp2.mkv")]
+        [TestCase("hls-avc-mp2-44100.mkv")]
+        public async Task Original_CopiesVideoAndConvertsMp2ToAacThroughLastPacket(string filename)
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", filename);
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
-            VideoTranscoder transcoder = new();
-            await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token, preferCues);
-            HlsVideoPlan plan = await transcoder.PlanAsync(input, token);
+            using HlsPlayback playback = new(1, 1, new(), NullLoggerFactory.Instance);
+            HlsSource input = new(Guid.NewGuid(), () => File.OpenRead(path), null);
+            HlsVideoPlan plan = await playback.GetPlanAsync(input, token);
             HlsRenditionPlan rendition = plan.Renditions.Single();
-            Assert.That(rendition.ResetTransport, Is.True);
             Assert.That(rendition.Rendition, Is.EqualTo(HlsRendition.Original));
-            Assert.That(plan.Audio is { Format: not null }, Is.True);
+            byte[] segment = await playback.GetSegmentAsync(input, plan, rendition, plan.SegmentCount - 1, token);
+            await AssertAacAsync(segment, token);
+        }
 
-            byte[] segment = await transcoder.TranscodeSegmentAsync(input, plan, rendition, rendition.Segments.Count - 1, token);
+        private static async Task AssertAacAsync(byte[] segment, CancellationToken token)
+        {
             await using RandomAccessStreamByteSource output = new(new MemoryStream(segment, writable: false));
-            await using IContainerReader container = await new MpegTsReaderFactory().OpenAsync(output, input.Allocator, token);
+            MediaBufferAllocator allocator = new(HlsRenditionProfile.SegmentSizeLimit);
+            await using IContainerReader container = await new MpegTsReaderFactory().OpenAsync(output, allocator, token);
             Assert.That(container.Streams.Single(track => track.Kind == MediaKind.Audio).CodecId, Is.EqualTo("aac"));
         }
 
         [Test]
-        public async Task MatroskaWithoutCopyableVideo_UsesPacketIndexForEncoding()
+        public async Task MatroskaWithoutCopyableVideo_EncodesLowRendition()
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "video-1.webm");
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
-            VideoTranscoder transcoder = new();
-            await using HlsIndexedInput input = await transcoder.OpenInputAsync(
-                new HlsByteSource(File.OpenRead(path)), token, preferCues: true);
-            HlsVideoPlan plan = await transcoder.PlanAsync(input, token);
-            Assert.That(input, Is.TypeOf<HlsPacketInput>());
+            using HlsPlayback playback = new(1, 1, new(), NullLoggerFactory.Instance);
+            HlsSource input = new(Guid.NewGuid(), () => File.OpenRead(path), null);
+            HlsVideoPlan plan = await playback.GetPlanAsync(input, token);
             Assert.That(plan.ResolveRendition("original"), Is.Null);
-            byte[] segment = await transcoder.TranscodeSegmentAsync(input, plan, plan.ResolveRendition("low")!, 0, token);
+            byte[] segment = await playback.GetSegmentAsync(input, plan, plan.ResolveRendition("low")!, 0, token);
             Assert.That(segment, Is.Not.Empty);
         }
 
         [Test]
-        public async Task AdjacentSegments_ContinueDecodingAcrossStreams_AndSeekRestartsAtKeyFrame()
+        public async Task AdjacentSegments_AndSeekReuseCachedBytesAndProduceIdenticalFrames()
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-long-gop.avi");
-            VideoTranscoder transcoder = new();
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
-            await using HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token);
-            HlsVideoPlan plan = await transcoder.PlanAsync(input, token);
-            HlsRenditionPlan rendition = plan.ResolveRendition("low")!;
-            byte[] first = await transcoder.TranscodeSegmentAsync(input, plan, rendition, 0, token);
+            await using FileStream file = File.OpenRead(path);
+            MediaHlsOptions options = HlsRenditionProfile.Options(HlsRendition.Low);
+            await using MediaHlsSession session = await MediaFile.OpenHlsAsync(file, options, token);
+            using MemoryStream first = new();
+            await session.WriteSegmentAsync(0, first, token);
+            await session.DetachInputAsync();
 
-            await input.DetachAsync();
-            ReadTrackingStream adjacent = new(File.OpenRead(path));
-            input.Attach(adjacent);
-            byte[] second = await transcoder.TranscodeSegmentAsync(input, plan, rendition, 1, token);
-            await input.DetachAsync();
+            using ReadTrackingStream adjacent = new(File.OpenRead(path));
+            session.AttachInput(adjacent);
+            using MemoryStream second = new();
+            await session.WriteSegmentAsync(1, second, token);
+            await session.DetachInputAsync();
 
-            ReadTrackingStream seek = new(File.OpenRead(path));
-            input.Attach(seek);
-            byte[] restarted = await transcoder.TranscodeSegmentAsync(input, plan, rendition, 1, token);
-            Assert.That(adjacent.BytesRead, Is.LessThan(seek.BytesRead));
-            Assert.That(restarted, Is.EqualTo(second));
-            byte[] rewind = await transcoder.TranscodeSegmentAsync(input, plan, rendition, 0, token);
-            Assert.That(rewind, Is.EqualTo(first));
+            using ReadTrackingStream seek = new(File.OpenRead(path));
+            session.AttachInput(seek);
+            using MemoryStream restarted = new();
+            await session.WriteSegmentAsync(1, restarted, token);
+            Assert.That(adjacent.BytesRead, Is.Zero);
+            Assert.That(seek.BytesRead, Is.Zero);
+            Assert.That(restarted.ToArray(), Is.EqualTo(second.ToArray()));
+            using MemoryStream rewind = new();
+            await session.WriteSegmentAsync(0, rewind, token);
+            Assert.That(rewind.ToArray(), Is.EqualTo(first.ToArray()));
         }
 
         [TestCase("hls-h264.avi", "original", 0, 48)]
@@ -147,21 +149,14 @@ namespace Cotton.Streaming.Tests
         public async Task Avi_ProducesIndependentSegments(string filename, string quality, int index, int expectedFrames)
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", filename);
-            VideoTranscoder transcoder = new();
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
-
-            await using HlsIndexedInput input = await transcoder.OpenInputAsync(
-                new HlsByteSource(File.OpenRead(path)), token);
-            HlsVideoPlan plan = await transcoder.PlanAsync(input, token);
+            using HlsPlayback playback = new(1, 1, new(), NullLoggerFactory.Instance);
+            HlsSource input = new(Guid.NewGuid(), () => File.OpenRead(path), null);
+            HlsVideoPlan plan = await playback.GetPlanAsync(input, token);
             HlsRenditionPlan rendition = plan.ResolveRendition(quality)!;
             Assert.That(rendition, Is.Not.Null);
-            Assert.That(rendition.Segments, Has.Count.EqualTo(3));
-            MediaTimeRange interval = rendition.Segments[index];
-            TimeBase seconds = new(1, 1);
-            Assert.That(interval.Start, Is.EqualTo(new MediaTimestamp(index * 6, seconds)));
-            Assert.That(interval.End, Is.EqualTo(new MediaTimestamp(Math.Min((index + 1) * 6, 13), seconds)));
-
-            byte[] segment = await transcoder.TranscodeSegmentAsync(input, plan, rendition, index, token);
+            Assert.That(plan.SegmentCount, Is.EqualTo(3));
+            byte[] segment = await playback.GetSegmentAsync(input, plan, rendition, index, token);
             await using RandomAccessStreamByteSource output = new(new MemoryStream(segment, writable: false));
             MediaEngine engine = MediaDecoderRegistry.CreateBuilder()
                 .AddContainer(new MpegTsReaderFactory()).Build();

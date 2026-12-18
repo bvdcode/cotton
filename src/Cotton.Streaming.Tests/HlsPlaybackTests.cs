@@ -21,11 +21,11 @@ namespace Cotton.Streaming.Tests
 
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
             using HlsPlayback playback = new(2, 2, new(), NullLoggerFactory.Instance);
-            HlsSource source = new(Guid.NewGuid(), OpenRead, true, null);
+            HlsSource source = new(Guid.NewGuid(), OpenRead, null);
             HlsVideoPlan plan = await playback.GetPlanAsync(source, token);
             HlsRenditionPlan original = plan.ResolveRendition("original")!;
             Assert.That(plan.BuildMasterPlaylist(quality => $"{quality}.m3u8"), Does.Contain("original.m3u8"));
-            Assert.That(original.BuildPlaylist(index => $"{index}.ts"), Does.Contain("0.ts"));
+            Assert.That(await playback.GetPlaylistAsync(source, original, index => $"{index}.ts", token), Does.Contain("0.ts"));
             Assert.That(await playback.GetPlanAsync(source, token), Is.SameAs(plan));
             Assert.That(opened, Has.Count.EqualTo(1));
             Assert.That(opened[0].CanRead, Is.False);
@@ -40,24 +40,78 @@ namespace Cotton.Streaming.Tests
         }
 
         [Test]
-        public async Task SameFile_CueAndPacketPlansUseSeparateIndexesAndSegments()
+        public async Task SameFile_SharesContentButDoesNotShareRequestUrls()
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-avc-aac.mkv");
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
             using HlsPlayback playback = new(2, 2, new(), NullLoggerFactory.Instance);
-            HlsSource source = new(Guid.NewGuid(), () => File.OpenRead(path), true, null);
-            HlsVideoPlan cues = await playback.GetPlanAsync(source, token);
-            HlsRenditionPlan deferred = cues.ResolveRendition("original")!;
-            Assert.That(deferred.BuildPlaylist(index => $"{index}.ts"), Does.Contain("#EXT-X-DISCONTINUITY"));
-            byte[] first = await playback.GetSegmentAsync(source, cues, deferred, 1, token);
+            HlsSource source = new(Guid.NewGuid(), () => File.OpenRead(path), null);
+            HlsVideoPlan plan = await playback.GetPlanAsync(source, token);
+            HlsRenditionPlan original = plan.ResolveRendition("original")!;
+            string first = await playback.GetPlaylistAsync(source, original, i => $"{i}.ts?token=first", token);
+            string second = await playback.GetPlaylistAsync(source, original, i => $"{i}.ts?token=second", token);
+            Assert.That(first, Does.Contain("1.ts?token=first"));
+            Assert.That(second, Does.Contain("1.ts?token=second").And.Not.Contain("first"));
+            Assert.That(second, Does.Contain("#EXT-X-DISCONTINUITY"));
+        }
 
-            HlsSource indexed = source with { PreferCues = false };
-            HlsVideoPlan packets = await playback.GetPlanAsync(indexed, token);
-            HlsRenditionPlan continuous = packets.ResolveRendition("original")!;
-            Assert.That(continuous.BuildPlaylist(index => $"{index}.ts"), Does.Not.Contain("#EXT-X-DISCONTINUITY"));
-            byte[] second = await playback.GetSegmentAsync(indexed, packets, continuous, 1, token);
-            Assert.That(second, Is.Not.SameAs(first));
-            Assert.That(await playback.GetSegmentAsync(source, cues, deferred, 1, token), Is.SameAs(first));
+        [Test]
+        public async Task RenditionSwitch_DoesNotReuseTheOtherEncodersSegments()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-mjpeg.avi");
+            CancellationToken token = TestContext.CurrentContext.CancellationToken;
+            using HlsPlayback playback = new(2, 2, new(), NullLoggerFactory.Instance);
+            HlsSource source = new(Guid.NewGuid(), () => File.OpenRead(path), (64, 48));
+            HlsVideoPlan plan = await playback.GetPlanAsync(source, token);
+            HlsRenditionPlan high = plan.ResolveRendition("high")!;
+            HlsRenditionPlan low = plan.ResolveRendition("low")!;
+            byte[] first = await playback.GetSegmentAsync(source, plan, high, 1, token);
+            byte[] second = await playback.GetSegmentAsync(source, plan, low, 1, token);
+            Assert.That(second, Is.Not.EqualTo(first));
+            Assert.That(await playback.GetSegmentAsync(source, plan, high, 1, token), Is.SameAs(first));
+        }
+
+        [Test]
+        public async Task CancelledSegment_CanBeRequestedAgain()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-h264.avi");
+            CancellationToken token = TestContext.CurrentContext.CancellationToken;
+            using HlsPlayback playback = new(1, 1, new(), NullLoggerFactory.Instance);
+            HlsSource source = new(Guid.NewGuid(), () => File.OpenRead(path), null);
+            HlsVideoPlan plan = await playback.GetPlanAsync(source, token);
+            HlsRenditionPlan original = plan.Renditions.Single();
+            using CancellationTokenSource cancelled = new();
+            HlsSource interrupted = source with
+            {
+                OpenRead = () =>
+                {
+                    cancelled.Cancel();
+                    return File.OpenRead(path);
+                },
+            };
+            await Assert.CatchAsync<OperationCanceledException>(() =>
+                playback.GetSegmentAsync(interrupted, plan, original, 1, cancelled.Token));
+            Assert.That(await playback.GetSegmentAsync(source, plan, original, 1, token), Is.Not.Empty);
+        }
+
+        [TestCase("source")]
+        [TestCase("high")]
+        [TestCase("med")]
+        [TestCase("low")]
+        public async Task EncodedRendition_PlaylistMatchesAddressableSegments(string quality)
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-mjpeg.avi");
+            CancellationToken token = TestContext.CurrentContext.CancellationToken;
+            using HlsPlayback playback = new(1, 1, new(), NullLoggerFactory.Instance);
+            HlsSource source = new(Guid.NewGuid(), () => File.OpenRead(path), (64, 48));
+            HlsVideoPlan plan = await playback.GetPlanAsync(source, token);
+            HlsRenditionPlan rendition = plan.ResolveRendition(quality)!;
+            string playlist = await playback.GetPlaylistAsync(source, rendition, i => $"{i}.ts", token);
+            Assert.That(playlist.Split('\n').Count(line => line.EndsWith(".ts", StringComparison.Ordinal)),
+                Is.EqualTo(plan.SegmentCount));
+            Assert.That(await playback.GetSegmentAsync(source, plan, rendition, plan.SegmentCount - 1, token), Is.Not.Empty);
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+                playback.GetSegmentAsync(source, plan, rendition, plan.SegmentCount, token));
         }
     }
 }

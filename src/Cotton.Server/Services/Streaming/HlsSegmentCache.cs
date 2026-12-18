@@ -3,16 +3,16 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
-using Mediana.Core.Timing;
+using Mediana;
+using Mediana.Streaming.Hls;
 using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Logging;
 
-namespace Cotton.Streaming
+namespace Cotton.Server.Services.Streaming
 {
     internal class HlsSegmentCache : IDisposable
     {
         private static readonly TimeSpan VideoPlanLifetime = TimeSpan.FromHours(1);
-        private static readonly TimeSpan IndexedInputIdleLifetime = TimeSpan.FromMinutes(2);
+        private static readonly TimeSpan SessionIdleLifetime = TimeSpan.FromMinutes(2);
         private readonly MemoryCache _cache;
         private readonly long _sizeLimit;
         private readonly ILogger<HlsSegmentCache> _logger;
@@ -65,47 +65,47 @@ namespace Cotton.Streaming
             _cache.Set(key, plan, new MemoryCacheEntryOptions
             {
                 AbsoluteExpirationRelativeToNow = VideoPlanLifetime,
-                Size = 256L + (long)plan.Renditions[0].Segments.Count * Unsafe.SizeOf<MediaTimeRange>(),
+                Size = 256L,
             });
         }
 
-        internal HlsIndexedInput? TakeIndexedInput(HlsInputKey key)
+        internal MediaHlsSession? TakeSession((Guid Id, MediaHlsOptions Options) key)
         {
-            if (!_cache.TryGetValue(key, out StrongBox<HlsIndexedInput?>? entry) || entry is null)
+            if (!_cache.TryGetValue(key, out StrongBox<MediaHlsSession?>? entry) || entry is null)
             {
                 return null;
             }
 
-            HlsIndexedInput? input = Interlocked.Exchange(ref entry.Value, null);
+            MediaHlsSession? session = Interlocked.Exchange(ref entry.Value, null);
             _cache.Remove(key);
-            return input;
+            return session;
         }
 
-        internal void ReturnIndexedInput(HlsInputKey key, HlsIndexedInput input)
+        internal void ReturnSession((Guid Id, MediaHlsOptions Options) key, MediaHlsSession session)
         {
-            _cache.Set(key, new StrongBox<HlsIndexedInput?>(input),
+            _cache.Set(key, new StrongBox<MediaHlsSession?>(session),
                 new MemoryCacheEntryOptions()
-                    .SetAbsoluteExpiration(IndexedInputIdleLifetime)
-                    .SetSize(input.SizeBytes)
+                    .SetAbsoluteExpiration(SessionIdleLifetime)
+                    .SetSize(session.AllocatedBufferBytes + (long)session.SegmentCount * Unsafe.SizeOf<HlsVideoWindow>())
                     .RegisterPostEvictionCallback(static (_, value, _, state) =>
                     {
-                        if (value is StrongBox<HlsIndexedInput?> entry
-                            && Interlocked.Exchange(ref entry.Value, null) is HlsIndexedInput evicted)
+                        if (value is StrongBox<MediaHlsSession?> entry
+                            && Interlocked.Exchange(ref entry.Value, null) is MediaHlsSession evicted)
                         {
-                            _ = DisposeIndexedInputAsync(evicted, (ILogger<HlsSegmentCache>)state!);
+                            _ = DisposeSessionAsync(evicted, (ILogger<HlsSegmentCache>)state!);
                         }
                     }, _logger));
         }
 
-        private static async Task DisposeIndexedInputAsync(HlsIndexedInput input, ILogger<HlsSegmentCache> logger)
+        private static async Task DisposeSessionAsync(MediaHlsSession session, ILogger<HlsSegmentCache> logger)
         {
             try
             {
-                await input.DisposeAsync();
+                await session.DisposeAsync();
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Could not dispose an evicted HLS input");
+                logger.LogWarning(ex, "Could not dispose an evicted HLS session");
             }
         }
 

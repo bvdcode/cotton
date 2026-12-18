@@ -45,13 +45,13 @@
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
+		<PackageReference Include="Mediana.Auto" Version="0.1.97" />
 		<PackageReference Include="Mapster" Version="10.0.13" />
 		<PackageReference Include="Otp.NET" Version="1.4.1" />
 		<ProjectReference Include="..\Cotton.Localization\Cotton.Localization.csproj" />
 		<ProjectReference Include="..\Cotton.Shared\Cotton.csproj" />
 		<ProjectReference Include="..\Cotton.Crypto\Cotton.Crypto.csproj" />
 		<ProjectReference Include="..\Cotton.Storage\Cotton.Storage.csproj" />
-		<ProjectReference Include="..\Cotton.Streaming\Cotton.Streaming.csproj" />
 		<ProjectReference Include="..\Cotton.Topology\Cotton.Topology.csproj" />
 		<ProjectReference Include="..\Cotton.Previews\Cotton.Previews.csproj" />
 		<ProjectReference Include="..\Cotton.TextExtraction\Cotton.TextExtraction.csproj" />

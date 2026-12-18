@@ -2,90 +2,64 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using Cotton.Previews.Tests.TestInfrastructure;
-using Mediana.IO;
+using Mediana;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cotton.Streaming.Tests
 {
     public class HlsByteSourceTests
     {
         [Test]
-        public async Task Playback_InterleavedTracksCanRevisitNearbyPagesWithoutReadingTheChunkAgain()
+        public async Task Playback_ReusesReadAheadAcrossRequestsWithoutSynchronousReads()
         {
-            CancellationToken token = TestContext.CurrentContext.CancellationToken;
-            byte[] bytes = new byte[1024 * 1024 + 11];
-            new Random(71).NextBytes(bytes);
-            using ReadTrackingStream stream = new(new MemoryStream(bytes));
-            await using HlsByteSource source = new(stream);
-            source.BeginStreaming();
-            byte[] packet = new byte[128];
-
-            const int boundary = 64 * 1024;
-            await source.ReadExactlyAtAsync(boundary - 32, packet, token);
-            Assert.That(packet, Is.EqualTo(bytes[(boundary - 32)..(boundary + 96)]));
-            await source.ReadExactlyAtAsync(4 * boundary, packet, token);
-            long before = stream.BytesRead;
-            await source.ReadExactlyAtAsync(12, packet, token);
-            Assert.That(packet, Is.EqualTo(bytes[12..140]));
-            Assert.That(stream.BytesRead, Is.EqualTo(before));
-
-            Assert.That(await source.ReadAtAsync(bytes.Length - 11, packet, token), Is.EqualTo(11));
-            Assert.That(packet[..11], Is.EqualTo(bytes[^11..]));
-            await source.ReadExactlyAtAsync(12, packet, token);
-            Assert.That(packet, Is.EqualTo(bytes[12..140]));
-        }
-
-        [Test]
-        public async Task IndexReads_ReuseUnalignedHeadersUntilDetached()
-        {
-            CancellationToken token = TestContext.CurrentContext.CancellationToken;
-            byte[] bytes = new byte[256 * 1024];
-            new Random(42).NextBytes(bytes);
-            using ReadTrackingStream stream = new(new MemoryStream(bytes));
-            await using HlsByteSource source = new(stream);
-            byte[] header = new byte[260];
-
-            await source.ReadExactlyAtAsync(1020, header, token);
-            await source.ReadExactlyAtAsync(128 * 1024, header, token);
-            long before = stream.BytesRead;
-            Assert.That(before, Is.LessThanOrEqualTo(2048));
-            await source.ReadExactlyAtAsync(1028, header, token);
-            Assert.That(stream.BytesRead, Is.EqualTo(before));
-            Assert.That(header, Is.EqualTo(bytes[1028..1288]));
-
-            await source.ReadExactlyAtAsync(2000, header, token);
-            Assert.That(header, Is.EqualTo(bytes[2000..2260]));
-            await source.DetachAsync();
-            source.Attach(new MemoryStream(new byte[bytes.Length]));
-            await source.ReadExactlyAtAsync(1028, header, token);
-            Assert.That(header, Is.All.Zero);
-        }
-
-        [Test]
-        public async Task LargeIndex_ReusesNearbyBytesAfterFillingTheBufferAndRespectsEof()
-        {
-            CancellationToken token = TestContext.CurrentContext.CancellationToken;
-            byte[] bytes = new byte[5 * 1024 * 1024 + 3];
-            new Random(17).NextBytes(bytes);
-            using ReadTrackingStream stream = new(new MemoryStream(bytes));
-            await using HlsByteSource source = new(stream);
-            byte[] header = new byte[8];
-            for (int offset = 0; offset < bytes.Length - header.Length; offset += 1024)
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-avc-aac.mkv");
+            List<ReadTrackingStream> streams = [];
+            Stream Open()
             {
-                await source.ReadExactlyAtAsync(offset, header, token);
+                ReadTrackingStream stream = new(File.OpenRead(path));
+                streams.Add(stream);
+                return stream;
             }
-            long before = stream.BytesRead;
-            int last = bytes.Length - 15;
-            await source.ReadExactlyAtAsync(last, header, token);
-            Assert.That(header, Is.EqualTo(bytes[last..(last + header.Length)]));
-            Assert.That(stream.BytesRead, Is.EqualTo(before));
 
-            Assert.That(await source.ReadAtAsync(bytes.Length - 3, header, token), Is.EqualTo(3));
-            Assert.That(header[..3], Is.EqualTo(bytes[^3..]));
-            Assert.That(await source.ReadAtAsync(bytes.Length - 1, header, token), Is.EqualTo(1));
-            Assert.That(await source.ReadAtAsync(bytes.Length, header, token), Is.Zero);
-            await source.ReadExactlyAtAsync(0, header, token);
-            Assert.That(header, Is.EqualTo(bytes[..8]));
-            Assert.That(stream.BytesRead, Is.EqualTo(before + 3));
+            CancellationToken ct = TestContext.CurrentContext.CancellationToken;
+            using HlsPlayback playback = new(1, 1, new(), NullLoggerFactory.Instance);
+            HlsSource source = new(Guid.NewGuid(), Open, null);
+            HlsVideoPlan plan = await playback.GetPlanAsync(source, ct);
+            HlsRenditionPlan original = plan.ResolveRendition("original")!;
+            await playback.GetSegmentAsync(source, plan, original, 1, ct);
+            Assert.That(streams, Has.Count.EqualTo(2));
+            Assert.That(streams.Sum(s => s.SynchronousBytesRead), Is.Zero);
+            Assert.That(streams[1].BytesRead, Is.Zero);
+            Assert.That(streams.All(s => !s.CanRead), Is.True);
+        }
+
+        [Test]
+        public async Task AttachFailure_ReleasesStreamAndDiscardsTheSession()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-h264.avi");
+            CancellationToken ct = TestContext.CurrentContext.CancellationToken;
+            using HlsPlayback playback = new(1, 1, new(), NullLoggerFactory.Instance);
+            HlsSource source = new(Guid.NewGuid(), () => File.OpenRead(path), null);
+            HlsVideoPlan plan = await playback.GetPlanAsync(source, ct);
+            HlsRenditionPlan original = plan.Renditions.Single();
+            using MemoryStream truncated = new();
+            HlsSource invalid = source with { OpenRead = () => truncated };
+            await Assert.ThrowsAsync<ArgumentException>(() => playback.GetSegmentAsync(invalid, plan, original, 0, ct));
+            Assert.That(truncated.CanRead, Is.False);
+            Assert.That(await playback.GetSegmentAsync(source, plan, original, 0, ct), Is.Not.Empty);
+        }
+
+        [Test]
+        public async Task OutputLimit_IsEnforcedDuringEncoding()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-mjpeg.avi");
+            CancellationToken ct = TestContext.CurrentContext.CancellationToken;
+            MediaHlsOptions options = HlsRenditionProfile.Options(HlsRendition.Low) with { MaximumSegmentBytes = 4096 };
+            await using FileStream input = File.OpenRead(path);
+            await using MediaHlsSession session = await MediaFile.OpenHlsAsync(input, options, ct);
+            using MemoryStream output = new();
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await session.WriteSegmentAsync(0, output, ct));
+            Assert.That(output.Length, Is.LessThanOrEqualTo(options.MaximumSegmentBytes));
         }
     }
 }

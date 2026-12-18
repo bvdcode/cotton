@@ -56,65 +56,6 @@ namespace Cotton.Streaming.Tests
         }
 
         [Test]
-        public async Task EnterSegmentAsync_SerializesSameKeyWithoutBlockingOtherKeys()
-        {
-            HlsSegmentKey key = new(new(Guid.NewGuid(), false), "original", 0);
-            HlsTranscodeCoordinator coordinator = CreateCoordinator(maxConcurrentTranscodes: 1);
-            Task<IAsyncDisposable> sameKey;
-
-            await using (IAsyncDisposable first =
-                await coordinator.EnterSegmentAsync(key, CancellationToken.None))
-            {
-                sameKey = coordinator.EnterSegmentAsync(key, CancellationToken.None).AsTask();
-                await using IAsyncDisposable otherKey =
-                    await coordinator.EnterSegmentAsync(key with { SegmentIndex = 1 }, CancellationToken.None);
-
-                Assert.Multiple(() =>
-                {
-                    Assert.That(sameKey.IsCompleted, Is.False);
-                    Assert.That(coordinator.SegmentGateCount, Is.EqualTo(2));
-                });
-            }
-
-            await using (IAsyncDisposable admitted =
-                await sameKey.WaitAsync(TimeSpan.FromSeconds(1)))
-            {
-                Assert.That(coordinator.SegmentGateCount, Is.EqualTo(1));
-            }
-
-            Assert.That(coordinator.SegmentGateCount, Is.Zero);
-        }
-
-        [Test]
-        public async Task EnterSegmentAsync_CancelledWaiterDoesNotPoisonKey()
-        {
-            HlsSegmentKey key = new(new(Guid.NewGuid(), false), "original", 0);
-            HlsTranscodeCoordinator coordinator = CreateCoordinator(maxConcurrentTranscodes: 1);
-            using CancellationTokenSource cancellation = new();
-
-            await using (IAsyncDisposable first =
-                await coordinator.EnterSegmentAsync(key, CancellationToken.None))
-            {
-                Task<IAsyncDisposable> cancelled = coordinator
-                    .EnterSegmentAsync(key, cancellation.Token)
-                    .AsTask();
-                await cancellation.CancelAsync();
-
-                await Assert.CatchAsync<OperationCanceledException>(
-                    async () => await cancelled.WaitAsync(TimeSpan.FromSeconds(1)));
-                Assert.That(coordinator.SegmentGateCount, Is.EqualTo(1));
-            }
-
-            await using (IAsyncDisposable admitted =
-                await coordinator.EnterSegmentAsync(key, CancellationToken.None))
-            {
-                Assert.That(coordinator.SegmentGateCount, Is.EqualTo(1));
-            }
-
-            Assert.That(coordinator.SegmentGateCount, Is.Zero);
-        }
-
-        [Test]
         public async Task EnterProbeAsync_QueuesAboveConfiguredLimit()
         {
             HlsTranscodeCoordinator coordinator = CreateCoordinator(maxConcurrentProbes: 2);

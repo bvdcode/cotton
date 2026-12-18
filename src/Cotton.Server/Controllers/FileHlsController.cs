@@ -8,7 +8,7 @@ using Cotton.Server.Extensions;
 using Cotton.Server.Handlers.Files;
 using Cotton.Server.Models;
 using Cotton.Server.Models.Requests;
-using Cotton.Streaming;
+using Cotton.Server.Services.Streaming;
 using EasyExtensions.AspNetCore.Extensions;
 using EasyExtensions.Mediator;
 using Microsoft.AspNetCore.Mvc;
@@ -75,9 +75,18 @@ namespace Cotton.Server.Controllers
             }
 
             string credentialQuery = credentials.ToQueryString();
-            string manifest = rendition.BuildPlaylist(
-                segmentIndex => Routes.V1.Files
-                    + $"/{nodeFileId}/hls/seg-{segmentIndex}.ts?{credentialQuery}&quality={rendition.Quality}");
+            string manifest;
+            try
+            {
+                manifest = await _mediator.Send(new GetHlsPlaylistQuery(lookup.NodeFile!, rendition,
+                    index => Routes.V1.Files + $"/{nodeFileId}/hls/seg-{index}.ts?{credentialQuery}&quality={rendition.Quality}"),
+                    HttpContext.RequestAborted);
+            }
+            catch (Exception ex) when (HlsPlayback.IsUnsupportedMedia(ex))
+            {
+                _logger.LogWarning(ex, "Could not prepare HLS playlist for node file {NodeFileId}", nodeFileId);
+                return UnsupportedVideo();
+            }
 
             Response.Headers.CacheControl = "private, no-store, no-transform";
             Response.RegisterDeleteAfterUse(_dbContext, lookup.DownloadToken);
@@ -114,7 +123,7 @@ namespace Cotton.Server.Controllers
             {
                 return CottonResult.NotFound("HLS rendition not available.");
             }
-            if (segmentIndex >= rendition.SegmentCount)
+            if (segmentIndex >= plan.SegmentCount)
             {
                 return CottonResult.NotFound("Segment index out of range.");
             }

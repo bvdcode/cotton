@@ -1,6 +1,7 @@
 ﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Mediana;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cotton.Streaming.Tests
@@ -9,51 +10,50 @@ namespace Cotton.Streaming.Tests
     {
         [TestCase("hls-h264.avi")]
         [TestCase("hls-avc-aac.mkv")]
-        public async Task TakeIndexedInput_TransfersOwnershipForAnotherSegment(string filename)
+        public async Task TakeSession_TransfersOwnershipForAnotherSegment(string filename)
         {
             using HlsSegmentCache cache = CreateCache(sizeLimitBytes: 1024 * 1024);
-            HlsInputKey inputKey = new(Guid.NewGuid(), true);
+            MediaHlsOptions options = HlsRenditionProfile.Options(HlsRendition.Original);
+            (Guid, MediaHlsOptions) key = (Guid.NewGuid(), options);
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", filename);
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
-            VideoTranscoder transcoder = new();
-            HlsIndexedInput input = await transcoder.OpenInputAsync(new HlsByteSource(File.OpenRead(path)), token, preferCues: true);
-            HlsVideoPlan plan = await transcoder.PlanAsync(input, token);
-            await input.DetachAsync();
-            cache.ReturnIndexedInput(inputKey, input);
+            await using FileStream source = File.OpenRead(path);
+            MediaHlsSession session = await MediaFile.OpenHlsAsync(source, options, token);
+            await session.DetachInputAsync();
+            cache.ReturnSession(key, session);
 
-            await using HlsIndexedInput? first = cache.TakeIndexedInput(inputKey);
-            Assert.That(first, Is.SameAs(input));
-            Assert.That(cache.TakeIndexedInput(inputKey), Is.Null);
-            first!.Attach(File.OpenRead(path));
-            byte[] segment = await transcoder.TranscodeSegmentAsync(first, plan, plan.Renditions.Single(), 1, token);
-            Assert.That(segment, Is.Not.Empty);
+            await using MediaHlsSession? first = cache.TakeSession(key);
+            Assert.That(first, Is.SameAs(session));
+            Assert.That(cache.TakeSession(key), Is.Null);
+            Assert.That(first!.HasInput, Is.False);
+            await using FileStream replacement = File.OpenRead(path);
+            first.AttachInput(replacement);
+            using MemoryStream output = new();
+            await first.WriteSegmentAsync(1, output, token);
+            Assert.That(output.Length, Is.Positive);
         }
 
-        [TestCase("hls-avc-aac.mkv", true)]
-        [TestCase("hls-avc-aac.mkv", false)]
-        [TestCase("hls-avc-mp2.mkv", false)]
-        [TestCase("hls-avc-mp2.mkv", true)]
-        [TestCase("hls-h264.avi", false)]
-        public async Task OriginalPlaylist_RemainsUsableWhenIndexIsReopened(string filename, bool preferCues)
+        [TestCase("hls-avc-aac.mkv")]
+        [TestCase("hls-avc-mp2.mkv")]
+        [TestCase("hls-h264.avi")]
+        public async Task OriginalPlaylist_RemainsUsableWhenIndexIsReopened(string filename)
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", filename);
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
-            VideoTranscoder transcoder = new();
+            HlsSource source = new(Guid.NewGuid(), () => File.OpenRead(path), null);
             HlsVideoPlan plan;
             HlsRenditionPlan original;
             byte[] expected;
-            await using (HlsIndexedInput input = await transcoder.OpenInputAsync(
-                new HlsByteSource(File.OpenRead(path)), token, preferCues))
+            using (HlsPlayback playback = new(1, 1, new(), NullLoggerFactory.Instance))
             {
-                plan = await transcoder.PlanAsync(input, token);
+                plan = await playback.GetPlanAsync(source, token);
                 original = plan.ResolveRendition("original")!;
                 Assert.That(original, Is.Not.Null);
-                expected = await transcoder.TranscodeSegmentAsync(input, plan, original, original.SegmentCount - 1, token);
+                expected = await playback.GetSegmentAsync(source, plan, original, plan.SegmentCount - 1, token);
             }
 
-            await using HlsIndexedInput reopened = await transcoder.OpenInputAsync(
-                new HlsByteSource(File.OpenRead(path)), token, preferCues);
-            byte[] last = await transcoder.TranscodeSegmentAsync(reopened, plan, original, original.SegmentCount - 1, token);
+            using HlsPlayback reopened = new(1, 1, new(), NullLoggerFactory.Instance);
+            byte[] last = await reopened.GetSegmentAsync(source, plan, original, plan.SegmentCount - 1, token);
             Assert.That(last, Is.Not.Empty);
             Assert.That(last, Is.EqualTo(expected));
         }
@@ -62,7 +62,7 @@ namespace Cotton.Streaming.Tests
         public void Set_StoresSegmentUnderContentAddressedKey()
         {
             using HlsSegmentCache cache = CreateCache(sizeLimitBytes: 1024);
-            HlsSegmentKey key = new(new(Guid.NewGuid(), false), "source", 2);
+            HlsSegmentKey key = new(Guid.NewGuid(), HlsRendition.Source, 2);
             byte[] bytes = [1, 2, 3, 4];
 
             cache.Set(key, bytes);
@@ -78,7 +78,7 @@ namespace Cotton.Streaming.Tests
         public void Set_SkipsEntriesLargerThanCacheLimit()
         {
             using HlsSegmentCache cache = CreateCache(sizeLimitBytes: 3);
-            HlsSegmentKey key = new(new(Guid.NewGuid(), false), "low", 0);
+            HlsSegmentKey key = new(Guid.NewGuid(), HlsRendition.Low, 0);
 
             cache.Set(key, [1, 2, 3, 4]);
 
@@ -88,14 +88,14 @@ namespace Cotton.Streaming.Tests
         [Test]
         public void SegmentKey_SeparatesInputQualityAndSegment()
         {
-            HlsInputKey inputKey = new(Guid.NewGuid(), true);
+            Guid inputKey = Guid.NewGuid();
 
-            HlsSegmentKey key = new(inputKey, "source", 1);
+            HlsSegmentKey key = new(inputKey, HlsRendition.Source, 1);
             Assert.Multiple(() =>
             {
                 Assert.That(key, Is.Not.EqualTo(key with { SegmentIndex = 2 }));
-                Assert.That(key, Is.Not.EqualTo(key with { Quality = "low" }));
-                Assert.That(key, Is.Not.EqualTo(key with { Input = inputKey with { PreferCues = false } }));
+                Assert.That(key, Is.Not.EqualTo(key with { Quality = HlsRendition.Low }));
+                Assert.That(key, Is.Not.EqualTo(key with { Input = Guid.NewGuid() }));
             });
         }
 

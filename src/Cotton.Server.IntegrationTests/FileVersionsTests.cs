@@ -71,9 +71,9 @@ namespace Cotton.Server.IntegrationTests
                 string preferred = playlist.Split('\n').Single(line => line.StartsWith("/api/", StringComparison.Ordinal));
                 Assert.That(preferred, Does.Contain("quality=original"));
                 playlist = await _client.GetStringAsync(preferred);
-                Assert.That(playlist, Does.Contain($"#EXTINF:{seconds}.000000"));
+                Assert.That(playlist, Does.Contain($"#EXTINF:{seconds},"));
                 Assert.That(playlist.Contains("#EXT-X-INDEPENDENT-SEGMENTS", StringComparison.Ordinal), Is.EqualTo(independent));
-                Assert.That(playlist.Contains("#EXT-X-DISCONTINUITY", StringComparison.Ordinal), Is.EqualTo(split));
+                Assert.That(playlist.Contains("#EXT-X-DISCONTINUITY", StringComparison.Ordinal), Is.EqualTo(filename == "hls-avc-aac.mkv"));
                 string segment = playlist.Split('\n').Single(line => line.Contains("/seg-1.ts?", StringComparison.Ordinal));
                 Assert.That(segment, Does.Contain("quality=original"));
                 using HttpResponseMessage seek = await _client.GetAsync(segment);
@@ -88,6 +88,16 @@ namespace Cotton.Server.IntegrationTests
                 $"/api/v1/files/{file.Id}/hls/seg-0.ts?token={shareToken}&quality=original");
             Assert.That(originalPlaylist.StatusCode, Is.EqualTo(System.Net.HttpStatusCode.NotFound));
             Assert.That(originalSegment.StatusCode, Is.EqualTo(System.Net.HttpStatusCode.NotFound));
+
+            string medium = await _client.GetStringAsync(
+                $"/api/v1/files/{file.Id}/hls/playlist.m3u8?token={shareToken}&quality=med");
+            string last = medium.Split('\n').Last(line => line.StartsWith("/api/", StringComparison.Ordinal));
+            Assert.That(last, Does.Contain("quality=medium"));
+            using HttpResponseMessage lastSegment = await _client.GetAsync(last);
+            lastSegment.EnsureSuccessStatusCode();
+            using HttpResponseMessage pastEnd = await _client.GetAsync(
+                $"/api/v1/files/{file.Id}/hls/seg-3.ts?token={shareToken}&quality=medium");
+            Assert.That(pastEnd.StatusCode, Is.EqualTo(System.Net.HttpStatusCode.NotFound));
 
             Assert.Multiple(() =>
             {

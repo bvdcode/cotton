@@ -3,7 +3,7 @@
 
 using Cotton.Concurrency;
 
-namespace Cotton.Streaming
+namespace Cotton.Server.Services.Streaming
 {
     /// <summary>
     /// Coordinates HLS work ownership and process-wide media processing concurrency.
@@ -12,7 +12,6 @@ namespace Cotton.Streaming
     {
         private readonly SemaphoreSlim _transcodeGate;
         private readonly SemaphoreSlim _probeGate;
-        private readonly KeyedAsyncGate<HlsSegmentKey> _segmentGates = new();
         private readonly KeyedAsyncGate<Guid> _manifestGates = new();
 
         public HlsTranscodeCoordinator(int maxConcurrentTranscodes, int maxConcurrentProbes)
@@ -22,11 +21,6 @@ namespace Cotton.Streaming
             _transcodeGate = new SemaphoreSlim(maxConcurrentTranscodes, maxConcurrentTranscodes);
             _probeGate = new SemaphoreSlim(maxConcurrentProbes, maxConcurrentProbes);
         }
-
-        public ValueTask<IAsyncDisposable> EnterSegmentAsync(
-            HlsSegmentKey cacheKey,
-            CancellationToken cancellationToken) =>
-            _segmentGates.EnterAsync(cacheKey, cancellationToken);
 
         public async ValueTask<IAsyncDisposable> EnterTranscodeAsync(
             CancellationToken cancellationToken)
@@ -48,8 +42,6 @@ namespace Cotton.Streaming
             await _probeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             return new AsyncGateLease(() => _probeGate.Release());
         }
-
-        internal int SegmentGateCount => _segmentGates.Count;
 
         internal int ManifestGateCount => _manifestGates.Count;
     }

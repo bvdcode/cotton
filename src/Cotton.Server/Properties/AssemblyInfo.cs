@@ -4,3 +4,4 @@
 using System.Runtime.CompilerServices;
 
 [assembly: InternalsVisibleTo("Cotton.Server.IntegrationTests")]
+[assembly: InternalsVisibleTo("Cotton.Streaming.Tests")]
