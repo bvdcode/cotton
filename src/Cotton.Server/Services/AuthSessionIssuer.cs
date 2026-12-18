@@ -9,6 +9,7 @@ using Cotton.Server.Abstractions;
 using Cotton.Server.Auth;
 using Cotton.Server.Extensions;
 using Cotton.Server.Helpers;
+using Cotton.Server.Handlers.Auth;
 using Cotton.Server.Models;
 using Cotton.Server.Models.Dto;
 using Cotton.Server.Providers;
@@ -20,6 +21,9 @@ using EasyExtensions.EntityFrameworkCore.Database;
 using EasyExtensions.Helpers;
 using EasyExtensions.Models.Enums;
 using Mapster;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using System.Data;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Security.Claims;
@@ -55,11 +59,11 @@ namespace Cotton.Server.Services
             User user,
             bool trustDevice,
             AuthType authType,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            Guid? passkeyId = null)
         {
             var (dbToken, accessToken, refreshToken) = await CreateSessionTokensAsync(user, trustDevice, authType);
-            await _dbContext.RefreshTokens.AddAsync(dbToken, cancellationToken);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await SaveSessionAsync(user, dbToken, passkeyId, cancellationToken);
             AddRefreshTokenToCookies(refreshToken, trustDevice);
             if (authType is AuthType.TimeBasedOneTimePassword or AuthType.Passkey)
             {
@@ -81,6 +85,37 @@ namespace Cotton.Server.Services
                 RefreshToken = refreshToken,
                 User = user.Adapt<UserDto>()
             };
+        }
+
+        private async Task SaveSessionAsync(User user, ExtendedRefreshToken token, Guid? passkeyId, CancellationToken ct)
+        {
+            try
+            {
+                await using IDbContextTransaction tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+                IQueryable<User> current = _dbContext.Users.Where(row => row.Id == user.Id && row.PasswordPhc == user.PasswordPhc);
+                if (token.AuthType == AuthType.TimeBasedOneTimePassword)
+                {
+                    current = current.Where(row => row.IsTotpEnabled && row.TotpSecretEncrypted == user.TotpSecretEncrypted);
+                }
+                if (token.AuthType == AuthType.Passkey)
+                {
+                    current = current.Where(row => _dbContext.UserPasskeyCredentials
+                        .Any(key => key.UserId == row.Id && key.Id == passkeyId));
+                }
+                if (!await current.AnyAsync(ct))
+                {
+                    throw new SignInFactorExpiredException();
+                }
+
+                await _dbContext.RefreshTokens.AddAsync(token, ct);
+                await _dbContext.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
+            }
+            catch (Exception ex) when (FactorEnrollmentConflict.IsConcurrentUpdate(ex))
+            {
+                _logger.LogInformation("Account changed during sign-in for user {UserId}.", user.Id);
+                throw new SignInFactorExpiredException();
+            }
         }
 
         internal Task<(ExtendedRefreshToken DbToken, string AccessToken, string RefreshToken)> CreateAppSessionAsync(

@@ -8,6 +8,8 @@ using System.Data;
 using Cotton.Database.Models;
 using Cotton.Localization;
 using Cotton.Server.Abstractions;
+using Cotton.Server.Auth;
+using Cotton.Server.Services.DatabaseIntegrity;
 using Cotton.Server.Extensions;
 using Cotton.Server.Models.Dto;
 using Cotton.Server.Providers;
@@ -33,6 +35,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
         SettingsProvider _settings,
         TwoFactorEnrollmentCache _enrollment,
         INotificationsProvider _notifications,
+        IDatabaseIntegrityVerifier _integrity,
         ILogger<FinishPasskeyRegistrationRequestHandler> _logger)
         : IRequestHandler<FinishPasskeyRegistrationRequest, ActionResult<PasskeyCredentialDto>>
     {
@@ -86,7 +89,10 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
             try
             {
                 await using IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-                bool firstFactor = !await _dbContext.Users.AnyAsync(user => user.Id == userId && user.IsTotpEnabled, ct)
+                User user = await FactorEnrollmentUser.ReadAsync(_dbContext, userId, ct)
+                    ?? throw new SignInFactorExpiredException();
+                _integrity.RequireValid(_dbContext, user, "passkey.registration-user");
+                bool firstFactor = !user.IsTotpEnabled
                     && !await _dbContext.UserPasskeyCredentials.AnyAsync(key => key.UserId == userId, ct);
                 if (command.FirstFactorOnly && !firstFactor)
                 {

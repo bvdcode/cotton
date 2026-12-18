@@ -8,11 +8,11 @@ using Cotton.Server.Abstractions;
 using Cotton.Server.Extensions;
 using Cotton.Server.Providers;
 using Cotton.Server.Services;
+using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions.Abstractions;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Cotton.Server.Handlers.Users
 {
@@ -29,6 +29,7 @@ namespace Cotton.Server.Handlers.Users
         CottonDbContext _dbContext,
         IPasswordHashService _hasher,
         RefreshTokenRevocationService _refreshTokenRevocations,
+        IDatabaseIntegrityVerifier _integrity,
         SessionRevocationNotifier _sessionRevocationNotifier,
         INotificationsProvider _notifications,
         SettingsProvider _settings,
@@ -54,17 +55,9 @@ namespace Cotton.Server.Handlers.Users
                 throw new BadRequestException<User>("Old password is incorrect");
             }
 
-            await using IDbContextTransaction tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
-
-            user.PasswordPhc = _hasher.Hash(request.NewPassword);
-            await _dbContext.SaveChangesAsync(cancellationToken);
-
-            RefreshTokenRevocationResult revocation = await _refreshTokenRevocations.RevokeUserSessionsAsync(
-                user.Id,
-                DateTime.UtcNow,
-                cancellationToken);
-
-            await tx.CommitAsync(cancellationToken);
+            PasswordChangeTransaction transaction = new(_dbContext, _refreshTokenRevocations, _integrity);
+            RefreshTokenRevocationResult revocation = await transaction.ApplyAsync(
+                user, _hasher.Hash(request.NewPassword), reset: false, cancellationToken);
 
             await _sessionRevocationNotifier.NotifyRevokedAsync(
                 user.Id,

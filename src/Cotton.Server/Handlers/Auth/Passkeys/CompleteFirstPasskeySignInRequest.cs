@@ -28,8 +28,8 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
                 return key.Result;
             }
             challenge.Finish();
-            AuthSessionResponseDto session = await issuer.SignInAsync(user, pending.TrustDevice, AuthType.Passkey, ct);
-            session.RecoveryCodes = key.Value!.RecoveryCodes;
+            AuthSessionResponseDto session = await issuer.SignInAsync(user, pending.TrustDevice, AuthType.Passkey, ct, key.Value!.Id);
+            session.RecoveryCodes = key.Value.RecoveryCodes;
             return session;
         }
     }

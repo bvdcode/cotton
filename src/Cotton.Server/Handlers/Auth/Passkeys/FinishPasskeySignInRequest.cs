@@ -101,7 +101,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
             {
                 challenge.Finish();
             }
-            return await _sessionIssuer.SignInAsync(credential.User, pending?.TrustDevice ?? request.TrustDevice, AuthType.Passkey, ct);
+            return await _sessionIssuer.SignInAsync(credential.User, pending?.TrustDevice ?? request.TrustDevice, AuthType.Passkey, ct, credential.Id);
         }
     }
 }

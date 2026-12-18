@@ -2,8 +2,8 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Crypto;
-using Cotton.Database.Models;
 using Cotton.Database;
+using Cotton.Database.Models;
 using Cotton.Server.Abstractions;
 using Cotton.Server.Auth;
 using Cotton.Server.Extensions;
@@ -11,12 +11,12 @@ using Cotton.Server.Handlers.Auth.Recovery;
 using Cotton.Server.Helpers;
 using Cotton.Server.Models;
 using Cotton.Server.Providers;
-using Cotton.Server.Services.DatabaseIntegrity;
 using Cotton.Server.Services;
-using EasyExtensions.Mediator.Contracts;
+using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions.Mediator;
-using Microsoft.EntityFrameworkCore.Storage;
+using EasyExtensions.Mediator.Contracts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Caching.Memory;
 using System.Data;
 using System.Net;
@@ -84,7 +84,7 @@ namespace Cotton.Server.Handlers.Auth
         private async Task<TotpOperationResult> ConfirmAsync(ConfirmTotpRequest request, TotpSetup setup, CancellationToken ct)
         {
             await using IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            User? user = await ReadCurrentUserAsync(request.Enrollment.UserId, ct);
+            User? user = await FactorEnrollmentUser.ReadAsync(_dbContext, request.Enrollment.UserId, ct);
             if (user is null)
             {
                 return new TotpOperationResult(TotpOperationStatus.Unauthorized, "User not found");
@@ -114,23 +114,6 @@ namespace Cotton.Server.Handlers.Auth
             await _dbContext.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return new TotpOperationResult(TotpOperationStatus.Success, RecoveryCodes: codes);
-        }
-
-        private async Task<User?> ReadCurrentUserAsync(Guid userId, CancellationToken ct)
-        {
-            User? tracked = _dbContext.Users.Local.FirstOrDefault(user => user.Id == userId);
-            if (tracked is null)
-            {
-                return await _dbContext.Users.FindAsync([userId], ct);
-            }
-
-            string passwordHash = tracked.PasswordPhc;
-            await _dbContext.Entry(tracked).ReloadAsync(ct);
-            if (_dbContext.Entry(tracked).State == EntityState.Detached || tracked.PasswordPhc != passwordHash)
-            {
-                return null;
-            }
-            return tracked;
         }
     }
 }

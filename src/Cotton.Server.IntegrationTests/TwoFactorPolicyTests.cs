@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Server.Auth;
+using Cotton.Server.Handlers.Auth.Passkeys;
 using Cotton.Server.Models;
 using Microsoft.AspNetCore.Http;
 using OtpNet;
@@ -33,6 +34,68 @@ namespace Cotton.Server.IntegrationTests
                 Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
                 Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("sign_in_factor_expired"));
             }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task ResetWhileEnrolling_CannotIssueSessionAfterRevocation(bool passkey)
+        {
+            await BeginAdminFactorAsync();
+            string token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
+            CottonDbContext db = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
+            User user = await db.Users.SingleAsync();
+            user.PasswordResetToken = AuthSessionIssuer.HashRefreshToken(token);
+            user.PasswordResetTokenSentAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+
+            TaskCompletionSource saved = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource<bool> resume = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _notifications!.OnSendEmailAsync = () =>
+            {
+                saved.TrySetResult();
+                return resume.Task;
+            };
+            Task<HttpResponseMessage> enrollment = passkey ? RegisterKeyAsync() : RegisterTotpAsync();
+            try
+            {
+                await saved.Task.WaitAsync(TimeSpan.FromSeconds(15), TestContext.CurrentContext.CancellationToken);
+                _notifications.OnSendEmailAsync = null;
+                using HttpResponseMessage reset = await _client!.PostAsJsonAsync(Auth + "reset-password",
+                    new { token, newPassword = "ReplacementPass_234" });
+                reset.EnsureSuccessStatusCode();
+            }
+            finally
+            {
+                resume.TrySetResult(true);
+            }
+            using HttpResponseMessage response = await enrollment;
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("sign_in_factor_expired"));
+            Assert.That(await db.RefreshTokens.AnyAsync(row => row.RevokedAt == null), Is.False);
+        }
+
+        [Test]
+        public async Task StaleFirstPasskey_RejectsPasswordChangeBeforeRegistrationTransaction()
+        {
+            await BeginAdminFactorAsync();
+            using HttpRequestMessage registration = await PrepareKeyRegistrationAsync();
+            FinishPasskeyRegistrationRequestDto dto = (await registration.Content!.ReadFromJsonAsync<FinishPasskeyRegistrationRequestDto>())!;
+            await using AsyncServiceScope signIn = _customFactory!.Services.CreateAsyncScope();
+            CottonDbContext db = signIn.ServiceProvider.GetRequiredService<CottonDbContext>();
+            User original = await db.Users.SingleAsync();
+            await using (AsyncServiceScope reset = _customFactory.Services.CreateAsyncScope())
+            {
+                CottonDbContext other = reset.ServiceProvider.GetRequiredService<CottonDbContext>();
+                (await other.Users.SingleAsync()).PasswordPhc = "changed";
+                await other.SaveChangesAsync();
+            }
+            FinishPasskeyRegistrationRequestHandler handler =
+                ActivatorUtilities.CreateInstance<FinishPasskeyRegistrationRequestHandler>(signIn.ServiceProvider);
+            FinishPasskeyRegistrationRequest command = new(original.Id, dto, FirstFactorOnly: true);
+            await Assert.ThrowsAsync<SignInFactorExpiredException>(() => handler.Handle(command, CancellationToken.None));
+            Assert.That(await db.UserPasskeyCredentials.AnyAsync(), Is.False);
+            Assert.That(await db.UserRecoveryCodes.AnyAsync(), Is.False);
         }
 
         [Test]
