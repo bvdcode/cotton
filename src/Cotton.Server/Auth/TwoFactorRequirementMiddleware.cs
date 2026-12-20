@@ -13,19 +13,18 @@ namespace Cotton.Server.Auth
 {
     public class TwoFactorRequirementMiddleware(RequestDelegate next)
     {
+        public static bool AppliesTo(HttpContext context)
+        {
+            Endpoint? endpoint = context.GetEndpoint();
+            return endpoint?.Metadata.GetMetadata<IAuthorizeData>() is not null
+                && endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null
+                && endpoint.Metadata.GetMetadata<SkipTwoFactorRequirementAttribute>() is null
+                && context.User.Identity?.IsAuthenticated == true;
+        }
+
         public async Task InvokeAsync(HttpContext context, SettingsProvider settings, TwoFactorEnrollmentCache enrollment,
             CottonDbContext database, IDatabaseIntegrityVerifier integrity)
         {
-            Endpoint? endpoint = context.GetEndpoint();
-            if (endpoint?.Metadata.GetMetadata<IAuthorizeData>() is null
-                || endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null
-                || endpoint.Metadata.GetMetadata<SkipTwoFactorRequirementAttribute>() is not null
-                || context.User.Identity?.IsAuthenticated != true)
-            {
-                await next(context);
-                return;
-            }
-
             AuthenticationPolicy policy = settings.GetServerSettings().AuthenticationPolicy;
             if (policy == AuthenticationPolicy.Optional
                 || (policy == AuthenticationPolicy.RequireTwoFactorExceptOpenId

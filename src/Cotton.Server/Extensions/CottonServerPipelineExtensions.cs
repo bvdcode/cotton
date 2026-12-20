@@ -19,7 +19,8 @@ namespace Cotton.Server.Extensions
             app.UseAuthentication()
                 .UseEndpointRateLimiting()
                 .UseAuthorization()
-                .UseMiddleware<TwoFactorRequirementMiddleware>();
+                .UseWhen(TwoFactorRequirementMiddleware.AppliesTo,
+                    branch => branch.UseMiddleware<TwoFactorRequirementMiddleware>());
             app.MapStartupStatusEndpoint(null);
             app.MapControllers();
             app.MapFallbackToFile("/index.html");
