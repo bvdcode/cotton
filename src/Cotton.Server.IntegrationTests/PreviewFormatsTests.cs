@@ -1,12 +1,46 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Mediana;
 using static Cotton.Server.IntegrationTests.Helpers.PreviewFixtures;
 
 namespace Cotton.Server.IntegrationTests
 {
     public class PreviewFormatsTests : PreviewTestBase
     {
+        [TestCase("hls-huffyuv.avi")]
+        [TestCase("hls-avc-aac.mkv")]
+        public async Task PreviewPipeline_VideoPlaysBeforeThumbnailAndGeneratesWebp(string fileName)
+        {
+            Pipeline.SetBearer(await Pipeline.LoginAsync());
+            NodeDto root = await Pipeline.GetRootNodeAsync();
+            byte[] content = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", fileName));
+            NodeFileManifestDto file = await Pipeline.UploadAndCreateFileAsync(root.Id, fileName, ResolveContentType(fileName)!, content);
+            Assert.That(file.PreviewHashEncryptedHex, Is.Null.Or.Empty);
+            Assert.That(file.RequiresVideoTranscoding, Is.True);
+
+            using HttpResponseMessage issued = await _client!.PostAsync($"/api/v1/files/{file.Id}/download-token", null);
+            issued.EnsureSuccessStatusCode();
+            string link = (await issued.Content.ReadAsStringAsync()).Trim('"');
+            string master = await _client.GetStringAsync(link.Replace("/download?", "/hls/master.m3u8?", StringComparison.Ordinal));
+            string playlist = await _client.GetStringAsync(FirstMediaUrl(master));
+            using MemoryStream segment = new(await _client.GetByteArrayAsync(FirstMediaUrl(playlist)));
+            VisualExportResult frame = await MediaFile.ExtractFrameAsync(segment, Stream.Null);
+            Assert.That(frame.Width, Is.Positive);
+
+            await Pipeline.ExecuteGeneratePreviewJobAsync();
+            FileManifestPreviewState manifest = await Pipeline.GetFileManifestByNodeFileIdAsync(file.Id);
+            Assert.That(manifest.PreviewGenerationError, Is.Null);
+            Assert.That(manifest.SmallFilePreviewHash, Is.Not.Null);
+            AssertWebpSignature(await Pipeline.ReadPreviewBlobAsync(manifest.SmallFilePreviewHash!));
+            NodeFileManifestDto updated = await Pipeline.GetNodeFileAsync(root.Id, fileName);
+            Assert.That(updated.PreviewHashEncryptedHex, Is.Not.Null.And.Not.Empty);
+            Assert.That(updated.RequiresVideoTranscoding, Is.True);
+
+            static string FirstMediaUrl(string text) =>
+                text.Split('\n').First(line => line.StartsWith("/api/", StringComparison.Ordinal));
+        }
+
         [Test]
         public async Task PreviewPipeline_PdfFile_GeneratesSmallPreviewOnly_AndReturnsWebpFromEndpoint()
         {

@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.ContentTypes;
 using Cotton.Database;
 using Cotton.Database.Models;
 using Cotton.Database.Models.Enums;
-using Cotton.Models.Enums;
 using Cotton.Server.Models.Requests;
-using Cotton.Server.Services;
 using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
@@ -55,10 +54,7 @@ namespace Cotton.Server.Handlers.Files
                 return Failure(ResolveHlsSourceStatus.FileNotFound);
             }
 
-            VideoPlaybackMode playbackMode = VideoPlaybackResolver.Resolve(
-                nodeFile.ContentType,
-                hasPreview: nodeFile.FileManifest.SmallFilePreviewHash is not null);
-            if (playbackMode != VideoPlaybackMode.Transcode)
+            if (!VideoContentTypes.RequiresHls(nodeFile.ContentType))
             {
                 return Failure(ResolveHlsSourceStatus.NotTranscodable);
             }

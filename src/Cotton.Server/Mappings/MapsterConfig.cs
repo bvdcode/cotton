@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Auth;
+using Cotton.ContentTypes;
 using Cotton.Files;
 using Cotton.Database.Models;
 using Cotton.Server.Models.Dto;
@@ -34,13 +35,7 @@ namespace Cotton.Server.Mappings
                 .Map(dest => dest.ContentHash, src => Hasher.ToHexStringHash(src.FileManifest.ProposedContentHash))
                 .Map(dest => dest.ETag, src => FileETags.GetContentETag(src.FileManifest))
                 .Map(dest => dest.Metadata, src => FileManifestMetadataProjection.Merge(src.Metadata, src.FileManifest.Metadata))
-                .Map(dest => dest.RequiresVideoTranscoding, src =>
-                    src.FileManifest.SmallFilePreviewHash != null
-                    && src.ContentType.StartsWith("video/")
-                    && src.ContentType != "video/mp4"
-                    && src.ContentType != "video/webm"
-                    && src.ContentType != "video/ogg"
-                    && src.ContentType != "video/quicktime")
+                .Map(dest => dest.RequiresVideoTranscoding, src => VideoContentTypes.RequiresHls(src.ContentType))
                 .Map(d => d.PreviewHashEncryptedHex, s => s.FileManifest.GetPreviewHashEncryptedHex());
 
             TypeAdapterConfig<NodeFile, SharedNodeFileDto>

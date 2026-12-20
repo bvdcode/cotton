@@ -42,8 +42,8 @@ namespace Cotton.Server.IntegrationTests
             created.EnsureSuccessStatusCode();
             NodeContentDto listing = (await _client.GetFromJsonAsync<NodeContentDto>($"/api/v1/layouts/nodes/{root.Id}/children"))!;
             NodeFileManifestDto file = listing.Files.Single(x => x.Name == filename);
-            byte[] previewBytes = CreateWebpSignatureBytes("video preview");
-            await StoreSmallPreviewAsync(file.Id, Hasher.HashData(previewBytes), previewBytes);
+            Assert.That(file.RequiresVideoTranscoding, Is.True);
+            Assert.That(file.PreviewHashEncryptedHex, Is.Null.Or.Empty);
 
             using HttpResponseMessage linkResponse = await _client.GetAsync(
                 $"/api/v1/files/{file.Id}/download-link");

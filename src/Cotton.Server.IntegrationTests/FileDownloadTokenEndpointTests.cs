@@ -135,8 +135,8 @@ namespace Cotton.Server.IntegrationTests
             created.EnsureSuccessStatusCode();
             NodeContentDto listing = (await _client!.GetFromJsonAsync<NodeContentDto>($"/api/v1/layouts/nodes/{_root.Id}/children"))!;
             NodeFileManifestDto video = listing.Files.Single(file => file.Name == "video.mkv");
-            byte[] preview = CreateWebpSignatureBytes("video preview");
-            await StoreSmallPreviewAsync(video.Id, Hasher.HashData(preview), preview);
+            Assert.That(video.RequiresVideoTranscoding, Is.True);
+            Assert.That(video.PreviewHashEncryptedHex, Is.Null.Or.Empty);
             using HttpResponseMessage issued = await _client!.PostAsync($"/api/v1/files/{video.Id}/download-token", null);
             issued.EnsureSuccessStatusCode();
             string link = (await issued.Content.ReadAsStringAsync()).Trim('"');

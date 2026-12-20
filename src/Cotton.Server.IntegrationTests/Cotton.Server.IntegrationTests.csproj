@@ -25,7 +25,7 @@
 		<Compile Include="..\Cotton.Previews.Tests\TestInfrastructure\ReadTrackingStream.cs" Link="Common\ReadTrackingStream.cs" />
 		<None Update="Fixtures\vector-backup.dump" CopyToOutputDirectory="PreserveNewest" />
 		<None Update="Fixtures\passkey-credentials.json" CopyToOutputDirectory="PreserveNewest" />
-		<None Update="Fixtures\short-video.mkv" CopyToOutputDirectory="PreserveNewest" />
+		<None Update="Fixtures\short-video.mkv;Fixtures\hls-huffyuv.avi" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="..\Cotton.Streaming.Tests\Fixtures\hls-mjpeg.avi;..\Cotton.Streaming.Tests\Fixtures\hls-h264.avi;..\Cotton.Streaming.Tests\Fixtures\hls-avc-aac.mkv" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 		<None Update="Fixtures\hevc.mp4" CopyToOutputDirectory="PreserveNewest" />
 		<None Update="Fixtures\numbers.mp4;Fixtures\numbers.m4a;Fixtures\info.wav" CopyToOutputDirectory="PreserveNewest" />
