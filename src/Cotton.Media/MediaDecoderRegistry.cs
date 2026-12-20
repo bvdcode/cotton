@@ -9,12 +9,14 @@ using Mediana.Codecs.Alac;
 using Mediana.Codecs.Av1;
 using Mediana.Codecs.Dts;
 using Mediana.Codecs.Dv;
+using Mediana.Codecs.Ffv1;
 using Mediana.Codecs.Flac;
 using Mediana.Codecs.H264;
 using Mediana.Codecs.Hevc;
 using Mediana.Codecs.Jpeg;
 using Mediana.Codecs.Mp2;
 using Mediana.Codecs.Mp3;
+using Mediana.Codecs.Mpeg2;
 using Mediana.Codecs.Mpeg4Visual;
 using Mediana.Codecs.Opus;
 using Mediana.Codecs.Pcm;
@@ -52,6 +54,7 @@ namespace Cotton.Media
         private static readonly IVideoDecoderFactory[] VideoDecoders =
         [
             new H264DecoderFactory(), new H264AnnexBDecoderFactory(), new HevcDecoderFactory(), new Mpeg4DecoderFactory(),
+            new Mpeg2DecoderFactory(), new Ffv1DecoderFactory(),
             new MicrosoftMpeg4DecoderFactory(MicrosoftMpeg4Configuration.Version3CodecId),
             new MicrosoftMpeg4DecoderFactory(MicrosoftMpeg4Configuration.Wmv2CodecId),
             new MjpegDecoderFactory(), new Vp8DecoderFactory(), new Vp9DecoderFactory(),

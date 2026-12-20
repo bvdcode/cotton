@@ -7,6 +7,23 @@ namespace Cotton.Streaming.Tests
 {
     public class HlsPlaybackTests
     {
+        [TestCase("mpeg2video.mkv")]
+        [TestCase("ffv1.mkv")]
+        public async Task MatroskaWithoutCover_ProducesPlayableSegment(string fixture)
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", fixture);
+            CancellationToken token = TestContext.CurrentContext.CancellationToken;
+            using HlsPlayback playback = new(1, 1, new(), NullLoggerFactory.Instance);
+            HlsSource source = new(Guid.NewGuid(), () => File.OpenRead(path), (96, 64));
+            HlsVideoPlan plan = await playback.GetPlanAsync(source, token);
+            HlsRenditionPlan rendition = plan.ResolveRendition("low")!;
+            string playlist = await playback.GetPlaylistAsync(source, rendition, index => $"{index}.ts", token);
+            Assert.That(playlist, Does.Contain("0.ts"));
+            byte[] segment = await playback.GetSegmentAsync(source, plan, rendition, 0, token);
+            Assert.That(segment, Is.Not.Empty);
+            Assert.That(segment[0], Is.EqualTo(0x47));
+        }
+
         [Test]
         public async Task CachedPlayback_ReopensOnlyForUncachedSegmentsAndReleasesEachStream()
         {

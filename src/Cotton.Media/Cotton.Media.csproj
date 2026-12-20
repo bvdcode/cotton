@@ -23,12 +23,14 @@
 		<PackageReference Include="Mediana.Codecs.Av1" Version="0.1.97" />
 		<PackageReference Include="Mediana.Codecs.Dts" Version="0.1.97" />
 		<PackageReference Include="Mediana.Codecs.Dv" Version="0.1.97" />
+		<PackageReference Include="Mediana.Codecs.Ffv1" Version="0.1.97" />
 		<PackageReference Include="Mediana.Codecs.Flac" Version="0.1.97" />
 		<PackageReference Include="Mediana.Codecs.H264" Version="0.1.97" />
 		<PackageReference Include="Mediana.Codecs.Hevc" Version="0.1.97" />
 		<PackageReference Include="Mediana.Codecs.Jpeg" Version="0.1.97" />
 		<PackageReference Include="Mediana.Codecs.Mp2" Version="0.1.97" />
 		<PackageReference Include="Mediana.Codecs.Mp3" Version="0.1.97" />
+		<PackageReference Include="Mediana.Codecs.Mpeg2" Version="0.1.97" />
 		<PackageReference Include="Mediana.Codecs.Mpeg4Visual" Version="0.1.97" />
 		<PackageReference Include="Mediana.Codecs.Opus" Version="0.1.97" />
 		<PackageReference Include="Mediana.Codecs.Pcm" Version="0.1.97" />

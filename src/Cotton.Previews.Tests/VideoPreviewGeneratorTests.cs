@@ -27,6 +27,16 @@ namespace Cotton.Previews.Tests
             });
         }
 
+        [TestCase("mpeg2video.mkv")]
+        [TestCase("ffv1.mkv")]
+        public async Task MatroskaWithoutCover_DecodesVideoFrame(string fixture)
+        {
+            using Image<Rgba32> image = await GenerateMediaPreviewAsync(fixture, "video/x-matroska");
+            Rgba32 center = image[image.Width / 2, image.Height / 2];
+            Assert.That(center.B, Is.GreaterThan(200));
+            Assert.That(center.R, Is.LessThan(50));
+        }
+
         [TestCase("audio.mp4", "video/mp4")]
         [TestCase("audio.webm", "video/webm")]
         [TestCase("audio.mp4", "audio/mp4")]
