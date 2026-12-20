@@ -87,6 +87,30 @@ afterEach(async () => {
 });
 
 describe("PasskeysCard", () => {
+  it("reloads the remaining keys when another deletion wins", async () => {
+    const key = createCredential({ label: "Remaining key" });
+    passkeysApi.list
+      .mockResolvedValueOnce([
+        key,
+        createCredential({ id: "other", label: "Removed key" }),
+      ])
+      .mockResolvedValueOnce([key]);
+    passkeysApi.delete.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 409, data: { code: "sign_in_factors_changed" } },
+    });
+    await renderExpandedCard();
+    fireEvent.click(
+      screen.getAllByRole("button", { name: ru.profile.passkeys.delete })[0],
+    );
+    expect(
+      await screen.findByText(ru.profile.passkeys.errors.factorsChanged),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Remaining key")).toBeInTheDocument();
+    expect(screen.queryByText("Removed key")).not.toBeInTheDocument();
+    expect(passkeysApi.list).toHaveBeenCalledTimes(2);
+  });
+
   it("refreshes the passkey list after another registration wins", async () => {
     passkeysApi.list
       .mockResolvedValueOnce([])

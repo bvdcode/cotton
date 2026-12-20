@@ -62,10 +62,10 @@ namespace Cotton.Server.Controllers
             mediator.Send(new CompleteFirstPasskeySignInRequest(request), ct);
 
         [HttpPost("passkey/options")]
-        public async Task<PasskeyAssertionOptionsResponseDto> BeginAssertion(CancellationToken ct)
+        public async Task<ActionResult<PasskeyAssertionOptionsResponseDto>> BeginAssertion(CancellationToken ct)
         {
             (_, User user) = await challenge.ReadAsync(ct);
-            return await mediator.Send(new BeginPasskeySignInRequest(user.Username), ct);
+            return await mediator.Send(new BeginPasskeySignInRequest(PendingUserId: user.Id), ct);
         }
 
         [HttpPost("passkey/verify")]

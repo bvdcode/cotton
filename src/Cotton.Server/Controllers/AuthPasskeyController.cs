@@ -57,19 +57,14 @@ namespace Cotton.Server.Controllers
         [Authorize]
         [RequireFactorProof]
         [HttpDelete("passkeys/{credentialId:guid}")]
-        public async Task<IActionResult> Delete([FromRoute] Guid credentialId, CancellationToken cancellationToken)
-        {
-            await mediator.Send(new DeletePasskeyRequest(User.GetUserId(), credentialId), cancellationToken);
-            return Ok();
-        }
+        public Task<ActionResult> Delete([FromRoute] Guid credentialId, CancellationToken cancellationToken) =>
+            mediator.Send(new DeletePasskeyRequest(User.GetUserId(), credentialId), cancellationToken);
 
         [EnableRateLimiting(AuthRateLimitPolicies.Interactive)]
         [HttpPost("passkeys/assertion/options")]
-        public async Task<IActionResult> BeginAssertion(
-            [FromBody] BeginPasskeyAssertionRequestDto request, CancellationToken cancellationToken)
-        {
-            return Ok(await mediator.Send(new BeginPasskeySignInRequest(request.Username), cancellationToken));
-        }
+        public Task<ActionResult<PasskeyAssertionOptionsResponseDto>> BeginAssertion(
+            [FromBody] BeginPasskeyAssertionRequestDto request, CancellationToken cancellationToken) =>
+            mediator.Send(new BeginPasskeySignInRequest(request.Username), cancellationToken);
 
         [EnableRateLimiting(AuthRateLimitPolicies.Interactive)]
         [HttpPost("passkeys/assertion/verify")]

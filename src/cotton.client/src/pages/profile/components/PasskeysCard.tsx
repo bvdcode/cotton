@@ -26,7 +26,6 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   passkeysApi,
-  type PasskeyAuthenticatorKind,
   type PasskeyCredential,
 } from "../../../shared/api/passkeysApi";
 import {
@@ -36,22 +35,12 @@ import {
 import {
   formatPasskeyDateTime,
   isPasskeyCreationCancelled,
+  type PasskeyDefaultNames,
   resolvePasskeyDisplayName,
 } from "../../../shared/passkeys/passkeyDisplay";
 import { RecoveryCodeSettings } from "./RecoveryCodeSettings";
 import { RecoveryCodesDialog } from "./RecoveryCodesDialog";
 import { ProfileAccordionCard } from "./ProfileAccordionCard";
-
-const defaultNameKeys: Record<
-  PasskeyAuthenticatorKind,
-  | "passkeys.defaultNames.passkey"
-  | "passkeys.defaultNames.securityKey"
-  | "passkeys.defaultNames.device"
-> = {
-  Unknown: "passkeys.defaultNames.passkey",
-  SecurityKey: "passkeys.defaultNames.securityKey",
-  Device: "passkeys.defaultNames.device",
-};
 
 export const PasskeysCard = ({
   showRecovery = true,
@@ -72,10 +61,10 @@ export const PasskeysCard = ({
   const [renameName, setRenameName] = useState("");
   const [renaming, setRenaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const localizedDefaultNames: Record<PasskeyAuthenticatorKind, string> = {
-    Unknown: t(defaultNameKeys.Unknown),
-    SecurityKey: t(defaultNameKeys.SecurityKey),
-    Device: t(defaultNameKeys.Device),
+  const localizedDefaultNames: PasskeyDefaultNames = {
+    Unknown: t("passkeys.defaultNames.passkey"),
+    SecurityKey: t("passkeys.defaultNames.securityKey"),
+    Device: t("passkeys.defaultNames.device"),
   };
 
   useEffect(() => {
@@ -117,6 +106,11 @@ export const PasskeysCard = ({
     setRenameName("");
   };
 
+  const refreshChangedFactors = () => {
+    setRevision((current) => current + 1);
+    setError(t("passkeys.errors.factorsChanged"));
+  };
+
   const handleAdd = async () => {
     if (!isPasskeySupported()) {
       setError(t("passkeys.errors.notSupported"));
@@ -143,8 +137,7 @@ export const PasskeysCard = ({
       setCredentials((current) => [credentialInfo, ...current]);
     } catch (caught) {
       if (getApiErrorCode(caught) === "sign_in_factors_changed") {
-        setRevision((current) => current + 1);
-        setError(t("passkeys.errors.factorsChanged"));
+        refreshChangedFactors();
         return;
       }
       if (isPasskeyCreationCancelled(caught)) {
@@ -192,6 +185,10 @@ export const PasskeysCard = ({
         current.filter((credential) => credential.id !== credentialId),
       );
     } catch (caught) {
+      if (getApiErrorCode(caught) === "sign_in_factors_changed") {
+        refreshChangedFactors();
+        return;
+      }
       setError(
         t(
           needsRecentFactor(caught)
@@ -329,7 +326,7 @@ export const PasskeysCard = ({
                           aria-label={t("passkeys.delete")}
                           color="error"
                           onClick={() => void handleDelete(credential.id)}
-                          disabled={deletingId === credential.id}
+                          disabled={Boolean(deletingId)}
                         >
                           {deletingId === credential.id ? (
                             <CircularProgress color="inherit" size={18} />

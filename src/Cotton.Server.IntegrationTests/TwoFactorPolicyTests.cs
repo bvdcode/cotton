@@ -4,7 +4,9 @@
 using Cotton.Server.Auth;
 using Cotton.Server.Handlers.Auth.Passkeys;
 using Cotton.Server.Models;
+using Cotton.Server.Models.Results;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using OtpNet;
 using System.Net.Http.Headers;
 
@@ -277,6 +279,72 @@ namespace Cotton.Server.IntegrationTests
             UseSession(admin);
             using HttpResponseMessage diagnostic = await client.GetAsync("/api/v1/server/security/status");
             diagnostic.EnsureSuccessStatusCode();
+        }
+
+        [Test]
+        public async Task SignIn_LastPasskeyRemoved_RefreshesOptionsWithoutLosingAttempt()
+        {
+            await BeginAdminFactorAsync();
+            using HttpResponseMessage registration = await RegisterKeyAsync();
+            registration.EnsureSuccessStatusCode();
+            AuthSessionResponseDto owner = (await registration.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!;
+            await BeginSeparateSignInAsync();
+            HttpClient client = _client!;
+            using HttpResponseMessage before = await client.PostAsync(Factor + "/passkey/options", null);
+            before.EnsureSuccessStatusCode();
+            PasskeyAssertionOptionsResponseDto options = (await before.Content.ReadFromJsonAsync<PasskeyAssertionOptionsResponseDto>())!;
+            Assert.That(options.Options.GetProperty("allowCredentials").GetArrayLength(), Is.EqualTo(1));
+
+            UseSession(owner);
+            Guid keyId = await DbContext.UserPasskeyCredentials.Select(key => key.Id).SingleAsync();
+            using HttpResponseMessage deleted = await client.DeleteAsync(Auth + "passkeys/" + keyId);
+            deleted.EnsureSuccessStatusCode();
+            client.DefaultRequestHeaders.Authorization = null;
+
+            using HttpResponseMessage conflict = await client.PostAsync(Factor + "/passkey/options", null);
+            Assert.That(conflict.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(await conflict.Content.ReadAsStringAsync(), Does.Contain("sign_in_factors_changed"));
+            SignInFactorsDto current = (await client.GetFromJsonAsync<SignInFactorsDto>(Factor))!;
+            Assert.That(current.HasPasskey, Is.False);
+            using HttpResponseMessage setup = await client.PostAsync(Factor + "/totp/setup", null);
+            setup.EnsureSuccessStatusCode();
+            Assert.That(await DbContext.UserRecoveryCodes.AnyAsync(), Is.False);
+        }
+
+        [Test]
+        public async Task ConcurrentPasskeyDeletes_KeepOneKeyAndReportConflict()
+        {
+            await BeginAdminFactorAsync();
+            using HttpResponseMessage registration = await RegisterKeyAsync();
+            registration.EnsureSuccessStatusCode();
+            AuthSessionResponseDto owner = (await registration.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!;
+            UseSession(owner);
+            await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
+            CottonDbContext db = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
+            Guid firstId = await db.UserPasskeyCredentials.Select(key => key.Id).SingleAsync();
+            UserPasskeyCredential other = new()
+            {
+                UserId = owner.User.Id,
+                CredentialId = [1],
+                PublicKey = [2],
+                UserHandle = owner.User.Id.ToByteArray(),
+            };
+            db.UserPasskeyCredentials.Add(other);
+            await db.SaveChangesAsync();
+
+            SaveChangesProbe concurrentDelete = new(async ct =>
+            {
+                using HttpResponseMessage result = await _client!.DeleteAsync(Auth + "passkeys/" + other.Id, ct);
+                result.EnsureSuccessStatusCode();
+            });
+            DbContextOptionsBuilder<CottonDbContext> options = new();
+            options.UseNpgsql(DbContext.Database.GetConnectionString()).AddInterceptors(concurrentDelete);
+            await using CottonDbContext delayed = new(options.Options, scope.ServiceProvider.GetRequiredService<IDatabaseFieldProtector>());
+            DeletePasskeyRequestHandler handler = ActivatorUtilities.CreateInstance<DeletePasskeyRequestHandler>(scope.ServiceProvider, delayed);
+            ActionResult response = await handler.Handle(new(owner.User.Id, firstId), TestContext.CurrentContext.CancellationToken);
+            Assert.That(response, Is.TypeOf<ApiProblemResult>());
+            Assert.That(await db.UserPasskeyCredentials.Select(key => key.Id).SingleAsync(), Is.EqualTo(firstId));
+            Assert.That(await db.UserRecoveryCodes.AnyAsync(), Is.True);
         }
 
         [TestCase(false)]
