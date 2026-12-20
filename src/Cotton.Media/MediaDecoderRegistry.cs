@@ -9,20 +9,15 @@ using Mediana.Codecs.Alac;
 using Mediana.Codecs.Av1;
 using Mediana.Codecs.Dts;
 using Mediana.Codecs.Dv;
-using Mediana.Codecs.Ffv1;
 using Mediana.Codecs.Flac;
 using Mediana.Codecs.H264;
 using Mediana.Codecs.Hevc;
 using Mediana.Codecs.Jpeg;
 using Mediana.Codecs.Mp2;
 using Mediana.Codecs.Mp3;
-using Mediana.Codecs.Mpeg2;
 using Mediana.Codecs.Mpeg4Visual;
-using Mediana.Codecs.Opus;
 using Mediana.Codecs.Pcm;
 using Mediana.Codecs.ProRes;
-using Mediana.Codecs.Theora;
-using Mediana.Codecs.Vorbis;
 using Mediana.Codecs.Vp8;
 using Mediana.Codecs.Vp9;
 using Mediana.Containers;
@@ -51,29 +46,13 @@ namespace Cotton.Media
             new(WaveCompressedAudioEncoding.ImaAdpcm), new(WaveCompressedAudioEncoding.MicrosoftAdpcm),
         ];
 
-        private static readonly IVideoDecoderFactory[] VideoDecoders =
-        [
-            new H264DecoderFactory(), new H264AnnexBDecoderFactory(), new HevcDecoderFactory(), new Mpeg4DecoderFactory(),
-            new Mpeg2DecoderFactory(), new Ffv1DecoderFactory(),
-            new MicrosoftMpeg4DecoderFactory(MicrosoftMpeg4Configuration.Version3CodecId),
-            new MicrosoftMpeg4DecoderFactory(MicrosoftMpeg4Configuration.Wmv2CodecId),
-            new MjpegDecoderFactory(), new Vp8DecoderFactory(), new Vp9DecoderFactory(),
-            new Av1DecoderFactory(), new ProResDecoderFactory(), new TheoraDecoderFactory(), new DvDecoderFactory(),
-        ];
-
-        private static readonly IAudioDecoderFactory[] AudioDecoders =
-        [
-            new AacDecoderFactory(), new PcmDecoderFactory(), new AiffPcmDecoderFactory(),
-            new Mp2DecoderFactory(), new Mp3DecoderFactory(),
-            new OpusDecoderFactory(), new VorbisDecoderFactory(), new FlacDecoderFactory(), new AlacDecoderFactory(),
-            new Ac3DecoderFactory(), new Eac3DecoderFactory(), new DtsDecoderFactory(), .. WaveCodecs,
-        ];
-
         private static readonly IContainerReaderFactory[] Containers =
         [
-            new AviReaderFactory(), new MatroskaReaderFactory(),
+            new AviReaderFactory(new() { ValidationMode = MediaValidationMode.Compatible }),
+            new MatroskaReaderFactory(),
             new Mp4ReaderFactory(new Mp4ReadOptions { TimestampMode = Mp4TimestampMode.LinearMovie }),
-            new OggReaderFactory(), new WaveReaderFactory(), new AiffReaderFactory(), new Mp3ReaderFactory(),
+            new OggReaderFactory(new() { ValidationMode = MediaValidationMode.Compatible }),
+            new WaveReaderFactory(), new AiffReaderFactory(), new Mp3ReaderFactory(),
             new FlacReaderFactory(), new AdtsReaderFactory(), new Ac3ReaderFactory(),
         ];
 
@@ -97,15 +76,7 @@ namespace Cotton.Media
             {
                 builder.AddContainer(factory);
             }
-            foreach (IVideoDecoderFactory decoder in VideoDecoders)
-            {
-                builder.AddVideoDecoder(decoder);
-            }
-            foreach (IAudioDecoderFactory decoder in AudioDecoders)
-            {
-                builder.AddAudioDecoder(decoder);
-            }
-            return builder;
+            return builder.AddAudioVideoDecoders();
         }
 
         public static MediaEngine CreateMetadataEngine()
@@ -121,8 +92,8 @@ namespace Cotton.Media
                 .AddStreamMetadataReader(new AacStreamMetadataReader())
                 .AddStreamMetadataReader(new Ac3StreamMetadataReader())
                 .AddStreamMetadataReader(new Eac3StreamMetadataReader())
-                .AddStreamMetadataReader(new H264StreamMetadataReader())
-                .AddStreamMetadataReader(new HevcStreamMetadataReader())
+                .AddStreamMetadataReader(new H264StreamMetadataReader(new() { ValidationMode = MediaValidationMode.Compatible }))
+                .AddStreamMetadataReader(new HevcStreamMetadataReader(MediaValidationMode.Compatible))
                 .AddStreamMetadataReader(new Av1StreamMetadataReader())
                 .AddStreamMetadataReader(new DvStreamMetadataReader())
                 .AddStreamMetadataReader(new Mpeg4StreamMetadataReader())
@@ -137,17 +108,5 @@ namespace Cotton.Media
             }
             return builder.Build();
         }
-
-        public static bool SupportsDecoding(EncodedStreamInfo stream) => stream.Kind switch
-        {
-            MediaKind.Video => VideoDecoders.Any(decoder => Supports(decoder, stream)),
-            MediaKind.Audio => AudioDecoders.Any(decoder => Supports(decoder, stream)),
-            MediaKind.Subtitle or MediaKind.Data => false,
-            _ => throw new ArgumentOutOfRangeException(nameof(stream)),
-        };
-
-        private static bool Supports<TFrame>(IDecoderFactory<TFrame> decoder, EncodedStreamInfo stream)
-            where TFrame : class, IDisposable =>
-            decoder.CodecId == stream.CodecId && decoder.GetUnsupportedReason(stream) is null;
     }
 }
