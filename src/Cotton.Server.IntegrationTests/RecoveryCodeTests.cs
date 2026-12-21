@@ -7,10 +7,10 @@ using Cotton.Server.Auth;
 using Cotton.Server.Handlers.Auth;
 using Cotton.Server.Handlers.Auth.Recovery;
 using Cotton.Server.Models;
+using Cotton.Server.Models.Results;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
 using OtpNet;
-using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 
 namespace Cotton.Server.IntegrationTests
@@ -50,8 +50,7 @@ namespace Cotton.Server.IntegrationTests
             _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
             (Totp original, string[] codes) = await EnrollAsync();
             _client.DefaultRequestHeaders.Authorization = null;
-            string token = await SignInWithTotpAsync(original);
-            string sid = new JwtSecurityTokenHandler().ReadJwtToken(token).Claims.Single(c => c.Type == JwtRegisteredClaimNames.Sid).Value;
+            string sid = ReadSessionId(await SignInWithTotpAsync(original));
             using HttpResponseMessage start = await BeginAsync(codes[0]);
             start.EnsureSuccessStatusCode();
             FactorRecoverySetup setup = (await start.Content.ReadFromJsonAsync<FactorRecoverySetup>())!;
@@ -77,6 +76,30 @@ namespace Cotton.Server.IntegrationTests
             Assert.That((await queued!).Status, Is.EqualTo(TotpOperationStatus.RecentFactorRequired));
             await SignInWithTotpAsync(replacement);
             using HttpResponseMessage unused = await BeginAsync(codes[1]);
+            unused.EnsureSuccessStatusCode();
+        }
+
+        [Test]
+        public async Task Reissue_WaitsForRecoveryAndRejectsRevokedProof()
+        {
+            AuthSessionResponseDto session = await LoginAsync("alice", "oldpassword");
+            _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+            (Totp original, string[] codes) = await EnrollAsync();
+            _client.DefaultRequestHeaders.Authorization = null;
+            string sid = ReadSessionId(await SignInWithTotpAsync(original));
+            await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
+            RecentFactorProof proof = scope.ServiceProvider.GetRequiredService<RecentFactorProof>();
+            ReplaceRecoveryCodesRequestHandler handler = ActivatorUtilities.CreateInstance<ReplaceRecoveryCodesRequestHandler>(scope.ServiceProvider);
+            CancellationToken ct = TestContext.CurrentContext.CancellationToken;
+            Task<ActionResult<string[]>> queued;
+            await using (await TotpEnrollment.EnterAsync(session.User.Id, ct))
+            {
+                Assert.That(proof.Has(session.User.Id, sid), Is.True);
+                queued = handler.Handle(new(session.User.Id, sid), ct);
+                proof.Invalidate(session.User.Id);
+            }
+            Assert.That((await queued).Result, Is.TypeOf<ApiProblemResult>());
+            using HttpResponseMessage unused = await BeginAsync(codes[0]);
             unused.EnsureSuccessStatusCode();
         }
 

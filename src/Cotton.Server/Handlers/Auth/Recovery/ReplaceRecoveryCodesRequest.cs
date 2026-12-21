@@ -3,6 +3,7 @@
 
 using Cotton.Database;
 using Cotton.Database.Models;
+using Cotton.Server.Auth;
 using Cotton.Server.Models.Results;
 using Cotton.Server.Services;
 using Cotton.Server.Services.DatabaseIntegrity;
@@ -23,9 +24,10 @@ namespace Cotton.Server.Handlers.Auth.Recovery
     {
         public async Task<ActionResult<string[]>> Handle(ReplaceRecoveryCodesRequest request, CancellationToken ct)
         {
+            await using IAsyncDisposable lease = await TotpEnrollment.EnterAsync(request.UserId, ct);
             if (!proof.Has(request.UserId, request.SessionId))
             {
-                return new ApiProblemResult(403, "Sign in again with an authenticator or passkey.", "recent_factor_required");
+                return RequireFactorProofAttribute.ProofRequired();
             }
 
             await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);

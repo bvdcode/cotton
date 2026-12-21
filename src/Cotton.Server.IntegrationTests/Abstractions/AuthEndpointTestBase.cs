@@ -104,6 +104,10 @@ namespace Cotton.Server.IntegrationTests.Abstractions
             return payload!;
         }
 
+        private protected static string ReadSessionId(string accessToken) =>
+            new JwtSecurityTokenHandler().ReadJwtToken(accessToken)
+                .Claims.Single(claim => claim.Type == JwtRegisteredClaimNames.Sid).Value;
+
         private protected static string ReadAuthenticationMethod(TokenPairResponseDto session)
         {
             return new JwtSecurityTokenHandler().ReadJwtToken(session.AccessToken)

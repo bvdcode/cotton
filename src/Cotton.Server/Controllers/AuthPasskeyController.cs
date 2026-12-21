@@ -9,6 +9,7 @@ using EasyExtensions.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using System.IdentityModel.Tokens.Jwt;
 
 namespace Cotton.Server.Controllers
 {
@@ -58,7 +59,7 @@ namespace Cotton.Server.Controllers
         [RequireFactorProof]
         [HttpDelete("passkeys/{credentialId:guid}")]
         public Task<ActionResult> Delete([FromRoute] Guid credentialId, CancellationToken cancellationToken) =>
-            mediator.Send(new DeletePasskeyRequest(User.GetUserId(), credentialId), cancellationToken);
+            mediator.Send(new DeletePasskeyRequest(User.GetUserId(), credentialId, User.FindFirst(JwtRegisteredClaimNames.Sid)?.Value), cancellationToken);
 
         [EnableRateLimiting(AuthRateLimitPolicies.Interactive)]
         [HttpPost("passkeys/assertion/options")]

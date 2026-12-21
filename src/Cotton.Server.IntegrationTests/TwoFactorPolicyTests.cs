@@ -342,7 +342,30 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
-        public async Task ConcurrentPasskeyDeletes_KeepOneKeyAndReportConflict()
+        public async Task RemovingLastPasskey_RevokesPendingTotpSetup()
+        {
+            await BeginAdminFactorAsync();
+            using HttpResponseMessage registration = await RegisterKeyAsync();
+            registration.EnsureSuccessStatusCode();
+            UseSession((await registration.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!);
+            HttpClient client = _client!;
+            using HttpResponseMessage setup = await client.PostAsync(Auth + "totp/setup", null);
+            setup.EnsureSuccessStatusCode();
+            TotpSetup stale = (await setup.Content.ReadFromJsonAsync<TotpSetup>())!;
+            Guid keyId = await DbContext.UserPasskeyCredentials.Select(key => key.Id).SingleAsync();
+            using HttpResponseMessage deleted = await client.DeleteAsync(Auth + "passkeys/" + keyId);
+            deleted.EnsureSuccessStatusCode();
+
+            string otp = new Totp(Base32Encoding.ToBytes(stale.SecretBase32)).ComputeTotp();
+            using HttpResponseMessage confirm = await client.PostAsJsonAsync(Auth + "totp/confirm", new { twoFactorCode = otp });
+            Assert.That(confirm.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(await confirm.Content.ReadAsStringAsync(), Does.Contain("sign_in_factors_changed"));
+            Assert.That(await DbContext.UserRecoveryCodes.AnyAsync(), Is.False);
+            await EnrollAdminAsync();
+        }
+
+        [Test]
+        public async Task ConcurrentPasskeyDeletes_KeepOneKeyAndRejectRevokedProof()
         {
             await BeginAdminFactorAsync();
             using HttpResponseMessage registration = await RegisterKeyAsync();
@@ -362,17 +385,20 @@ namespace Cotton.Server.IntegrationTests
             db.UserPasskeyCredentials.Add(other);
             await db.SaveChangesAsync();
 
-            SaveChangesProbe concurrentDelete = new(async ct =>
+            string sid = ReadSessionId(owner.AccessToken);
+            await using AsyncServiceScope secondScope = _customFactory.Services.CreateAsyncScope();
+            DeletePasskeyRequestHandler first = ActivatorUtilities.CreateInstance<DeletePasskeyRequestHandler>(scope.ServiceProvider);
+            DeletePasskeyRequestHandler second = ActivatorUtilities.CreateInstance<DeletePasskeyRequestHandler>(secondScope.ServiceProvider);
+            CancellationToken ct = TestContext.CurrentContext.CancellationToken;
+            Task<ActionResult>? queued = null;
+            db.SavingChanges += (_, _) =>
             {
-                using HttpResponseMessage result = await _client!.DeleteAsync(Auth + "passkeys/" + other.Id, ct);
-                result.EnsureSuccessStatusCode();
-            });
-            DbContextOptionsBuilder<CottonDbContext> options = new();
-            options.UseNpgsql(DbContext.Database.GetConnectionString()).AddInterceptors(concurrentDelete);
-            await using CottonDbContext delayed = new(options.Options, scope.ServiceProvider.GetRequiredService<IDatabaseFieldProtector>());
-            DeletePasskeyRequestHandler handler = ActivatorUtilities.CreateInstance<DeletePasskeyRequestHandler>(scope.ServiceProvider, delayed);
-            ActionResult response = await handler.Handle(new(owner.User.Id, firstId), TestContext.CurrentContext.CancellationToken);
-            Assert.That(response, Is.TypeOf<ApiProblemResult>());
+                queued = second.Handle(new(owner.User.Id, firstId, sid), ct);
+                Assert.That(queued.IsCompleted, Is.False);
+            };
+            Assert.That(await first.Handle(new(owner.User.Id, other.Id, sid), ct), Is.TypeOf<OkResult>());
+            Assert.That(queued, Is.Not.Null);
+            Assert.That(await queued!, Is.TypeOf<ApiProblemResult>());
             Assert.That(await db.UserPasskeyCredentials.Select(key => key.Id).SingleAsync(), Is.EqualTo(firstId));
             Assert.That(await db.UserRecoveryCodes.AnyAsync(), Is.True);
         }
