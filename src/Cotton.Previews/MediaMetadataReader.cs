@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using Cotton.Media;
 using Mediana;
 using Mediana.Containers;
 using Mediana.Core;
@@ -15,7 +14,6 @@ namespace Cotton.Previews
     public static class MediaMetadataReader
     {
         public const string FormatNameKey = "media.format.format_name";
-        private static readonly MediaEngine Engine = MediaDecoderRegistry.CreateMetadataEngine();
         private static readonly MediaOpenOptions ProbeOptions = new()
         {
             BufferBudgetBytes = 384L * 1024 * 1024,
@@ -30,8 +28,7 @@ namespace Cotton.Previews
             }
 
             stream.Position = 0;
-            await using MediaReadSource source = new(stream);
-            MediaInfo info = await Engine.ProbeAsync(source, ProbeOptions, cancellationToken).ConfigureAwait(false);
+            MediaInfo info = await MediaFile.ProbeAsync(stream, ProbeOptions, cancellationToken).ConfigureAwait(false);
             return Describe(info, stream.Length);
         }
 
@@ -41,7 +38,7 @@ namespace Cotton.Previews
             Dictionary<string, string> properties = new(StringComparer.Ordinal);
             MediaMetadataTagCollector tagCollector = new();
             Dictionary<string, string> tags = tagCollector.CollectFormat(container);
-            double? duration = container.DeclaredDuration is MediaDuration time
+            double? duration = info.Duration is MediaDuration time
                 ? (double)time.Value * time.TimeBase.Numerator / time.TimeBase.Denominator : null;
             properties[FormatNameKey] = container.FormatId;
             if (duration is > 0)
@@ -69,7 +66,7 @@ namespace Cotton.Previews
                 if (stream.Kind == MediaKind.Video)
                 {
                     VideoStreamConfiguration? video = (metadata as VideoStreamMetadata)?.Configurations.FirstOrDefault();
-                    if (videoCodec is null)
+                    if (stream.StreamIndex == info.PrimaryVideoStream?.StreamIndex)
                     {
                         videoCodec = codec;
                         width = video?.Width;
@@ -79,7 +76,10 @@ namespace Cotton.Previews
                 }
                 else if (stream.Kind == MediaKind.Audio)
                 {
-                    audioCodec ??= codec;
+                    if (stream.StreamIndex == info.PrimaryAudioStream?.StreamIndex)
+                    {
+                        audioCodec = codec;
+                    }
                     if (metadata is AudioStreamMetadata audio)
                     {
                         WriteAudio(properties, key, audio);
@@ -156,16 +156,7 @@ namespace Cotton.Previews
 
             properties[$"{key}.width"] = video.Width.ToString(CultureInfo.InvariantCulture);
             properties[$"{key}.height"] = video.Height.ToString(CultureInfo.InvariantCulture);
-            string sampling = video.ChromaSampling switch
-            {
-                VideoChromaSampling.Monochrome => "gray",
-                VideoChromaSampling.Sampling420 => "yuv420p",
-                VideoChromaSampling.Sampling422 => "yuv422p",
-                VideoChromaSampling.Sampling444 => "yuv444p",
-                _ => throw new ArgumentOutOfRangeException(nameof(video)),
-            };
-            properties[$"{key}.pix_fmt"] = video.LumaBitDepth == 8
-                ? sampling : FormattableString.Invariant($"{sampling}{video.LumaBitDepth}");
+            properties[$"{key}.pix_fmt"] = GetPixelFormat(video);
             if (video.CodecProfile is CodecProfileInfo profile)
             {
                 properties[$"{key}.profile"] = profile.Name;
@@ -184,6 +175,22 @@ namespace Cotton.Previews
             {
                 properties[$"{key}.color_space"] = color.Matrix.ToString().ToLowerInvariant();
             }
+        }
+
+        internal static string GetPixelFormat(VideoStreamConfiguration video)
+        {
+            string sampling = video.ChromaSampling switch
+            {
+                VideoChromaSampling.Monochrome => "gray",
+                VideoChromaSampling.Sampling411 => "yuv411p",
+                VideoChromaSampling.Sampling420 => "yuv420p",
+                VideoChromaSampling.Sampling422 => "yuv422p",
+                VideoChromaSampling.Sampling440 => "yuv440p",
+                VideoChromaSampling.Sampling444 => "yuv444p",
+                _ => throw new ArgumentOutOfRangeException(nameof(video)),
+            };
+            return video.LumaBitDepth == 8
+                ? sampling : FormattableString.Invariant($"{sampling}{video.LumaBitDepth}");
         }
 
         private static void WriteTags(Dictionary<string, string> properties, string prefix,

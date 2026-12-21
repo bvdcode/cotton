@@ -1,10 +1,34 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Mediana.Core.Metadata;
+
 namespace Cotton.Previews.Tests
 {
     public class MultiStreamMetadataTests
     {
+        [TestCase(VideoChromaSampling.Sampling411, 8, "yuv411p")]
+        [TestCase(VideoChromaSampling.Sampling440, 8, "yuv440p")]
+        [TestCase(VideoChromaSampling.Sampling440, 10, "yuv440p10")]
+        public void GetPixelFormat_PreservesChromaSamplingAndDepth(VideoChromaSampling sampling, int depth, string expected)
+        {
+            VideoStreamConfiguration configuration = new(96, 64, sampling, depth, depth);
+            Assert.That(MediaMetadataReader.GetPixelFormat(configuration), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public async Task ReadAsync_Ffv1_ExtractsDimensionsAndPixelFormat()
+        {
+            await using FileStream stream = OpenFixture("ffv1.mkv");
+            MediaMetadataInfo metadata = await MediaMetadataReader.ReadAsync(stream, TestContext.CurrentContext.CancellationToken);
+            Assert.Multiple(() =>
+            {
+                Assert.That(metadata.VideoCodec, Is.EqualTo("ffv1"));
+                Assert.That((metadata.Width, metadata.Height), Is.EqualTo((96, 64)));
+                Assert.That(metadata.Properties.GetValueOrDefault("media.streams.0.pix_fmt"), Is.EqualTo("yuv420p"));
+            });
+        }
+
         [TestCase("av1.mkv", 64, 48)]
         [TestCase("dv.avi", 720, 576)]
         [TestCase("mpeg4.mp4", 64, 48)]

@@ -1,22 +1,26 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using Cotton.Previews;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cotton.Streaming.Tests
 {
     public class HlsPlaybackTests
     {
-        [TestCase("mpeg2video.mkv")]
-        [TestCase("ffv1.mkv")]
-        public async Task MatroskaWithoutCover_ProducesPlayableSegment(string fixture)
+        [TestCase("mpeg2video.mkv", "low")]
+        [TestCase("ffv1.mkv", "source")]
+        public async Task MatroskaWithoutCover_ProducesPlayableSegment(string fixture, string quality)
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", fixture);
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
             using HlsPlayback playback = new(1, 1, new(), NullLoggerFactory.Instance);
-            HlsSource source = new(Guid.NewGuid(), () => File.OpenRead(path), (96, 64));
+            await using FileStream stream = File.OpenRead(path);
+            MediaMetadataInfo metadata = await MediaMetadataReader.ReadAsync(stream, token);
+            (int, int)? dimensions = metadata is { Width: int width, Height: int height } ? (width, height) : null;
+            HlsSource source = new(Guid.NewGuid(), () => File.OpenRead(path), dimensions);
             HlsVideoPlan plan = await playback.GetPlanAsync(source, token);
-            HlsRenditionPlan rendition = plan.ResolveRendition("low")!;
+            HlsRenditionPlan rendition = plan.Renditions.Single(item => item.Quality == quality);
             string playlist = await playback.GetPlaylistAsync(source, rendition, index => $"{index}.ts", token);
             Assert.That(playlist, Does.Contain("0.ts"));
             byte[] segment = await playback.GetSegmentAsync(source, plan, rendition, 0, token);

@@ -9,6 +9,7 @@ using Mediana.Codecs.Jpeg;
 using Mediana.Codecs.Png;
 using Mediana.Codecs.Tiff;
 using Mediana.Codecs.Webp;
+using Mediana.Containers;
 using Mediana.Core;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
@@ -59,10 +60,10 @@ namespace Cotton.Previews
                 return await new ImagePreviewGenerator().GeneratePreviewWebPAsync(coverStream, size).ConfigureAwait(false);
             }
 
-            EncodedStreamInfo? video = session.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video);
+            EncodedStreamInfo? video = new ContainerStreamSelection(MediaKind.Video).Find(session.Streams);
             if (video is null)
             {
-                EncodedStreamInfo audio = session.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Audio)
+                EncodedStreamInfo audio = new ContainerStreamSelection(MediaKind.Audio).Find(session.Streams)
                     ?? throw new InvalidDataException("Media contains no video or audio streams for preview generation.");
                 using CancellationTokenSource waveform = new(WaveformTimeout);
                 await using AudioSession audioSession = Engine.OpenAudio(session, audio.StreamIndex, waveform.Token);
