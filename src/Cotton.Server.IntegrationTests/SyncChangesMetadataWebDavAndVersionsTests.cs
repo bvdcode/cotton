@@ -226,7 +226,7 @@ namespace Cotton.Server.IntegrationTests
             long cursor = (await GetChangesAsync(since: 0, limit: 100)).NextCursor;
 
             await UseWebDavBasicAuthAsync();
-            using HttpResponseMessage moveResponse = await SendWebDavMoveAsync(
+            using HttpResponseMessage moveResponse = await SendWebDavTransferAsync("MOVE",
                 "/api/v1/webdav/webdav-move-source.txt",
                 "/api/v1/webdav/webdav-move-target.txt");
             moveResponse.EnsureSuccessStatusCode();
@@ -253,7 +253,7 @@ namespace Cotton.Server.IntegrationTests
             long cursor = (await GetChangesAsync(since: 0, limit: 100)).NextCursor;
 
             await UseWebDavBasicAuthAsync();
-            using HttpResponseMessage copyResponse = await SendWebDavCopyAsync(
+            using HttpResponseMessage copyResponse = await SendWebDavTransferAsync("COPY",
                 "/api/v1/webdav/webdav-copy-source.txt",
                 "/api/v1/webdav/webdav-copy-target.txt");
             copyResponse.EnsureSuccessStatusCode();
@@ -268,6 +268,51 @@ namespace Cotton.Server.IntegrationTests
                 Assert.That(change.ParentNodeId, Is.EqualTo(root.Id));
                 Assert.That(change.FileManifestId, Is.EqualTo(file.FileManifestId));
             });
+        }
+
+        [TestCase("COPY", true)]
+        [TestCase("MOVE", false)]
+        public async Task WebDavTransfer_ReplacesExistingFileOnlyWhenRequested(string method, bool sourceRemains)
+        {
+            const string sourcePath = "/api/v1/webdav/source.txt";
+            const string destinationPath = "/api/v1/webdav/destination.txt";
+            await SignInAsync();
+            NodeDto root = await GetRootAsync();
+            await CreateFileAsync(root.Id, "source.txt", "source content");
+            await CreateFileAsync(root.Id, "destination.txt", "destination content");
+            await UseWebDavBasicAuthAsync();
+
+            using HttpResponseMessage conflict = await SendWebDavTransferAsync(method, sourcePath, destinationPath);
+            Assert.That(conflict.StatusCode, Is.EqualTo(HttpStatusCode.PreconditionFailed));
+            Assert.That(await _client!.GetStringAsync(destinationPath), Is.EqualTo("destination content"));
+
+            using HttpResponseMessage replaced = await SendWebDavTransferAsync(method, sourcePath, destinationPath, overwrite: true);
+            Assert.That(replaced.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            Assert.That(await _client.GetStringAsync(destinationPath), Is.EqualTo("source content"));
+
+            using HttpResponseMessage source = await _client.GetAsync(sourcePath);
+            Assert.That(source.StatusCode, Is.EqualTo(sourceRemains ? HttpStatusCode.OK : HttpStatusCode.NotFound));
+        }
+
+        [TestCase("COPY", true)]
+        [TestCase("MOVE", false)]
+        public async Task WebDavTransfer_PreservesNestedFileContent(string method, bool sourceRemains)
+        {
+            const string sourcePath = "/api/v1/webdav/source";
+            const string destinationPath = "/api/v1/webdav/destination";
+            await SignInAsync();
+            NodeDto root = await GetRootAsync();
+            NodeDto sourceFolder = await CreateFolderAsync(root.Id, "source");
+            NodeDto childFolder = await CreateFolderAsync(sourceFolder.Id, "nested");
+            await CreateFileAsync(childFolder.Id, "note.txt", "nested content");
+            await UseWebDavBasicAuthAsync();
+
+            using HttpResponseMessage transferred = await SendWebDavTransferAsync(method, sourcePath, destinationPath);
+            Assert.That(transferred.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+            Assert.That(await _client!.GetStringAsync(destinationPath + "/nested/note.txt"), Is.EqualTo("nested content"));
+
+            using HttpResponseMessage source = await _client.GetAsync(sourcePath + "/nested/note.txt");
+            Assert.That(source.StatusCode, Is.EqualTo(sourceRemains ? HttpStatusCode.OK : HttpStatusCode.NotFound));
         }
 
         [Test]
@@ -353,19 +398,12 @@ namespace Cotton.Server.IntegrationTests
             return await _client!.SendAsync(request);
         }
 
-        private async Task<HttpResponseMessage> SendWebDavMoveAsync(string sourcePath, string destinationPath)
+        private async Task<HttpResponseMessage> SendWebDavTransferAsync(
+            string method, string sourcePath, string destinationPath, bool overwrite = false)
         {
-            using HttpRequestMessage request = new HttpRequestMessage(new HttpMethod("MOVE"), sourcePath);
+            using HttpRequestMessage request = new HttpRequestMessage(new HttpMethod(method), sourcePath);
             request.Headers.Add("Destination", destinationPath);
-            request.Headers.Add("Overwrite", "F");
-            return await _client!.SendAsync(request);
-        }
-
-        private async Task<HttpResponseMessage> SendWebDavCopyAsync(string sourcePath, string destinationPath)
-        {
-            using HttpRequestMessage request = new HttpRequestMessage(new HttpMethod("COPY"), sourcePath);
-            request.Headers.Add("Destination", destinationPath);
-            request.Headers.Add("Overwrite", "F");
+            request.Headers.Add("Overwrite", overwrite ? "T" : "F");
             return await _client!.SendAsync(request);
         }
     }
