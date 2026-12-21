@@ -173,6 +173,24 @@ it.each([
   expect(confirm).not.toHaveBeenCalled();
 });
 
+it("clears the rejected sign-in code when setting up a replacement authenticator", async () => {
+  renderFactor();
+  verify.mockRejectedValueOnce({
+    isAxiosError: true,
+    response: { status: 403, data: { code: "invalid_totp" } },
+  });
+  await submitCode();
+  await screen.findByText("twoFactor.invalid");
+  await enterRecoveryCode();
+
+  const digits = await screen.findAllByLabelText(/totp\.confirm\.digit/);
+  expect(digits).toHaveLength(6);
+  for (const digit of digits) {
+    expect(digit).toHaveValue("");
+  }
+  expect(confirm).not.toHaveBeenCalled();
+});
+
 it("returns to login with the original destination if sign-in expired after recovery", async () => {
   renderFactor();
   await startRecovery();

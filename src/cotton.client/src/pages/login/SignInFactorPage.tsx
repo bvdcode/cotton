@@ -209,6 +209,7 @@ export function SignInFactorPage() {
                     void run(async () => {
                       const recovery =
                         await signInFactorApi.recover(recoveryCode);
+                      setCode("");
                       setSetup(recovery.setup);
                       setTicket(recovery.ticket);
                       setRecoveryCode("");
