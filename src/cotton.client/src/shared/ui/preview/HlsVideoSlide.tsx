@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Chip, Tooltip } from "@mui/material";
+import { useTranslation } from "react-i18next";
 import type HlsInstance from "hls.js";
 import type { LoadPolicy } from "hls.js";
 import hlsScriptUrl from "hls.js/dist/hls.min.js?url";
@@ -22,9 +23,12 @@ interface HlsVideoSlideProps {
   height?: number;
   active: boolean;
   onVideoElementChange?: (element: HTMLVideoElement | null) => void;
-  helpText: string;
-  errorText: string;
 }
+
+type PlaybackFailure = {
+  src: string;
+  message: "preview.video.playbackError" | "preview.video.transcodeError";
+};
 
 let hlsLoadPromise: Promise<HlsConstructor> | null = null;
 
@@ -91,12 +95,10 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
   height,
   active,
   onVideoElementChange,
-  helpText,
-  errorText,
 }) => {
+  const { t } = useTranslation("files");
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
-  const [failedSource, setFailedSource] = React.useState<string | null>(null);
-  const loadFailed = active && failedSource === src;
+  const [failure, setFailure] = React.useState<PlaybackFailure | null>(null);
 
   React.useEffect(() => {
     onVideoElementChange?.(active ? videoRef.current : null);
@@ -118,33 +120,19 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
     let cancelled = false;
     let hlsInstance: HlsInstance | null = null;
     const showPlaybackError = () => {
-      if (!cancelled) {
-        setFailedSource(src);
-      }
+      setFailure({ src, message: "preview.video.playbackError" });
     };
 
     void (async () => {
-      let Hls: HlsConstructor;
-      try {
-        Hls = await loadHls();
-      } catch {
-        if (!cancelled && videoElement.canPlayType(HLS_PLAYLIST_MIME_TYPE)) {
-          setFailedSource(null);
-          videoElement.src = src;
-          return;
-        }
-
-        showPlaybackError();
+      const Hls = await loadHls().catch(() => null);
+      if (cancelled) {
         return;
       }
 
-      if (cancelled || !videoRef.current) {
-        return;
-      }
-
-      setFailedSource(null);
-      if (!Hls.isSupported()) {
+      setFailure(null);
+      if (!Hls?.isSupported()) {
         if (videoElement.canPlayType(HLS_PLAYLIST_MIME_TYPE)) {
+          videoElement.addEventListener("error", showPlaybackError);
           videoElement.src = src;
           return;
         }
@@ -170,16 +158,22 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
         hls.startLoad(-1);
       });
       hls.on(Hls.Events.ERROR, (_event, error) => {
-        if (error.fatal) {
-          showPlaybackError();
+        if (cancelled || !error.fatal) {
+          return;
         }
+        if (error.response?.code === 400) {
+          setFailure({ src, message: "preview.video.transcodeError" });
+          return;
+        }
+        showPlaybackError();
       });
-      hls.attachMedia(videoRef.current);
+      hls.attachMedia(videoElement);
     })();
 
     const mountedVideo = videoElement;
     return () => {
       cancelled = true;
+      mountedVideo.removeEventListener("error", showPlaybackError);
       hlsInstance?.destroy();
       if (mountedVideo.src) {
         mountedVideo.removeAttribute("src");
@@ -207,7 +201,7 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
       />
       {active && (
         <Tooltip
-          title={helpText}
+          title={t("preview.video.hlsHelp")}
           placement="bottom-start"
           describeChild
           slotProps={{ popper: { disablePortal: true } }}
@@ -224,9 +218,9 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
           />
         </Tooltip>
       )}
-      {loadFailed && (
+      {active && failure?.src === src && (
         <div className="media-lightbox__hls-error" role="alert">
-          {errorText}
+          {t(failure.message)}
         </div>
       )}
     </div>

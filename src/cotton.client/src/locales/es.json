@@ -2757,7 +2757,8 @@
       },
       "video": {
         "hlsHelp": "Tu navegador no puede reproducir este archivo directamente. Cotton prepara el vídeo en partes pequeñas para que puedas verlo aquí.",
-        "transcodeError": "Este navegador no puede reproducir el flujo de video preparado."
+        "transcodeError": "Cotton no pudo preparar el vídeo para la reproducción en línea.",
+        "playbackError": "No se pudo reproducir el vídeo."
       },
       "errors": {
         "loadFailed": "No se pudo cargar el archivo{{error}}",

@@ -53,8 +53,6 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
     initialIndex,
     items,
   );
-  const hlsHelpText = t("preview.video.hlsHelp");
-  const hlsErrorText = t("preview.video.transcodeError");
   const preferPreview = useUserPreferencesStore(selectGalleryPreferPreview);
   const currentItemId = React.useMemo(
     () => (open ? (items[index]?.id ?? null) : null),
@@ -281,8 +279,6 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
   const lightboxRender = useMediaLightboxRender({
     currentItemId,
     handleSlideImageError,
-    hlsErrorText,
-    hlsHelpText,
     metadataControls: metadata.controls,
     setActiveVideoElementForFile,
   });

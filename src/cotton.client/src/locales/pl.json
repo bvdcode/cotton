@@ -2778,7 +2778,8 @@
       },
       "video": {
         "hlsHelp": "Przeglądarka nie może bezpośrednio odtworzyć tego pliku. Cotton przygotowuje wideo w małych fragmentach, aby można je było tutaj obejrzeć.",
-        "transcodeError": "Ta przeglądarka nie może odtworzyć przygotowanego strumienia wideo."
+        "transcodeError": "Cotton nie mógł przygotować filmu do odtwarzania strumieniowego.",
+        "playbackError": "Nie udało się odtworzyć filmu."
       },
       "errors": {
         "loadFailed": "Nie udało się załadować pliku{{error}}",

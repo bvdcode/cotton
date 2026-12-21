@@ -14,6 +14,10 @@ import {
   type SlideWithTitle,
 } from "@shared/types/mediaLightbox";
 
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
+
 const slide: SlideHlsVideo & SlideWithTitle = {
   type: HLS_VIDEO_SLIDE_TYPE,
   src: "/video/master.m3u8",
@@ -22,12 +26,43 @@ const slide: SlideHlsVideo & SlideWithTitle = {
 };
 
 describe("HlsVideoLightboxSlide", () => {
+  it("reports native HLS errors only while the video is active", async () => {
+    vi.stubGlobal("Hls", { isSupported: () => false });
+    vi.spyOn(HTMLMediaElement.prototype, "canPlayType").mockReturnValue(
+      "maybe",
+    );
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+    const props = {
+      currentItemId: slide.fileId,
+      offset: 0,
+      setActiveVideoElementForFile: vi.fn(),
+      slide,
+    };
+    try {
+      const { container, rerender } = render(
+        <HlsVideoLightboxSlide {...props} />,
+      );
+      const video = container.querySelector("video")!;
+      await waitFor(() => expect(video).toHaveAttribute("src", slide.src));
+      fireEvent.error(video);
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "preview.video.playbackError",
+      );
+
+      rerender(<HlsVideoLightboxSlide {...props} offset={1} />);
+      expect(video).not.toHaveAttribute("src");
+      fireEvent.error(video);
+      expect(screen.queryByRole("alert")).toBeNull();
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("keeps the active video registered across lightbox renders", () => {
     const setActiveVideoElementForFile = vi.fn();
     const props = {
       currentItemId: slide.fileId,
-      errorText: "Unable to play",
-      helpText: "Loading",
       offset: 0,
       setActiveVideoElementForFile,
       slide,
@@ -42,7 +77,7 @@ describe("HlsVideoLightboxSlide", () => {
       element,
     );
 
-    rerender(<HlsVideoLightboxSlide {...props} helpText="Video in parts" />);
+    rerender(<HlsVideoLightboxSlide {...props} slide={{ ...slide }} />);
     expect(setActiveVideoElementForFile).toHaveBeenCalledTimes(1);
 
     unmount();
@@ -63,7 +98,10 @@ describe("HlsVideoLightboxSlide", () => {
       vi.fn<
         (
           event: string,
-          handler: (event: string, data: { fatal: boolean }) => void,
+          handler: (
+            event: string,
+            data: { fatal: boolean; response?: { code: number } },
+          ) => void,
         ) => void
       >();
     class Hls {
@@ -112,8 +150,6 @@ describe("HlsVideoLightboxSlide", () => {
           slide={slide}
           offset={0}
           currentItemId={slide.fileId}
-          helpText="Preparing video"
-          errorText="Unable to play"
           setActiveVideoElementForFile={vi.fn()}
         />,
       );
@@ -146,11 +182,19 @@ describe("HlsVideoLightboxSlide", () => {
       const badge = screen.getByText("HLS");
       fireEvent.mouseOver(badge);
       expect((await screen.findByRole("tooltip")).textContent).toBe(
-        "Preparing video",
+        "preview.video.hlsHelp",
       );
 
       act(() => onError?.("hlsError", { fatal: true }));
-      expect(screen.getByRole("alert").textContent).toBe("Unable to play");
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "preview.video.playbackError",
+      );
+      act(() =>
+        onError?.("hlsError", { fatal: true, response: { code: 400 } }),
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "preview.video.transcodeError",
+      );
       expect(screen.queryByRole("status")).toBeNull();
     } finally {
       vi.unstubAllGlobals();

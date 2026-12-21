@@ -2754,7 +2754,8 @@
       },
       "video": {
         "hlsHelp": "Dein Browser kann diese Datei nicht direkt abspielen. Cotton bereitet das Video in kleinen Teilen vor, damit du es hier ansehen kannst.",
-        "transcodeError": "Dieser Browser kann den vorbereiteten Videostream nicht abspielen."
+        "transcodeError": "Cotton konnte dieses Video nicht für das Streaming vorbereiten.",
+        "playbackError": "Das Video konnte nicht abgespielt werden."
       },
       "errors": {
         "loadFailed": "Datei konnte nicht geladen werden{{error}}",

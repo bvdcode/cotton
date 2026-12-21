@@ -2570,7 +2570,8 @@
       },
       "video": {
         "hlsHelp": "Your browser can’t play this file directly. Cotton prepares it in small parts so you can watch it here.",
-        "transcodeError": "This browser cannot play the prepared video stream."
+        "transcodeError": "Cotton couldn’t prepare this video for streaming.",
+        "playbackError": "Couldn’t play this video."
       },
       "errors": {
         "loadFailed": "Failed to load file{{error}}",

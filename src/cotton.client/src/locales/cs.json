@@ -2775,7 +2775,8 @@
       },
       "video": {
         "hlsHelp": "Prohlížeč tento soubor nepřehraje přímo. Cotton připravuje video po malých částech, abyste si ho mohli prohlédnout.",
-        "transcodeError": "Tento prohlížeč nedokáže přehrát připravený video stream."
+        "transcodeError": "Cotton nemohl připravit video ke streamování.",
+        "playbackError": "Video se nepodařilo přehrát."
       },
       "errors": {
         "loadFailed": "Načtení souboru se nezdařilo{{error}}",

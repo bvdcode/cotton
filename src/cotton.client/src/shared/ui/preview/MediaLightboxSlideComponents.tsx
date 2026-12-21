@@ -18,8 +18,6 @@ const LIGHTBOX_TITLE_SEPARATOR = "\u2022";
 
 type HlsVideoLightboxSlideProps = {
   currentItemId: string | null;
-  errorText: string;
-  helpText: string;
   offset: number;
   setActiveVideoElementForFile: SetActiveVideoElementForFile;
   slide: Slide;
@@ -27,8 +25,6 @@ type HlsVideoLightboxSlideProps = {
 
 export const HlsVideoLightboxSlide = ({
   currentItemId,
-  errorText,
-  helpText,
   offset,
   setActiveVideoElementForFile,
   slide,
@@ -55,8 +51,6 @@ export const HlsVideoLightboxSlide = ({
       height={slide.height}
       active={offset === 0 && fileId === currentItemId}
       onVideoElementChange={handleVideoElementChange}
-      helpText={helpText}
-      errorText={errorText}
     />
   );
 };

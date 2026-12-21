@@ -2758,7 +2758,8 @@
       },
       "video": {
         "hlsHelp": "Votre navigateur ne peut pas lire ce fichier directement. Cotton prépare la vidéo par petits morceaux pour que vous puissiez la regarder ici.",
-        "transcodeError": "Ce navigateur ne peut pas lire le flux vidéo préparé."
+        "transcodeError": "Cotton n’a pas pu préparer la vidéo pour la diffusion en continu.",
+        "playbackError": "Impossible de lire cette vidéo."
       },
       "errors": {
         "loadFailed": "Échec du chargement du fichier{{error}}",

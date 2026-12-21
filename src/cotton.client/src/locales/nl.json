@@ -2759,7 +2759,8 @@
       },
       "video": {
         "hlsHelp": "Je browser kan dit bestand niet rechtstreeks afspelen. Cotton bereidt de video in kleine delen voor, zodat je hem hier kunt bekijken.",
-        "transcodeError": "Deze browser kan de voorbereide videostream niet afspelen."
+        "transcodeError": "Cotton kon deze video niet voorbereiden voor streaming.",
+        "playbackError": "De video kon niet worden afgespeeld."
       },
       "errors": {
         "loadFailed": "Laden van bestand mislukt{{error}}",

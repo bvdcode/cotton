@@ -2767,7 +2767,8 @@
       },
       "video": {
         "hlsHelp": "浏览器无法直接播放此文件。Cotton 会将视频分成小段处理，让你可以在这里观看。",
-        "transcodeError": "此浏览器无法播放已准备的视频流。"
+        "transcodeError": "Cotton 无法为此视频准备流式播放。",
+        "playbackError": "无法播放此视频。"
       },
       "errors": {
         "loadFailed": "加载文件失败{{error}}",

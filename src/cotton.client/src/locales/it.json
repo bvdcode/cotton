@@ -2760,7 +2760,8 @@
       },
       "video": {
         "hlsHelp": "Il browser non può riprodurre direttamente questo file. Cotton prepara il video in piccole parti, così puoi guardarlo qui.",
-        "transcodeError": "Questo browser non può riprodurre il flusso video preparato."
+        "transcodeError": "Cotton non ha potuto preparare il video per lo streaming.",
+        "playbackError": "Impossibile riprodurre il video."
       },
       "errors": {
         "loadFailed": "Impossibile caricare il file{{error}}",
