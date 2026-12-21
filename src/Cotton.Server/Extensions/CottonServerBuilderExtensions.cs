@@ -137,7 +137,7 @@ namespace Cotton.Server.Extensions
                 .AddSingleton<RecentFactorProof>()
                 .AddScoped<Cotton.Server.Auth.SignInFactorChallenge>()
                 .AddScoped<AuthSessionIssuer>()
-                .AddSingleton<TwoFactorEnrollmentCache>()
+                .AddSingleton<UserFactors>()
                 .AddScoped(sp => new OidcDiscoveryService(sp.GetRequiredService<IHttpClientFactory>().CreateClient(OidcDiscoveryService.HttpClientName)))
                 .AddScoped<RefreshTokenRevocationService>()
                 .AddScoped<SessionRevocationNotifier>()

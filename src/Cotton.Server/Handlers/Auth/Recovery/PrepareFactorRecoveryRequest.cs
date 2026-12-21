@@ -9,6 +9,7 @@ using Cotton.Server.Models;
 using Cotton.Server.Models.Dto;
 using Cotton.Server.Models.Results;
 using Cotton.Server.Providers;
+using Cotton.Server.Services;
 using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
@@ -22,12 +23,12 @@ namespace Cotton.Server.Handlers.Auth.Recovery
     public record PrepareFactorRecoveryRequest(User User, string RecoveryCode, string Host) : IRequest<ActionResult<FactorRecoverySetup>>;
 
     public class PrepareFactorRecoveryRequestHandler(CottonDbContext db, IDatabaseIntegrityVerifier integrity,
-        SettingsProvider settings, IMemoryCache cache) : IRequestHandler<PrepareFactorRecoveryRequest, ActionResult<FactorRecoverySetup>>
+        SettingsProvider settings, IMemoryCache cache, UserFactors factors) : IRequestHandler<PrepareFactorRecoveryRequest, ActionResult<FactorRecoverySetup>>
     {
         public async Task<ActionResult<FactorRecoverySetup>> Handle(PrepareFactorRecoveryRequest request, CancellationToken ct)
         {
             User user = request.User;
-            await using IAsyncDisposable lease = await TotpEnrollment.EnterAsync(user.Id, ct);
+            await using IAsyncDisposable lease = await factors.EnterAsync(user.Id, ct);
             UserRecoveryCode? code = await RecoveryCodeBatch.FindAsync(db, integrity, user.Id, request.RecoveryCode, ct);
             if (code is null)
             {

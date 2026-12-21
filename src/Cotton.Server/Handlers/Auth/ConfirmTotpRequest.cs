@@ -39,7 +39,7 @@ namespace Cotton.Server.Handlers.Auth
         INotificationsProvider _notifications,
         IGeoLookupService _geoLookup,
         SettingsProvider _settings,
-        TwoFactorEnrollmentCache _enrollment,
+        UserFactors _factors,
         RecentFactorProof _proof,
         ILogger<ConfirmTotpRequestHandler> _logger) : IRequestHandler<ConfirmTotpRequest, TotpOperationResult>
     {
@@ -65,7 +65,7 @@ namespace Cotton.Server.Handlers.Auth
 
         private async Task<TotpOperationResult> CompleteEnrollmentAsync(ConfirmTotpRequest request, CancellationToken ct)
         {
-            await using IAsyncDisposable lease = await TotpEnrollment.EnterAsync(request.Enrollment.UserId, ct);
+            await using IAsyncDisposable lease = await _factors.EnterAsync(request.Enrollment.UserId, ct);
             if (!request.FirstFactorOnly && !_proof.Has(request.Enrollment.UserId, request.SessionId))
             {
                 return new TotpOperationResult(TotpOperationStatus.RecentFactorRequired);
@@ -100,7 +100,7 @@ namespace Cotton.Server.Handlers.Auth
             if (result.Status == TotpOperationStatus.Success)
             {
                 TotpEnrollment.InvalidateAll(_cache, request.Enrollment.UserId);
-                await _enrollment.InvalidateAsync(request.Enrollment.UserId);
+                _factors.InvalidateEnrollment(request.Enrollment.UserId);
             }
             return result;
         }
@@ -108,7 +108,7 @@ namespace Cotton.Server.Handlers.Auth
         private async Task<TotpOperationResult> ConfirmAsync(ConfirmTotpRequest request, TotpSetup setup, CancellationToken ct)
         {
             await using IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            User? user = await FactorEnrollmentUser.ReadAsync(_dbContext, request.Enrollment.UserId, ct);
+            User? user = await UserFactors.LoadCurrentUserAsync(_dbContext, request.Enrollment.UserId, ct);
             if (user is null)
             {
                 return new TotpOperationResult(TotpOperationStatus.Unauthorized, "User not found");

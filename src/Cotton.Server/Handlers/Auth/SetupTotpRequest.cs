@@ -7,6 +7,7 @@ using Cotton.Server.Auth;
 using Cotton.Server.Helpers;
 using Cotton.Server.Models;
 using Cotton.Server.Providers;
+using Cotton.Server.Services;
 using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
@@ -19,6 +20,7 @@ namespace Cotton.Server.Handlers.Auth
     public class SetupTotpRequestHandler(
         CottonDbContext _dbContext,
         IMemoryCache _cache,
+        UserFactors factors,
         IDatabaseIntegrityVerifier _integrity,
         SettingsProvider _settings) : IRequestHandler<SetupTotpRequest, TotpOperationResult>
     {
@@ -26,8 +28,8 @@ namespace Cotton.Server.Handlers.Auth
             SetupTotpRequest request,
             CancellationToken cancellationToken)
         {
-            await using IAsyncDisposable lease = await TotpEnrollment.EnterAsync(request.Enrollment.UserId, cancellationToken);
-            User? user = await FactorEnrollmentUser.ReadAsync(_dbContext, request.Enrollment.UserId, cancellationToken);
+            await using IAsyncDisposable lease = await factors.EnterAsync(request.Enrollment.UserId, cancellationToken);
+            User? user = await UserFactors.LoadCurrentUserAsync(_dbContext, request.Enrollment.UserId, cancellationToken);
             if (user is null)
             {
                 return new TotpOperationResult(TotpOperationStatus.Unauthorized, "User not found");

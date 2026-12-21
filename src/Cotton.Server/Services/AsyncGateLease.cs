@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
-namespace Cotton.Concurrency
+namespace Cotton.Server.Services
 {
     internal class AsyncGateLease(Action release) : IAsyncDisposable
     {

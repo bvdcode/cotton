@@ -18,13 +18,13 @@ namespace Cotton.Server.Handlers.Auth.Recovery
 {
     public record ReplaceRecoveryCodesRequest(Guid UserId, string? SessionId) : IRequest<ActionResult<string[]>>;
 
-    public class ReplaceRecoveryCodesRequestHandler(CottonDbContext db, RecentFactorProof proof,
+    public class ReplaceRecoveryCodesRequestHandler(CottonDbContext db, RecentFactorProof proof, UserFactors factors,
         IDatabaseIntegrityVerifier integrity, ILogger<ReplaceRecoveryCodesRequestHandler> logger)
         : IRequestHandler<ReplaceRecoveryCodesRequest, ActionResult<string[]>>
     {
         public async Task<ActionResult<string[]>> Handle(ReplaceRecoveryCodesRequest request, CancellationToken ct)
         {
-            await using IAsyncDisposable lease = await TotpEnrollment.EnterAsync(request.UserId, ct);
+            await using IAsyncDisposable lease = await factors.EnterAsync(request.UserId, ct);
             if (!proof.Has(request.UserId, request.SessionId))
             {
                 return RequireFactorProofAttribute.ProofRequired();

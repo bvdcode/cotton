@@ -37,7 +37,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
         IMemoryCache _cache,
         IPasskeyServerFactory _factory,
         SettingsProvider _settings,
-        TwoFactorEnrollmentCache _enrollment,
+        UserFactors _factors,
         RecentFactorProof _proof,
         INotificationsProvider _notifications,
         IDatabaseIntegrityVerifier _integrity,
@@ -97,7 +97,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
             string[]? codes;
             try
             {
-                await using IAsyncDisposable lease = await TotpEnrollment.EnterAsync(userId, ct);
+                await using IAsyncDisposable lease = await _factors.EnterAsync(userId, ct);
                 if (!command.FirstFactorOnly && !_proof.Has(userId, command.SessionId))
                 {
                     return RequireFactorProofAttribute.ProofRequired();
@@ -105,7 +105,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
 
                 credential = await VerifyCredentialAsync(userId, command.Credential, ct);
                 await using IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-                User user = await FactorEnrollmentUser.ReadAsync(_dbContext, userId, ct)
+                User user = await UserFactors.LoadCurrentUserAsync(_dbContext, userId, ct)
                     ?? throw new SignInFactorExpiredException();
                 _integrity.RequireValid(_dbContext, user, "passkey.registration-user");
                 bool firstFactor = !user.IsTotpEnabled
@@ -118,7 +118,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
                 await _dbContext.UserPasskeyCredentials.AddAsync(credential, ct);
                 await _dbContext.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
-                await _enrollment.InvalidateAsync(userId);
+                _factors.InvalidateEnrollment(userId);
             }
             catch (Exception ex) when (FactorEnrollmentConflict.IsConcurrentUpdate(ex))
             {

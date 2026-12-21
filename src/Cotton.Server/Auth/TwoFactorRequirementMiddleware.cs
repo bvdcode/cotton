@@ -22,7 +22,7 @@ namespace Cotton.Server.Auth
                 && context.User.Identity?.IsAuthenticated == true;
         }
 
-        public async Task InvokeAsync(HttpContext context, SettingsProvider settings, TwoFactorEnrollmentCache enrollment,
+        public async Task InvokeAsync(HttpContext context, SettingsProvider settings, UserFactors enrollment,
             CottonDbContext database, IDatabaseIntegrityVerifier integrity)
         {
             switch (settings.GetServerSettings().AuthenticationPolicy)

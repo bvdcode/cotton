@@ -29,7 +29,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
         CottonDbContext _dbContext,
         IDatabaseIntegrityVerifier _integrity,
         SettingsProvider _settings,
-        TwoFactorEnrollmentCache _enrollment,
+        UserFactors _factors,
         RecentFactorProof _proof,
         IMemoryCache _cache,
         INotificationsProvider _notifications,
@@ -42,7 +42,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
             UserPasskeyCredential credential;
             try
             {
-                await using IAsyncDisposable lease = await TotpEnrollment.EnterAsync(userId, ct);
+                await using IAsyncDisposable lease = await _factors.EnterAsync(userId, ct);
                 if (!_proof.Has(userId, command.SessionId))
                 {
                     return RequireFactorProofAttribute.ProofRequired();
@@ -50,7 +50,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
 
                 credential = await DeleteAsync(userId, command.CredentialId, ct);
                 _proof.Invalidate(userId);
-                await _enrollment.InvalidateAsync(userId);
+                _factors.InvalidateEnrollment(userId);
             }
             catch (Exception ex) when (FactorEnrollmentConflict.IsConcurrentUpdate(ex))
             {

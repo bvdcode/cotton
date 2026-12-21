@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
-using Cotton.Concurrency;
 using Cotton.Database;
 using Cotton.Database.Models;
 using Cotton.Server.Services.DatabaseIntegrity;
@@ -10,21 +9,24 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace Cotton.Server.Services
 {
-    public class TwoFactorEnrollmentCache(IMemoryCache cache)
+    public class UserFactors(IMemoryCache cache)
     {
         private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(30);
-        private readonly KeyedAsyncGate<Guid> _loads = new();
+        private readonly KeyedAsyncGate<Guid> _operations = new();
+
+        internal ValueTask<IAsyncDisposable> EnterAsync(Guid userId, CancellationToken ct) =>
+            _operations.EnterAsync(userId, ct);
 
         public async Task<bool> IsConfiguredAsync(Guid userId, CottonDbContext database,
             IDatabaseIntegrityVerifier integrity, CancellationToken cancellationToken)
         {
-            (Type, Guid) key = (typeof(TwoFactorEnrollmentCache), userId);
+            (Type, Guid) key = (typeof(UserFactors), userId);
             if (cache.TryGetValue(key, out bool configured))
             {
                 return configured;
             }
 
-            await using IAsyncDisposable load = await _loads.EnterAsync(userId, cancellationToken);
+            await using IAsyncDisposable load = await EnterAsync(userId, cancellationToken);
             if (cache.TryGetValue(key, out configured))
             {
                 return configured;
@@ -51,10 +53,22 @@ namespace Cotton.Server.Services
             return configured;
         }
 
-        public async ValueTask InvalidateAsync(Guid userId)
+        // Invalidate while holding the account gate, before other requests can reload the cache.
+        internal void InvalidateEnrollment(Guid userId) => cache.Remove((typeof(UserFactors), userId));
+
+        internal static async Task<User?> LoadCurrentUserAsync(CottonDbContext db, Guid userId, CancellationToken ct)
         {
-            await using IAsyncDisposable load = await _loads.EnterAsync(userId, CancellationToken.None);
-            cache.Remove((typeof(TwoFactorEnrollmentCache), userId));
+            User? tracked = db.Users.Local.FirstOrDefault(user => user.Id == userId);
+            if (tracked is null)
+            {
+                return await db.Users.FindAsync([userId], ct);
+            }
+
+            string passwordHash = tracked.PasswordPhc;
+            await db.Entry(tracked).ReloadAsync(ct);
+            return db.Entry(tracked).State == EntityState.Detached || tracked.PasswordPhc != passwordHash
+                ? null
+                : tracked;
         }
     }
 }

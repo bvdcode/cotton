@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using Cotton.Concurrency;
 using Cotton.Server.Models;
 using EasyExtensions;
 using Microsoft.Extensions.Caching.Memory;
@@ -14,10 +13,6 @@ namespace Cotton.Server.Auth
     public record TotpEnrollment(Guid UserId, string Scope)
     {
         private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
-        private static readonly KeyedAsyncGate<Guid> Operations = new();
-
-        internal static ValueTask<IAsyncDisposable> EnterAsync(Guid userId, CancellationToken ct) =>
-            Operations.EnterAsync(userId, ct);
 
         internal static TotpEnrollment ForSignIn(Guid userId, string attemptId) => new(userId, $"sign-in:{attemptId}");
 

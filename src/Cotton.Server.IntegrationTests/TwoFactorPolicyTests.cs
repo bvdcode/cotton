@@ -380,12 +380,13 @@ namespace Cotton.Server.IntegrationTests
             await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
             IServiceProvider services = scope.ServiceProvider;
             RecentFactorProof proof = services.GetRequiredService<RecentFactorProof>();
+            UserFactors factors = services.GetRequiredService<UserFactors>();
             CancellationToken ct = TestContext.CurrentContext.CancellationToken;
 
             async Task<T> RevokeWhileQueuedAsync<T>(Func<Task<T>> start)
             {
                 Task<T> pending;
-                await using (IAsyncDisposable lease = await TotpEnrollment.EnterAsync(userId, ct))
+                await using (IAsyncDisposable lease = await factors.EnterAsync(userId, ct))
                 {
                     Assert.That(proof.Has(userId, sid), Is.True);
                     pending = start();

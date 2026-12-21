@@ -25,7 +25,7 @@ namespace Cotton.Server.Handlers.Auth.Recovery
         : IRequest<ActionResult>;
 
     public class FinishFactorRecoveryRequestHandler(CottonDbContext db, IMemoryCache cache, IStreamCipher cipher,
-        IDatabaseIntegrityVerifier integrity, TwoFactorEnrollmentCache enrollment, RecentFactorProof proof,
+        IDatabaseIntegrityVerifier integrity, UserFactors factors, RecentFactorProof proof,
         INotificationsProvider notifications,
         SettingsProvider settings, ILogger<FinishFactorRecoveryRequestHandler> logger)
         : IRequestHandler<FinishFactorRecoveryRequest, ActionResult>
@@ -37,7 +37,7 @@ namespace Cotton.Server.Handlers.Auth.Recovery
             {
                 return Expired();
             }
-            await using (IAsyncDisposable lease = await TotpEnrollment.EnterAsync(pending.UserId, ct))
+            await using (IAsyncDisposable lease = await factors.EnterAsync(pending.UserId, ct))
             {
                 if (cache.Get<PendingFactorRecovery>(key) != pending)
                 {
@@ -92,7 +92,7 @@ namespace Cotton.Server.Handlers.Auth.Recovery
 
             proof.Invalidate(user.Id);
             TotpEnrollment.InvalidateAll(cache, user.Id);
-            await enrollment.InvalidateAsync(user.Id);
+            factors.InvalidateEnrollment(user.Id);
             return null;
         }
 

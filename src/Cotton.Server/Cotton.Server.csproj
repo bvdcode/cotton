@@ -20,7 +20,6 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<Compile Include="..\Common\Concurrency\*.cs" Link="Concurrency\%(Filename)%(Extension)" />
 		<None Update="THIRD_PARTY_NOTICES.txt;Licenses\*.txt" CopyToPublishDirectory="PreserveNewest" />
 	</ItemGroup>
 

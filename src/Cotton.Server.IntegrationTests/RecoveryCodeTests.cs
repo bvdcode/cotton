@@ -89,10 +89,11 @@ namespace Cotton.Server.IntegrationTests
             string sid = ReadSessionId(await SignInWithTotpAsync(original));
             await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
             RecentFactorProof proof = scope.ServiceProvider.GetRequiredService<RecentFactorProof>();
+            UserFactors factors = scope.ServiceProvider.GetRequiredService<UserFactors>();
             ReplaceRecoveryCodesRequestHandler handler = ActivatorUtilities.CreateInstance<ReplaceRecoveryCodesRequestHandler>(scope.ServiceProvider);
             CancellationToken ct = TestContext.CurrentContext.CancellationToken;
             Task<ActionResult<string[]>> queued;
-            await using (await TotpEnrollment.EnterAsync(session.User.Id, ct))
+            await using (await factors.EnterAsync(session.User.Id, ct))
             {
                 Assert.That(proof.Has(session.User.Id, sid), Is.True);
                 queued = handler.Handle(new(session.User.Id, sid), ct);

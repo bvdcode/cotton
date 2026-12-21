@@ -28,7 +28,7 @@ namespace Cotton.Server.Auth
             RecentFactorProof proof = services.GetRequiredService<RecentFactorProof>();
             if (!proof.Has(userId, http.User.FindFirst(JwtRegisteredClaimNames.Sid)?.Value))
             {
-                if (!allowFirstEnrollment || await services.GetRequiredService<TwoFactorEnrollmentCache>().IsConfiguredAsync(userId,
+                if (!allowFirstEnrollment || await services.GetRequiredService<UserFactors>().IsConfiguredAsync(userId,
                     services.GetRequiredService<CottonDbContext>(), services.GetRequiredService<IDatabaseIntegrityVerifier>(), http.RequestAborted))
                 {
                     context.Result = ProofRequired();

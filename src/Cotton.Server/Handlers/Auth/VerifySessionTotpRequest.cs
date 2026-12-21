@@ -18,7 +18,7 @@ namespace Cotton.Server.Handlers.Auth
         IPAddress ClientIpAddress, string UserAgent) : IRequest<ActionResult>;
 
     public class VerifySessionTotpRequestHandler(CottonDbContext db, IDatabaseIntegrityVerifier integrity,
-        IMediator mediator, RecentFactorProof proof) : IRequestHandler<VerifySessionTotpRequest, ActionResult>
+        IMediator mediator, RecentFactorProof proof, UserFactors factors) : IRequestHandler<VerifySessionTotpRequest, ActionResult>
     {
         public async Task<ActionResult> Handle(VerifySessionTotpRequest request, CancellationToken ct)
         {
@@ -27,8 +27,8 @@ namespace Cotton.Server.Handlers.Auth
                 return RequireFactorProofAttribute.ProofRequired();
             }
 
-            await using IAsyncDisposable lease = await TotpEnrollment.EnterAsync(request.UserId, ct);
-            User? user = await FactorEnrollmentUser.ReadAsync(db, request.UserId, ct);
+            await using IAsyncDisposable lease = await factors.EnterAsync(request.UserId, ct);
+            User? user = await UserFactors.LoadCurrentUserAsync(db, request.UserId, ct);
             if (user is null || !user.IsTotpEnabled)
             {
                 return FactorEnrollmentConflict.FactorsChanged();
