@@ -282,18 +282,45 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
-        public async Task SignIn_LastPasskeyRemoved_RefreshesOptionsWithoutLosingAttempt()
+        public async Task SignIn_UnknownPasskeyKeepsEnrolledKeyAvailable()
         {
             await BeginAdminFactorAsync();
             using HttpResponseMessage registration = await RegisterKeyAsync();
             registration.EnsureSuccessStatusCode();
-            AuthSessionResponseDto owner = (await registration.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!;
             await BeginSeparateSignInAsync();
             HttpClient client = _client!;
+            using HttpResponseMessage start = await client.PostAsync(Factor + "/passkey/options", null);
+            start.EnsureSuccessStatusCode();
+            PasskeyAssertionOptionsResponseDto options = (await start.Content.ReadFromJsonAsync<PasskeyAssertionOptionsResponseDto>())!;
+            using PasskeyTestAuthenticator unknown = new();
+            using HttpResponseMessage response = await client.PostAsJsonAsync(Factor + "/passkey/verify",
+                new FinishPasskeyAssertionRequestDto { RequestId = options.RequestId, Credential = unknown.Assert(options.Options, null) });
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            SignInFactorsDto current = (await client.GetFromJsonAsync<SignInFactorsDto>(Factor))!;
+            Assert.That(current.HasPasskey, Is.True);
+        }
+
+        [Test]
+        public async Task SignIn_LastPasskeyRemoved_RefreshesOptionsWithoutLosingAttempt()
+        {
+            await BeginAdminFactorAsync();
+            using PasskeyTestAuthenticator authenticator = new();
+            using HttpRequestMessage register = await PrepareKeyRegistrationAsync(authenticator);
+            HttpClient client = _client!;
+            using HttpResponseMessage registration = await client.SendAsync(register);
+            registration.EnsureSuccessStatusCode();
+            AuthSessionResponseDto owner = (await registration.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!;
+            await BeginSeparateSignInAsync();
             using HttpResponseMessage before = await client.PostAsync(Factor + "/passkey/options", null);
             before.EnsureSuccessStatusCode();
             PasskeyAssertionOptionsResponseDto options = (await before.Content.ReadFromJsonAsync<PasskeyAssertionOptionsResponseDto>())!;
             Assert.That(options.Options.GetProperty("allowCredentials").GetArrayLength(), Is.EqualTo(1));
+            FinishPasskeyAssertionRequestDto assertion = new()
+            {
+                RequestId = options.RequestId,
+                Credential = authenticator.Assert(options.Options, null),
+            };
 
             UseSession(owner);
             Guid keyId = await DbContext.UserPasskeyCredentials.Select(key => key.Id).SingleAsync();
@@ -304,6 +331,9 @@ namespace Cotton.Server.IntegrationTests
             using HttpResponseMessage conflict = await client.PostAsync(Factor + "/passkey/options", null);
             Assert.That(conflict.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
             Assert.That(await conflict.Content.ReadAsStringAsync(), Does.Contain("sign_in_factors_changed"));
+            using HttpResponseMessage verify = await client.PostAsJsonAsync(Factor + "/passkey/verify", assertion);
+            Assert.That(verify.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(await verify.Content.ReadAsStringAsync(), Does.Contain("sign_in_factors_changed"));
             SignInFactorsDto current = (await client.GetFromJsonAsync<SignInFactorsDto>(Factor))!;
             Assert.That(current.HasPasskey, Is.False);
             using HttpResponseMessage setup = await client.PostAsync(Factor + "/totp/setup", null);
@@ -540,6 +570,11 @@ namespace Cotton.Server.IntegrationTests
         private async Task<HttpRequestMessage> PrepareKeyRegistrationAsync()
         {
             using PasskeyTestAuthenticator authenticator = new();
+            return await PrepareKeyRegistrationAsync(authenticator);
+        }
+
+        private async Task<HttpRequestMessage> PrepareKeyRegistrationAsync(PasskeyTestAuthenticator authenticator)
+        {
             using HttpResponseMessage options = await _client!.PostAsync(Factor + "/passkey/setup", null);
             options.EnsureSuccessStatusCode();
             PasskeyRegistrationOptionsResponseDto start = (await options.Content.ReadFromJsonAsync<PasskeyRegistrationOptionsResponseDto>())!;
