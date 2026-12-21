@@ -3,6 +3,7 @@
 
 using Cotton.Previews;
 using Mediana.Core.Memory;
+using Mediana.IO;
 using System.Globalization;
 
 namespace Cotton.Server.Services.FileMetadata
@@ -41,8 +42,8 @@ namespace Cotton.Server.Services.FileMetadata
                 timeout.CancelAfter(TimeSpan.FromSeconds(30));
                 metadata = await MediaMetadataReader.ReadAsync(stream, timeout.Token);
             }
-            catch (Exception ex) when (ex is NotSupportedException or InvalidDataException or EndOfStreamException
-                or MediaMetadataLimitExceededException or MediaMemoryLimitException)
+            catch (Exception ex) when (MediaReadErrors.Classify(ex) is MediaReadErrorKind.InvalidData or MediaReadErrorKind.Unsupported
+                || ex is MediaMetadataLimitExceededException or MediaMemoryLimitException)
             {
                 _logger.LogDebug("The media metadata reader rejected the input ({ErrorType}).", ex.GetType().Name);
                 throw new FileMetadataUnavailableException(ex.Message, ex);

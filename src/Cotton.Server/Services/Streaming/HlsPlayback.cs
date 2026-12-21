@@ -3,6 +3,7 @@
 
 using Mediana;
 using Mediana.Core.Memory;
+using Mediana.IO;
 
 namespace Cotton.Server.Services.Streaming
 {
@@ -16,7 +17,8 @@ namespace Cotton.Server.Services.Streaming
         private readonly HlsSegmentCache _cache = new(cacheOptions, loggerFactory.CreateLogger<HlsSegmentCache>());
 
         public static bool IsUnsupportedMedia(Exception exception) =>
-            exception is InvalidDataException or NotSupportedException or MediaMemoryLimitException;
+            MediaReadErrors.Classify(exception) is MediaReadErrorKind.InvalidData or MediaReadErrorKind.Unsupported
+            || exception is MediaMemoryLimitException;
 
         public async Task<HlsVideoPlan> GetPlanAsync(HlsSource source, CancellationToken ct)
         {

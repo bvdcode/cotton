@@ -19,10 +19,7 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(file.PreviewHashEncryptedHex, Is.Null.Or.Empty);
             Assert.That(file.RequiresVideoTranscoding, Is.True);
 
-            using HttpResponseMessage issued = await _client!.PostAsync($"/api/v1/files/{file.Id}/download-token", null);
-            issued.EnsureSuccessStatusCode();
-            string link = (await issued.Content.ReadAsStringAsync()).Trim('"');
-            string master = await _client.GetStringAsync(link.Replace("/download?", "/hls/master.m3u8?", StringComparison.Ordinal));
+            string master = await _client!.GetStringAsync(await GetMasterUrlAsync(file.Id));
             string playlist = await _client.GetStringAsync(FirstMediaUrl(master));
             using MemoryStream segment = new(await _client.GetByteArrayAsync(FirstMediaUrl(playlist)));
             VisualExportResult frame = await MediaFile.ExtractFrameAsync(segment, Stream.Null);
@@ -39,6 +36,32 @@ namespace Cotton.Server.IntegrationTests
 
             static string FirstMediaUrl(string text) =>
                 text.Split('\n').First(line => line.StartsWith("/api/", StringComparison.Ordinal));
+        }
+
+        [TestCase(4)]
+        [TestCase(5)]
+        public async Task TruncatedMatroska_RejectsPlaybackAndRecordsMetadataError(int length)
+        {
+            Pipeline.SetBearer(await Pipeline.LoginAsync());
+            NodeDto root = await Pipeline.GetRootNodeAsync();
+            byte[] content = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-avc-aac.mkv"));
+            NodeFileManifestDto file = await Pipeline.UploadAndCreateFileAsync(root.Id, "truncated.mkv", "video/x-matroska", content[..length]);
+
+            using HttpResponseMessage response = await _client!.GetAsync(await GetMasterUrlAsync(file.Id));
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+            await Pipeline.ExecuteExtractFileMetadataJobAsync();
+            Dictionary<string, string> metadata = (await Pipeline.GetFileManifestMetadataStateAsync(file.Id)).Metadata!;
+            Assert.That(FileContentMetadataDictionary.HasCurrentVersion(metadata), Is.True);
+            Assert.That(metadata, Does.ContainKey(FileContentMetadataKeys.ExtractionError));
+        }
+
+        private async Task<string> GetMasterUrlAsync(Guid fileId)
+        {
+            using HttpResponseMessage issued = await _client!.PostAsync($"/api/v1/files/{fileId}/download-token", null);
+            issued.EnsureSuccessStatusCode();
+            string link = (await issued.Content.ReadAsStringAsync()).Trim('"');
+            return link.Replace("/download?", "/hls/master.m3u8?", StringComparison.Ordinal);
         }
 
         [Test]

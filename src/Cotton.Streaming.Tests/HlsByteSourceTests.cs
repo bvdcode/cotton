@@ -10,6 +10,24 @@ namespace Cotton.Streaming.Tests
     public class HlsByteSourceTests
     {
         [Test]
+        public async Task InputFailure_WithInvalidDataException_DoesNotRejectTheVideo()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-avc-aac.mkv");
+            using HlsPlayback playback = new(1, 1, new(), NullLoggerFactory.Instance);
+            CancellationToken ct = TestContext.CurrentContext.CancellationToken;
+            InvalidDataException failure = new("Storage read failed.");
+            HlsSource source = new(Guid.NewGuid(), () => new FailingReadStream(failure), null);
+
+            InvalidDataException? error = await Assert.ThrowsAsync<InvalidDataException>(() => playback.GetPlanAsync(source, ct));
+            Assert.That(error, Is.SameAs(failure));
+            Assert.That(HlsPlayback.IsUnsupportedMedia(failure), Is.False);
+
+            HlsSource restored = source with { OpenRead = () => File.OpenRead(path) };
+            HlsVideoPlan plan = await playback.GetPlanAsync(restored, ct);
+            Assert.That(plan.SegmentCount, Is.Positive);
+        }
+
+        [Test]
         public async Task Playback_ReusesReadAheadAcrossRequestsWithoutSynchronousReads()
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-avc-aac.mkv");
