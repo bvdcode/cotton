@@ -87,6 +87,34 @@ namespace Cotton.Server.IntegrationTests
             });
         }
 
+        [TestCase("numbers.mp4", "video/mp4", "mov,mp4,m4a,3gp,3g2,mj2", "mp4", "media.track", "7")]
+        [TestCase("info.wav", "audio/wav", "wav", "wave", "media.title", "Sample")]
+        public async Task Job_ReextractsLegacyFfprobeFormatNames(
+            string name, string contentType, string legacyFormat, string currentFormat, string metadataKey, string expectedValue)
+        {
+            Pipeline.SetBearer(await Pipeline.LoginAsync());
+            NodeDto root = await Pipeline.GetRootNodeAsync();
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+            NodeFileManifestDto file = await Pipeline.UploadAndCreateFileAsync(root.Id, name, contentType, bytes);
+            await Pipeline.UpdateFileManifestAsync(file.Id, manifest => manifest.Metadata = new()
+            {
+                [FileContentMetadataKeys.ExtractionVersion] = FileContentMetadataKeys.PreviousExtractionVersion,
+                [MediaMetadataReader.FormatNameKey] = legacyFormat,
+                ["custom.label"] = "Keep",
+            });
+
+            await Pipeline.ExecuteExtractFileMetadataJobAsync();
+
+            Dictionary<string, string> metadata = (await Pipeline.GetFileManifestMetadataStateAsync(file.Id)).Metadata!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(metadata[FileContentMetadataKeys.ExtractionVersion], Is.EqualTo(FileContentMetadataKeys.CurrentExtractionVersion));
+                Assert.That(metadata[MediaMetadataReader.FormatNameKey], Is.EqualTo(currentFormat));
+                Assert.That(metadata[metadataKey], Is.EqualTo(expectedValue));
+                Assert.That(metadata["custom.label"], Is.EqualTo("Keep"));
+            });
+        }
+
         [TestCase(true, false)]
         [TestCase(true, true)]
         [TestCase(false, false)]

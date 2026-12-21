@@ -334,7 +334,7 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
-        public async Task PasswordReset_UnlocksEnrolledFactorAndInvalidatesPendingRecovery()
+        public async Task PasswordReset_ClearsEnrolledFactorAndInvalidatesPendingRecovery()
         {
             AuthSessionResponseDto session = await LoginAsync("alice", "oldpassword");
             _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
@@ -368,14 +368,22 @@ namespace Cotton.Server.IntegrationTests
                 new { token = resetToken, newPassword = "ReplacementPass_234" });
             reset.EnsureSuccessStatusCode();
             Assert.That(await GetTotpFailedAttemptsAsync("alice"), Is.Zero);
+            await using (AsyncServiceScope scope = _customFactory.Services.CreateAsyncScope())
+            {
+                CottonDbContext db = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
+                User alice = await db.Users.SingleAsync(user => user.Username == "alice");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(alice.IsTotpEnabled, Is.False);
+                    Assert.That(alice.TotpSecretEncrypted, Is.Null);
+                    Assert.That(alice.TotpEnabledAt, Is.Null);
+                });
+            }
             string newOtp = new Totp(Base32Encoding.ToBytes(setup.Setup.SecretBase32)).ComputeTotp();
             using HttpResponseMessage outdated = await FinishAsync(setup.Ticket, newOtp);
             Assert.That(outdated.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
             using HttpResponseMessage weak = await PostLoginAsync("alice", "ReplacementPass_234", "8.8.8.8");
-            Assert.That(weak.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
-            using HttpResponseMessage strong = await _client.PostAsJsonAsync(Login,
-                new { username = "alice", password = "ReplacementPass_234", twoFactorCode = original.ComputeTotp() });
-            strong.EnsureSuccessStatusCode();
+            weak.EnsureSuccessStatusCode();
             using HttpResponseMessage usable = await BeginAsync(codes[0], "ReplacementPass_234");
             usable.EnsureSuccessStatusCode();
         }

@@ -3,11 +3,13 @@
 
 using Cotton.Database;
 using Cotton.Database.Models;
+using Cotton.Server.Auth;
 using Cotton.Server.Services;
 using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions.AspNetCore.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Caching.Memory;
 using Npgsql;
 using Npgsql.EntityFrameworkCore.PostgreSQL;
 using System.Data;
@@ -15,7 +17,8 @@ using System.Data;
 namespace Cotton.Server.Handlers.Users
 {
     internal class PasswordChangeTransaction(CottonDbContext db, RefreshTokenRevocationService revocations,
-        IDatabaseIntegrityVerifier integrity) : NpgsqlRetryingExecutionStrategy(db)
+        IDatabaseIntegrityVerifier integrity, UserFactors factors, RecentFactorProof proofs, IMemoryCache cache)
+        : NpgsqlRetryingExecutionStrategy(db)
     {
         protected override bool ShouldRetryOn(Exception? exception) =>
             exception?.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure };
@@ -38,9 +41,18 @@ namespace Cotton.Server.Handlers.Users
                 {
                     user.PasswordResetToken = null;
                     user.PasswordResetTokenSentAt = null;
+                    user.IsTotpEnabled = false;
+                    user.TotpSecretEncrypted = null;
+                    user.TotpEnabledAt = null;
                     user.TotpFailedAttempts = 0;
                 }
                 await db.SaveChangesAsync(cancellationToken);
+                if (reset)
+                {
+                    factors.InvalidateEnrollment(user.Id);
+                    proofs.Invalidate(user.Id);
+                    TotpEnrollment.InvalidateAll(cache, user.Id);
+                }
                 RefreshTokenRevocationResult result = await revocations.RevokeUserSessionsAsync(user.Id, DateTime.UtcNow, cancellationToken);
                 await tx.CommitAsync(cancellationToken);
                 return result;

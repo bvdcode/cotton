@@ -13,6 +13,7 @@ using EasyExtensions.Abstractions;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Cotton.Server.Handlers.Users
 {
@@ -30,6 +31,9 @@ namespace Cotton.Server.Handlers.Users
         IPasswordHashService _hasher,
         RefreshTokenRevocationService _refreshTokenRevocations,
         IDatabaseIntegrityVerifier _integrity,
+        UserFactors _factors,
+        RecentFactorProof _proofs,
+        IMemoryCache _cache,
         SessionRevocationNotifier _sessionRevocationNotifier,
         INotificationsProvider _notifications,
         SettingsProvider _settings,
@@ -55,7 +59,8 @@ namespace Cotton.Server.Handlers.Users
                 throw new BadRequestException<User>("Old password is incorrect");
             }
 
-            PasswordChangeTransaction transaction = new(_dbContext, _refreshTokenRevocations, _integrity);
+            PasswordChangeTransaction transaction = new(
+                _dbContext, _refreshTokenRevocations, _integrity, _factors, _proofs, _cache);
             RefreshTokenRevocationResult revocation = await transaction.ApplyAsync(
                 user, _hasher.Hash(request.NewPassword), reset: false, cancellationToken);
 
