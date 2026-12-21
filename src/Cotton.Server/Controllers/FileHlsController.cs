@@ -220,6 +220,11 @@ namespace Cotton.Server.Controllers
                 _logger.LogWarning(ex, "Could not plan HLS segments for node file {NodeFileId}", nodeFile.Id);
                 return null;
             }
+            catch (TimeoutException ex)
+            {
+                _logger.LogWarning(ex, "HLS planning timed out for node file {NodeFileId}", nodeFile.Id);
+                return null;
+            }
         }
 
         private static IActionResult UnsupportedVideo() =>

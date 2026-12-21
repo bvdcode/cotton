@@ -10,6 +10,8 @@ namespace Cotton.Server.Services.Streaming
     internal class HlsPlayback(int maxConcurrentTranscodes, int maxConcurrentProbes,
         HlsSegmentCacheOptions cacheOptions, ILoggerFactory loggerFactory) : IDisposable
     {
+        private static readonly TimeSpan PlanPreparationTimeout = TimeSpan.FromSeconds(60);
+
         public const string PlaylistContentType = "application/vnd.apple.mpegurl";
         public const string SegmentContentType = "video/mp2t";
 
@@ -28,17 +30,26 @@ namespace Cotton.Server.Services.Streaming
                 return plan;
             }
 
-            await using IAsyncDisposable manifestLease = await _coordinator.EnterManifestAsync(source.Id, ct);
-            if (_cache.TryGetPlan(key, out plan))
+            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(PlanPreparationTimeout);
+            try
             {
+                await using IAsyncDisposable manifestLease = await _coordinator.EnterManifestAsync(source.Id, timeout.Token);
+                if (_cache.TryGetPlan(key, out plan))
+                {
+                    return plan;
+                }
+
+                await using IAsyncDisposable probeLease = await _coordinator.EnterProbeAsync(timeout.Token);
+                plan = await WithSessionAsync(source, HlsRenditionProfile.Automatic, requiresInput: false,
+                    session => ValueTask.FromResult(new HlsVideoPlan(session.Plan, source.Dimensions, timeout.Token)), timeout.Token);
+                _cache.SetPlan(key, plan);
                 return plan;
             }
-
-            await using IAsyncDisposable probeLease = await _coordinator.EnterProbeAsync(ct);
-            plan = await WithSessionAsync(source, HlsRenditionProfile.Automatic, requiresInput: false,
-                session => ValueTask.FromResult(new HlsVideoPlan(session.Plan, source.Dimensions, ct)), ct);
-            _cache.SetPlan(key, plan);
-            return plan;
+            catch (OperationCanceledException ex) when (!ct.IsCancellationRequested && timeout.IsCancellationRequested)
+            {
+                throw new TimeoutException("HLS video planning timed out.", ex);
+            }
         }
 
         public async Task<byte[]> GetSegmentAsync(HlsSource source, HlsVideoPlan plan,
