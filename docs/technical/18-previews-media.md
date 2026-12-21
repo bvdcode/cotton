@@ -95,8 +95,8 @@ Files natively supported by the browser are streamed directly. For other eligibl
 2. Verify token, file graph, node state, and media eligibility.
 3. Open the seekable storage stream with Mediana.Auto under the probe concurrency limit.
 4. Offer Original when Mediana can copy the video into MPEG-TS. Audio is handled independently, so an incompatible soundtrack can be converted to AAC without re-encoding the picture.
-5. When video encoding is required, offer the browser-compatible quality profiles. Mediana creates the selected VOD playlist and writes each requested segment under the transcode concurrency limit.
-6. Cache completed segments and detached sessions by immutable file and rendition. Cotton closes the storage stream after each operation and builds playback URLs with the current request's credentials.
+5. When video encoding is required, offer the browser-compatible quality profiles. They share a segment schedule and use separate encoder settings. Mediana writes each requested segment under the transcode concurrency limit.
+6. Cache the media playlist without request credentials, as well as completed segments and detached sessions. Cotton closes the storage stream after each operation and fills each playlist with URLs for the current request.
 
 HLS does not require a longer or separate secret. It uses the same download-token authority as the file it represents. Compact-token lookup protection applies before resolution on playlist, probe, and segment routes.
 

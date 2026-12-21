@@ -16,8 +16,7 @@ namespace Cotton.Streaming.Tests
             using HlsPlayback playback = new(1, 1, new(), NullLoggerFactory.Instance);
             HlsSource source = new(Guid.NewGuid(), () => File.OpenRead(path), null);
             HlsVideoPlan plan = await playback.GetPlanAsync(source, ct);
-            string manifest = await playback.GetPlaylistAsync(source, plan.ResolveRendition("original")!,
-                i => $"/api/v1/files/abc/hls/seg-{i}.ts?token=T", ct);
+            string manifest = plan.BuildMediaPlaylist(i => $"/api/v1/files/abc/hls/seg-{i}.ts?token=T");
 
             string[] lines = manifest.Split('\n');
             List<double> extinfDurations = new List<double>();

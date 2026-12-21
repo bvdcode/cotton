@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using Cotton.Media;
 using Mediana;
 using Mediana.Containers;
+using Mediana.Containers.Avi;
 using Mediana.Containers.Matroska;
 using Mediana.Core;
 using Mediana.Core.Memory;
@@ -22,7 +22,7 @@ namespace Cotton.Streaming.Tests
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
             await using RandomAccessStreamByteSource source = new(File.OpenRead(path));
             MediaBufferAllocator allocator = new(HlsRenditionProfile.SegmentSizeLimit);
-            IContainerReaderFactory factory = await MediaDecoderRegistry.IdentifyContainerAsync(source, token);
+            MatroskaReaderFactory factory = new();
             await using IContainerReader input = await factory.OpenAsync(source, allocator, token);
             IIndexedPacketTimingReader container = (IIndexedPacketTimingReader)input;
             HlsVodOptions options = new() { VideoMode = HlsTrackMode.Copy };
@@ -93,7 +93,12 @@ namespace Cotton.Streaming.Tests
             CancellationToken token = TestContext.CurrentContext.CancellationToken;
             await using RandomAccessStreamByteSource source = new(File.OpenRead(path));
             MediaBufferAllocator allocator = new(HlsRenditionProfile.SegmentSizeLimit);
-            IContainerReaderFactory factory = await MediaDecoderRegistry.IdentifyContainerAsync(source, token);
+            IContainerReaderFactory factory = Path.GetExtension(filename) switch
+            {
+                ".avi" => new AviReaderFactory(new() { ValidationMode = MediaValidationMode.Compatible }),
+                ".mkv" => new MatroskaReaderFactory(),
+                _ => throw new ArgumentException("Unsupported fixture container.", nameof(filename)),
+            };
             await using IContainerReader input = await factory.OpenAsync(source, allocator, token);
             IIndexedPacketTimingReader container = (IIndexedPacketTimingReader)input;
             int video = container.Streams.Single(track => track.Kind == MediaKind.Video).StreamIndex;

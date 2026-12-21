@@ -19,13 +19,10 @@ namespace Cotton.Server.Handlers.Files
     internal class GetHlsVideoPlanQueryHandler(
         IStoragePipeline storage, HlsPlayback playback)
         : IRequestHandler<GetHlsVideoPlanQuery, HlsVideoPlan>,
-          IRequestHandler<GetHlsPlaylistQuery, string>, IRequestHandler<GetHlsSegmentQuery, byte[]>
+          IRequestHandler<GetHlsSegmentQuery, byte[]>
     {
         public Task<HlsVideoPlan> Handle(GetHlsVideoPlanQuery request, CancellationToken ct) =>
             playback.GetPlanAsync(Source(request.NodeFile.FileManifest), ct);
-
-        public Task<string> Handle(GetHlsPlaylistQuery request, CancellationToken ct) =>
-            playback.GetPlaylistAsync(Source(request.NodeFile.FileManifest), request.Rendition, request.SegmentUrl, ct);
 
         public Task<byte[]> Handle(GetHlsSegmentQuery request, CancellationToken ct) =>
             playback.GetSegmentAsync(Source(request.NodeFile.FileManifest), request.Plan, request.Rendition, request.SegmentIndex, ct);

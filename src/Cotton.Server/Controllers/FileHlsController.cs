@@ -71,19 +71,8 @@ namespace Cotton.Server.Controllers
             }
 
             string credentialQuery = GetPlaybackQuery(lookup, credentials);
-            string manifest;
-            try
-            {
-                manifest = await _mediator.Send(new GetHlsPlaylistQuery(lookup.NodeFile!, rendition,
-                    index => Routes.V1.Files + $"/{nodeFileId}/hls/seg-{index}.ts?{credentialQuery}&quality={rendition.Quality}"),
-                    HttpContext.RequestAborted);
-            }
-            catch (Exception ex) when (HlsPlayback.IsUnsupportedMedia(ex))
-            {
-                _logger.LogWarning(ex, "Could not prepare HLS playlist for node file {NodeFileId}", nodeFileId);
-                return UnsupportedVideo();
-            }
-
+            string manifest = plan.BuildMediaPlaylist(
+                index => Routes.V1.Files + $"/{nodeFileId}/hls/seg-{index}.ts?{credentialQuery}&quality={rendition.Quality}");
             Response.Headers.CacheControl = "private, no-store, no-transform";
             return await CompletePlaybackAsync(lookup, Content(manifest, HlsPlayback.PlaylistContentType, System.Text.Encoding.UTF8));
         }

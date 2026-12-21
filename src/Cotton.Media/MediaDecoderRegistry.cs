@@ -14,7 +14,6 @@ using Mediana.Containers.Mp4;
 using Mediana.Containers.Ogg;
 using Mediana.Containers.Wave;
 using Mediana.Core;
-using Mediana.IO;
 
 namespace Cotton.Media
 {
@@ -29,19 +28,6 @@ namespace Cotton.Media
             new WaveReaderFactory(), new AiffReaderFactory(), new Mp3ReaderFactory(),
             new FlacReaderFactory(), new AdtsReaderFactory(), new Ac3ReaderFactory(),
         ];
-
-        public static async ValueTask<IContainerReaderFactory> IdentifyContainerAsync(IRandomAccessByteSource source, CancellationToken cancellationToken)
-        {
-            int maximum = Containers.Max(factory => factory.ProbeLength);
-            byte[] prefix = new byte[(int)Math.Min(maximum, source.Length ?? maximum)];
-            await source.ReadExactlyAtAsync(0, prefix, cancellationToken);
-            IContainerReaderFactory[] matches = Containers.Where(candidate => candidate.CanRead(prefix)).ToArray();
-            if (matches.Length != 1)
-            {
-                throw new NotSupportedException("HLS requires one matching container reader.");
-            }
-            return matches[0];
-        }
 
         public static MediaEngineBuilder CreateBuilder()
         {

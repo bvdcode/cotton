@@ -65,7 +65,7 @@ namespace Cotton.Server.Services.Streaming
             _cache.Set(key, plan, new MemoryCacheEntryOptions
             {
                 AbsoluteExpirationRelativeToNow = VideoPlanLifetime,
-                Size = 256L,
+                Size = plan.SizeBytes,
             });
         }
 

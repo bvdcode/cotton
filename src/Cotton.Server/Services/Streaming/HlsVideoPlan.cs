@@ -9,6 +9,7 @@ namespace Cotton.Server.Services.Streaming
 {
     internal class HlsVideoPlan(HlsVodSchedule schedule, (int Width, int Height)? dimensions, CancellationToken ct)
     {
+        private const string SegmentPlaceholder = "segment.ts";
         private static readonly HlsRenditionPlan Source = new(HlsRendition.Source, "Source", 12_000_000);
         private static readonly HlsRenditionPlan[] Profiles =
         [
@@ -18,7 +19,9 @@ namespace Cotton.Server.Services.Streaming
         ];
 
         private readonly bool _independent = schedule is HlsVodPlan { IndependentSegments: true };
+        private readonly string _mediaPlaylist = schedule.CreateMediaPlaylist(static _ => SegmentPlaceholder);
         public int SegmentCount { get; } = schedule.SegmentCount;
+        internal long SizeBytes => 256L + (long)_mediaPlaylist.Length * sizeof(char);
         internal IReadOnlyList<HlsRenditionPlan> Renditions { get; } = SelectRenditions(schedule, dimensions, ct);
 
         private static HlsRenditionPlan[] SelectRenditions(HlsVodSchedule schedule,
@@ -50,6 +53,23 @@ namespace Cotton.Server.Services.Streaming
                 }
                 result.Append(",NAME=\"").Append(rendition.Name).Append("\"\n");
                 result.Append(playlistUrl(rendition.Quality)).Append('\n');
+            }
+            return result.ToString();
+        }
+
+        // Encoded profiles change the output geometry and quality without changing the segment windows.
+        public string BuildMediaPlaylist(Func<int, string> segmentUrl)
+        {
+            StringBuilder result = new(_mediaPlaylist.Length);
+            int index = 0;
+            foreach (Range part in _mediaPlaylist.AsSpan().Split("\n" + SegmentPlaceholder + "\n"))
+            {
+                if (index > 0)
+                {
+                    result.Append('\n').Append(segmentUrl(index - 1)).Append('\n');
+                }
+                result.Append(_mediaPlaylist.AsSpan()[part]);
+                index++;
             }
             return result.ToString();
         }

@@ -41,15 +41,6 @@ namespace Cotton.Server.Services.Streaming
             return plan;
         }
 
-        public async Task<string> GetPlaylistAsync(HlsSource source, HlsRenditionPlan rendition,
-            Func<int, string> segmentUrl, CancellationToken ct)
-        {
-            await using IAsyncDisposable manifestLease = await _coordinator.EnterManifestAsync(source.Id, ct);
-            await using IAsyncDisposable probeLease = await _coordinator.EnterProbeAsync(ct);
-            return await WithSessionAsync(source, rendition.Options, requiresInput: false,
-                session => ValueTask.FromResult(session.CreateMediaPlaylist(segmentUrl)), ct);
-        }
-
         public async Task<byte[]> GetSegmentAsync(HlsSource source, HlsVideoPlan plan,
             HlsRenditionPlan rendition, int segmentIndex, CancellationToken ct)
         {
