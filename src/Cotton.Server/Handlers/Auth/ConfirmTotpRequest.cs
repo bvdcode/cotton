@@ -27,7 +27,9 @@ namespace Cotton.Server.Handlers.Auth
         TotpEnrollment Enrollment,
         string? TwoFactorCode,
         IPAddress ClientIpAddress,
-        string UserAgent, bool FirstFactorOnly = false) : IRequest<TotpOperationResult>;
+        string UserAgent,
+        bool FirstFactorOnly = false,
+        string? SessionId = null) : IRequest<TotpOperationResult>;
 
     public class ConfirmTotpRequestHandler(
         CottonDbContext _dbContext,
@@ -38,6 +40,7 @@ namespace Cotton.Server.Handlers.Auth
         IGeoLookupService _geoLookup,
         SettingsProvider _settings,
         TwoFactorEnrollmentCache _enrollment,
+        RecentFactorProof _proof,
         ILogger<ConfirmTotpRequestHandler> _logger) : IRequestHandler<ConfirmTotpRequest, TotpOperationResult>
     {
         public async Task<TotpOperationResult> Handle(
@@ -63,6 +66,11 @@ namespace Cotton.Server.Handlers.Auth
         private async Task<TotpOperationResult> CompleteEnrollmentAsync(ConfirmTotpRequest request, CancellationToken ct)
         {
             await using IAsyncDisposable lease = await TotpEnrollment.EnterAsync(request.Enrollment.UserId, ct);
+            if (!request.FirstFactorOnly && !_proof.Has(request.Enrollment.UserId, request.SessionId))
+            {
+                return new TotpOperationResult(TotpOperationStatus.RecentFactorRequired);
+            }
+
             TotpSetup? setup = request.Enrollment.Read(_cache);
             if (setup is null)
             {

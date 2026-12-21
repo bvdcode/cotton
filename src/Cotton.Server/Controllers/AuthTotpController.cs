@@ -51,7 +51,8 @@ namespace Cotton.Server.Controllers
                 request.TwoFactorCode,
                 Request.GetTrustedClientIPAddress(),
                 Request.Headers.UserAgent.ToString(),
-                FirstFactorOnly: RequireFactorProofAttribute.IsFirstEnrollment(HttpContext));
+                FirstFactorOnly: RequireFactorProofAttribute.IsFirstEnrollment(HttpContext),
+                SessionId: User.FindFirst(JwtRegisteredClaimNames.Sid)?.Value);
             TotpOperationResult result = await _mediator.Send(command, cancellationToken);
             if (result.Status == TotpOperationStatus.Conflict)
             {

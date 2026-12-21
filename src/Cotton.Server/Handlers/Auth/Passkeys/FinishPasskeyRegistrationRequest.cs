@@ -26,7 +26,11 @@ using EasyExtensions.Mediator.Contracts;
 
 namespace Cotton.Server.Handlers.Auth.Passkeys
 {
-    public record FinishPasskeyRegistrationRequest(Guid UserId, FinishPasskeyRegistrationRequestDto Credential, bool FirstFactorOnly = false) : IRequest<ActionResult<PasskeyCredentialDto>>;
+    public record FinishPasskeyRegistrationRequest(
+        Guid UserId,
+        FinishPasskeyRegistrationRequestDto Credential,
+        bool FirstFactorOnly = false,
+        string? SessionId = null) : IRequest<ActionResult<PasskeyCredentialDto>>;
 
     public class FinishPasskeyRegistrationRequestHandler(
         CottonDbContext _dbContext,
@@ -34,6 +38,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
         IPasskeyServerFactory _factory,
         SettingsProvider _settings,
         TwoFactorEnrollmentCache _enrollment,
+        RecentFactorProof _proof,
         INotificationsProvider _notifications,
         IDatabaseIntegrityVerifier _integrity,
         ILogger<FinishPasskeyRegistrationRequestHandler> _logger)
@@ -88,6 +93,12 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
             string[]? codes;
             try
             {
+                await using IAsyncDisposable lease = await TotpEnrollment.EnterAsync(userId, ct);
+                if (!command.FirstFactorOnly && !_proof.Has(userId, command.SessionId))
+                {
+                    return RequireFactorProofAttribute.ProofRequired();
+                }
+
                 await using IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
                 User user = await FactorEnrollmentUser.ReadAsync(_dbContext, userId, ct)
                     ?? throw new SignInFactorExpiredException();
@@ -102,6 +113,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
                 await _dbContext.UserPasskeyCredentials.AddAsync(credential, ct);
                 await _dbContext.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
+                await _enrollment.InvalidateAsync(userId);
             }
             catch (Exception ex) when (FactorEnrollmentConflict.IsConcurrentUpdate(ex))
             {
@@ -109,7 +121,6 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
                 return FactorEnrollmentConflict.FactorsChanged();
             }
 
-            await _enrollment.InvalidateAsync(userId);
             await _notifications.SendSecurityEmailAsync(
                 _settings,
                 _logger,

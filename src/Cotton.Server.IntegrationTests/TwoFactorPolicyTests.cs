@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Server.Auth;
+using Cotton.Server.Handlers.Auth;
 using Cotton.Server.Handlers.Auth.Passkeys;
 using Cotton.Server.Models;
 using Cotton.Server.Models.Results;
@@ -362,6 +363,66 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(await confirm.Content.ReadAsStringAsync(), Does.Contain("sign_in_factors_changed"));
             Assert.That(await DbContext.UserRecoveryCodes.AnyAsync(), Is.False);
             await EnrollAdminAsync();
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task AdditionalEnrollment_RejectsProofRevokedWhileWaiting(bool passkey)
+        {
+            await BeginAdminFactorAsync();
+            using HttpResponseMessage registration = await RegisterKeyAsync();
+            registration.EnsureSuccessStatusCode();
+            AuthSessionResponseDto owner = (await registration.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!;
+            UseSession(owner);
+            Guid userId = owner.User.Id;
+            string sid = ReadSessionId(owner.AccessToken);
+            await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
+            IServiceProvider services = scope.ServiceProvider;
+            RecentFactorProof proof = services.GetRequiredService<RecentFactorProof>();
+            CancellationToken ct = TestContext.CurrentContext.CancellationToken;
+
+            async Task<T> RevokeWhileQueuedAsync<T>(Func<Task<T>> start)
+            {
+                Task<T> pending;
+                await using (IAsyncDisposable lease = await TotpEnrollment.EnterAsync(userId, ct))
+                {
+                    Assert.That(proof.Has(userId, sid), Is.True);
+                    pending = start();
+                    Assert.That(pending.IsCompleted, Is.False);
+                    proof.Invalidate(userId);
+                }
+                return await pending;
+            }
+
+            if (passkey)
+            {
+                using HttpResponseMessage options = await _client!.PostAsJsonAsync(Auth + "passkeys/registration/options", new { label = "Second" });
+                options.EnsureSuccessStatusCode();
+                PasskeyRegistrationOptionsResponseDto start = (await options.Content.ReadFromJsonAsync<PasskeyRegistrationOptionsResponseDto>())!;
+                using PasskeyTestAuthenticator authenticator = new();
+                FinishPasskeyRegistrationRequest command = new(userId, new()
+                {
+                    RequestId = start.RequestId,
+                    Credential = authenticator.Register(start.Options)
+                }, SessionId: sid);
+                FinishPasskeyRegistrationRequestHandler handler = ActivatorUtilities.CreateInstance<FinishPasskeyRegistrationRequestHandler>(services);
+                ActionResult<PasskeyCredentialDto> result = await RevokeWhileQueuedAsync(() => handler.Handle(command, ct));
+                Assert.That(result.Result, Is.TypeOf<ApiProblemResult>());
+            }
+            else
+            {
+                using HttpResponseMessage setup = await _client!.PostAsync(Auth + "totp/setup", null);
+                setup.EnsureSuccessStatusCode();
+                string secret = (await setup.Content.ReadFromJsonAsync<TotpSetup>())!.SecretBase32;
+                string otp = new Totp(Base32Encoding.ToBytes(secret)).ComputeTotp();
+                ConfirmTotpRequest command = new(new(userId, $"session:{sid}"), otp, IPAddress.Loopback, "test", SessionId: sid);
+                ConfirmTotpRequestHandler handler = ActivatorUtilities.CreateInstance<ConfirmTotpRequestHandler>(services);
+                TotpOperationResult result = await RevokeWhileQueuedAsync(() => handler.Handle(command, ct));
+                Assert.That(result.Status, Is.EqualTo(TotpOperationStatus.RecentFactorRequired));
+            }
+            CottonDbContext db = services.GetRequiredService<CottonDbContext>();
+            Assert.That(await db.UserPasskeyCredentials.CountAsync(), Is.EqualTo(1));
+            Assert.That(await db.Users.AnyAsync(user => user.IsTotpEnabled), Is.False);
         }
 
         [Test]

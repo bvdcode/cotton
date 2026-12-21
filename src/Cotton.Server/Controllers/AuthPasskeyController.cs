@@ -44,7 +44,8 @@ namespace Cotton.Server.Controllers
             [FromBody] FinishPasskeyRegistrationRequestDto request, CancellationToken cancellationToken)
         {
             return mediator.Send(new FinishPasskeyRegistrationRequest(User.GetUserId(), request,
-                FirstFactorOnly: RequireFactorProofAttribute.IsFirstEnrollment(HttpContext)), cancellationToken);
+                FirstFactorOnly: RequireFactorProofAttribute.IsFirstEnrollment(HttpContext),
+                SessionId: User.FindFirst(JwtRegisteredClaimNames.Sid)?.Value), cancellationToken);
         }
 
         [Authorize]
