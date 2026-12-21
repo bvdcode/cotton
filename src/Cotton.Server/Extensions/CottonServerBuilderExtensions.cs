@@ -155,6 +155,7 @@ namespace Cotton.Server.Extensions
                 .AddSingleton<ArchiveDownloadTicketStore>()
                 .AddSingleton(TimeProvider.System)
                 .AddSingleton<FileDownloadTokenService>()
+                .AddSingleton<HlsPlaybackTokenService>()
                 .AddSingleton<StoredZipArchiveWriter>()
                 .AddScoped<ArchiveDownloadResultExecutor>()
                 .AddScoped<StoragePressureGuard>()

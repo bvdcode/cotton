@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
-using Cotton.Database;
 using Cotton.Database.Models;
 using Cotton.Server.Auth;
 using Cotton.Server.Extensions;
@@ -17,7 +16,7 @@ namespace Cotton.Server.Controllers
 {
     [ApiController]
     public class FileHlsController(
-        CottonDbContext _dbContext,
+        HlsPlaybackTokenService _playbackTokens,
         IMediator _mediator,
         PublicShareLookupFailureLimiter _publicShareLookupFailures,
         ILogger<FileHlsController> _logger) : ControllerBase
@@ -40,14 +39,11 @@ namespace Cotton.Server.Controllers
                 return UnsupportedVideo();
             }
 
-            string credentialQuery = credentials.ToQueryString();
+            string credentialQuery = GetPlaybackQuery(lookup, credentials);
             string playlistUrl = Routes.V1.Files + $"/{nodeFileId}/hls/playlist.m3u8?{credentialQuery}&quality=";
             Response.Headers.CacheControl = "private, no-store, no-transform";
-            Response.RegisterDeleteAfterUse(_dbContext, lookup.DownloadToken);
-            return Content(
-                plan.BuildMasterPlaylist(quality => playlistUrl + quality),
-                HlsPlayback.PlaylistContentType,
-                System.Text.Encoding.UTF8);
+            string manifest = plan.BuildMasterPlaylist(quality => playlistUrl + quality);
+            return await CompletePlaybackAsync(lookup, Content(manifest, HlsPlayback.PlaylistContentType, System.Text.Encoding.UTF8));
         }
 
         [HttpGet(Routes.V1.Files + "/{nodeFileId:guid}/hls/playlist.m3u8")]
@@ -74,7 +70,7 @@ namespace Cotton.Server.Controllers
                 return CottonResult.NotFound("HLS rendition not available.");
             }
 
-            string credentialQuery = credentials.ToQueryString();
+            string credentialQuery = GetPlaybackQuery(lookup, credentials);
             string manifest;
             try
             {
@@ -89,8 +85,7 @@ namespace Cotton.Server.Controllers
             }
 
             Response.Headers.CacheControl = "private, no-store, no-transform";
-            Response.RegisterDeleteAfterUse(_dbContext, lookup.DownloadToken);
-            return Content(manifest, HlsPlayback.PlaylistContentType, System.Text.Encoding.UTF8);
+            return await CompletePlaybackAsync(lookup, Content(manifest, HlsPlayback.PlaylistContentType, System.Text.Encoding.UTF8));
         }
 
         [HttpGet(Routes.V1.Files + "/{nodeFileId:guid}/hls/seg-{segmentIndex:int}.ts")]
@@ -128,12 +123,11 @@ namespace Cotton.Server.Controllers
                 return CottonResult.NotFound("Segment index out of range.");
             }
 
-            Response.RegisterDeleteAfterUse(_dbContext, lookup.DownloadToken);
             try
             {
                 byte[] bytes = await _mediator.Send(
                     new GetHlsSegmentQuery(nodeFile, plan, rendition, segmentIndex), HttpContext.RequestAborted);
-                return ServeHlsSegment(bytes);
+                return await CompletePlaybackAsync(lookup, ServeHlsSegment(bytes));
             }
             catch (Exception ex) when (HlsPlayback.IsUnsupportedMedia(ex))
             {
@@ -141,6 +135,28 @@ namespace Cotton.Server.Controllers
                     segmentIndex, nodeFileId);
                 return UnsupportedVideo();
             }
+        }
+
+        private string GetPlaybackQuery(HlsSourceLookup lookup, FileDownloadCredentials credentials)
+        {
+            if (lookup.DownloadToken is { DeleteAfterUse: true } share)
+            {
+                credentials = new FileDownloadCredentials
+                {
+                    DownloadToken = _playbackTokens.Create(share, lookup.NodeFile!.FileManifestId)
+                };
+            }
+            return credentials.ToQueryString();
+        }
+
+        private async Task<IActionResult> CompletePlaybackAsync(HlsSourceLookup lookup, IActionResult result)
+        {
+            if (lookup.DownloadToken is { DeleteAfterUse: true } share
+                && !await _mediator.Send(new ConsumeHlsShareCommand(share), HttpContext.RequestAborted))
+            {
+                return this.ApiNotFound("File not found");
+            }
+            return result;
         }
 
         private IActionResult ServeHlsSegment(byte[] bytes)

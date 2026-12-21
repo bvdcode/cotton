@@ -121,8 +121,7 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(unavailable.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         }
 
-        [Test]
-        public async Task HlsManifest_PropagatesTemporaryCredentials_WithoutConsumingToken()
+        private async Task<(NodeFileManifestDto Video, byte[] Content)> UploadVideoAsync()
         {
             byte[] content = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "short-video.mkv"));
             string hash = Hasher.ToHexStringHash(Hasher.HashData(content));
@@ -137,6 +136,64 @@ namespace Cotton.Server.IntegrationTests
             NodeFileManifestDto video = listing.Files.Single(file => file.Name == "video.mkv");
             Assert.That(video.RequiresVideoTranscoding, Is.True);
             Assert.That(video.PreviewHashEncryptedHex, Is.Null.Or.Empty);
+            return (video, content);
+        }
+
+        [TestCase("master.m3u8")]
+        [TestCase("playlist.m3u8")]
+        public async Task Hls_OneTimeShare_AllowsOnePlaybackAndNoFurtherDownloads(string entry)
+        {
+            (NodeFileManifestDto video, _) = await UploadVideoAsync();
+            string prefix = $"/api/v1/files/{video.Id}";
+            string link = (await _client!.GetStringAsync(prefix + "/download-link?deleteAfterUse=true")).Trim('"');
+            string entryUrl = link.Replace("/download?", $"/hls/{entry}?", StringComparison.Ordinal);
+            _client.DefaultRequestHeaders.Authorization = null;
+            string first = await _client.GetStringAsync(entryUrl);
+            string playlist = entry == "master.m3u8" ? await _client.GetStringAsync(FirstHlsUrl(first)) : first;
+            string segment = FirstHlsUrl(playlist);
+            byte[] content = await _client.GetByteArrayAsync(segment);
+            Assert.That(content, Is.Not.Empty);
+            Assert.That(await _client.GetByteArrayAsync(segment), Is.EqualTo(content));
+            string query = segment[segment.IndexOf('?')..];
+            foreach (string denied in new[] { entryUrl, link, prefix + "/download" + query,
+                segment.Replace(video.Id.ToString(), _file.Id.ToString(), StringComparison.Ordinal) })
+            {
+                using HttpResponseMessage response = await _client.GetAsync(denied);
+                Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+            }
+            Assert.That(await DbContext.DownloadTokens.CountAsync(), Is.Zero);
+        }
+
+        private static string FirstHlsUrl(string playlist) =>
+            playlist.Split('\n').First(line => line.StartsWith("/api/", StringComparison.Ordinal));
+
+        [Test]
+        public async Task Hls_OnlyOneConcurrentManifestCanConsumeAShare()
+        {
+            (NodeFileManifestDto video, _) = await UploadVideoAsync();
+            string prefix = $"/api/v1/files/{video.Id}";
+            string link = (await _client!.GetStringAsync(prefix + "/download-link?deleteAfterUse=true")).Trim('"');
+            string regular = (await _client.GetStringAsync(prefix + "/download-link")).Trim('"');
+            _client.DefaultRequestHeaders.Authorization = null;
+            string master = link.Replace("/download?", "/hls/master.m3u8?", StringComparison.Ordinal);
+            using HttpResponseMessage invalid = await _client.GetAsync(
+                link.Replace("/download?", "/hls/seg-999.ts?", StringComparison.Ordinal));
+            Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+
+            HttpResponseMessage[] responses = await Task.WhenAll(_client.GetAsync(master), _client.GetAsync(master));
+            using HttpResponseMessage first = responses[0];
+            using HttpResponseMessage second = responses[1];
+            Assert.That(responses.Select(response => response.StatusCode),
+                Is.EquivalentTo(new[] { HttpStatusCode.OK, HttpStatusCode.NotFound }));
+            string ordinary = regular.Replace("/download?", "/hls/master.m3u8?", StringComparison.Ordinal);
+            Assert.That(await _client.GetStringAsync(ordinary), Does.Contain("playlist.m3u8?token="));
+            Assert.That(await DbContext.DownloadTokens.CountAsync(), Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task HlsManifest_PropagatesTemporaryCredentials_WithoutConsumingToken()
+        {
+            (NodeFileManifestDto video, byte[] content) = await UploadVideoAsync();
             using HttpResponseMessage issued = await _client!.PostAsync($"/api/v1/files/{video.Id}/download-token", null);
             issued.EnsureSuccessStatusCode();
             string link = (await issued.Content.ReadAsStringAsync()).Trim('"');
@@ -148,9 +205,9 @@ namespace Cotton.Server.IntegrationTests
                 Assert.That(manifest, Does.Contain("playlist.m3u8?downloadToken="));
                 Assert.That(manifest, Does.Not.Contain("?token="));
             });
-            string playlistUrl = manifest.Split('\n').First(line => line.StartsWith("/api/", StringComparison.Ordinal));
+            string playlistUrl = FirstHlsUrl(manifest);
             string playlist = await _client.GetStringAsync(playlistUrl);
-            string segmentUrl = playlist.Split('\n').First(line => line.StartsWith("/api/", StringComparison.Ordinal));
+            string segmentUrl = FirstHlsUrl(playlist);
             Assert.That(segmentUrl, Does.Contain("?downloadToken="));
             using HttpResponseMessage segment = await _client.GetAsync(segmentUrl);
             segment.EnsureSuccessStatusCode();
