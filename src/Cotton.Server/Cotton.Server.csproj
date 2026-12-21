@@ -45,7 +45,7 @@
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
-		<PackageReference Include="Mediana.Auto" Version="0.1.98" />
+		<PackageReference Include="Mediana.Auto" Version="0.1.99" />
 		<PackageReference Include="Mapster" Version="10.0.13" />
 		<PackageReference Include="Otp.NET" Version="1.4.1" />
 		<ProjectReference Include="..\Cotton.Localization\Cotton.Localization.csproj" />
