@@ -7,12 +7,18 @@ import {
   needsRecentFactor,
 } from "@shared/api/recoveryCodesApi";
 import { RecoveryCodesDialog } from "./RecoveryCodesDialog";
+import { useRecentFactor } from "./useRecentFactor";
 
-export function RecoveryCodeSettings() {
+export function RecoveryCodeSettings({
+  totpEnabled = false,
+}: {
+  totpEnabled?: boolean;
+}) {
   const { t } = useTranslation("profile");
   const confirm = useConfirm();
   const [codes, setCodes] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const withRecentFactor = useRecentFactor(totpEnabled, setError);
   const [busy, setBusy] = useState(false);
   const replace = async () => {
     if (busy) {
@@ -26,7 +32,10 @@ export function RecoveryCodeSettings() {
         description: t("recovery.invalidate"),
       });
       if (result.confirmed) {
-        setCodes(await recoveryCodesApi.replace());
+        const issued = await withRecentFactor(recoveryCodesApi.replace);
+        if (issued) {
+          setCodes(issued);
+        }
       }
     } catch (e) {
       setError(

@@ -14,6 +14,10 @@ export interface DisableTotpRequest {
 }
 
 export const totpApi = {
+  verify: async (twoFactorCode: string): Promise<void> => {
+    await httpClient.post("auth/totp/verify", { twoFactorCode });
+  },
+
   setup: async (): Promise<TotpSetup> => {
     const response = await httpClient.post<TotpSetup>("auth/totp/setup", {});
     return response.data;

@@ -191,7 +191,7 @@ export const TotpSettingsCard = ({
             onCopySecret={handleCopySecret}
           />
         )}
-        {totpEnabled && <RecoveryCodeSettings />}
+        {totpEnabled && <RecoveryCodeSettings totpEnabled />}
       </ProfileAccordionCard>
       <DisableTotpDialog
         open={disableDialogOpen}

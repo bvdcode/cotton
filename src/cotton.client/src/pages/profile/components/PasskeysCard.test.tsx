@@ -1,4 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { ConfirmProvider } from "material-ui-confirm";
+import { totpApi } from "@shared/api/totpApi";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../../../i18n";
 import ru from "../../../locales/ru.json";
@@ -58,8 +60,12 @@ const setMobileViewport = (matches: boolean): void => {
   });
 };
 
-const renderExpandedCard = async (): Promise<void> => {
-  render(<PasskeysCard />);
+const renderExpandedCard = async (totpEnabled = false): Promise<void> => {
+  render(
+    <ConfirmProvider>
+      <PasskeysCard totpEnabled={totpEnabled} />
+    </ConfirmProvider>,
+  );
   await waitFor(() => expect(passkeysApi.list).toHaveBeenCalledOnce());
 
   const heading = screen.getByText(ru.profile.passkeys.title);
@@ -83,10 +89,55 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await i18n.changeLanguage("en");
 });
 
 describe("PasskeysCard", () => {
+  const proofRequired = {
+    isAxiosError: true,
+    response: { status: 403, data: { code: "recent_factor_required" } },
+  };
+
+  it("verifies the authenticator before starting a single registration", async () => {
+    const verify = vi.spyOn(totpApi, "verify").mockResolvedValueOnce();
+    passkeysApi.list.mockResolvedValueOnce([]);
+    passkeysApi.beginRegistration
+      .mockRejectedValueOnce(proofRequired)
+      .mockResolvedValueOnce({ requestId: "registration", options: {} });
+    passkeysApi.finishRegistration.mockResolvedValueOnce(
+      createCredential({ label: "New key" }),
+    );
+    await renderExpandedCard(true);
+    fireEvent.click(screen.getByText(ru.profile.passkeys.add));
+    fireEvent.change(
+      await screen.findByLabelText(ru.profile.totp.confirm.caption),
+      {
+        target: { value: "012 345" },
+      },
+    );
+    expect(passkeysApi.beginRegistration).toHaveBeenCalledOnce();
+    expect(passkeysApi.finishRegistration).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: ru.profile.totp.confirm.button }),
+    );
+    expect(await screen.findByText("New key")).toBeInTheDocument();
+    expect(verify).toHaveBeenCalledWith("012345");
+    expect(passkeysApi.beginRegistration).toHaveBeenCalledTimes(2);
+    expect(passkeysApi.finishRegistration).toHaveBeenCalledOnce();
+  });
+
+  it("does not offer a code when no authenticator is enrolled", async () => {
+    passkeysApi.list.mockResolvedValueOnce([]);
+    passkeysApi.beginRegistration.mockRejectedValueOnce(proofRequired);
+    await renderExpandedCard();
+    fireEvent.click(screen.getByText(ru.profile.passkeys.add));
+    expect(
+      await screen.findByText(ru.profile.recovery.signIn),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
   it("reloads the remaining keys when another deletion wins", async () => {
     const key = createCredential({ label: "Remaining key" });
     passkeysApi.list
@@ -106,9 +157,30 @@ describe("PasskeysCard", () => {
     expect(
       await screen.findByText(ru.profile.passkeys.errors.factorsChanged),
     ).toBeInTheDocument();
-    expect(await screen.findByText("Remaining key")).toBeInTheDocument();
-    expect(screen.queryByText("Removed key")).not.toBeInTheDocument();
-    expect(passkeysApi.list).toHaveBeenCalledTimes(2);
+    await waitFor(() => {
+      expect(passkeysApi.list).toHaveBeenCalledTimes(2);
+      expect(screen.getByText("Remaining key")).toBeInTheDocument();
+      expect(screen.queryByText("Removed key")).not.toBeInTheDocument();
+    });
+  });
+
+  it("keeps the key when the user cancels verification", async () => {
+    passkeysApi.list.mockResolvedValueOnce([
+      createCredential({ label: "Existing key" }),
+    ]);
+    passkeysApi.delete.mockRejectedValueOnce(proofRequired);
+    await renderExpandedCard(true);
+    fireEvent.click(
+      screen.getByRole("button", { name: ru.profile.passkeys.delete }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: ru.common.actions.cancel }),
+    );
+    expect(
+      await screen.findByRole("button", { name: ru.profile.passkeys.delete }),
+    ).toBeEnabled();
+    expect(screen.getByText("Existing key")).toBeInTheDocument();
+    expect(passkeysApi.delete).toHaveBeenCalledOnce();
   });
 
   it("refreshes the passkey list after another registration wins", async () => {

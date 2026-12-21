@@ -41,11 +41,14 @@ import {
 import { RecoveryCodeSettings } from "./RecoveryCodeSettings";
 import { RecoveryCodesDialog } from "./RecoveryCodesDialog";
 import { ProfileAccordionCard } from "./ProfileAccordionCard";
+import { useRecentFactor } from "./useRecentFactor";
 
 export const PasskeysCard = ({
   showRecovery = true,
+  totpEnabled = false,
 }: {
   showRecovery?: boolean;
+  totpEnabled?: boolean;
 }) => {
   const { t } = useTranslation("profile");
   const [revision, setRevision] = useState(0);
@@ -61,6 +64,7 @@ export const PasskeysCard = ({
   const [renameName, setRenameName] = useState("");
   const [renaming, setRenaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const withRecentFactor = useRecentFactor(totpEnabled, setError);
   const localizedDefaultNames: PasskeyDefaultNames = {
     Unknown: t("passkeys.defaultNames.passkey"),
     SecurityKey: t("passkeys.defaultNames.securityKey"),
@@ -120,7 +124,12 @@ export const PasskeysCard = ({
     setAdding(true);
     setError(null);
     try {
-      const optionsResponse = await passkeysApi.beginRegistration(null);
+      const optionsResponse = await withRecentFactor(() =>
+        passkeysApi.beginRegistration(null),
+      );
+      if (!optionsResponse) {
+        return;
+      }
       const credential = await createPasskey(optionsResponse.options);
       if (!credential) {
         setError(t("passkeys.errors.cancelled"));
@@ -180,10 +189,12 @@ export const PasskeysCard = ({
     setDeletingId(credentialId);
     setError(null);
     try {
-      await passkeysApi.delete(credentialId);
-      setCredentials((current) =>
-        current.filter((credential) => credential.id !== credentialId),
-      );
+      await withRecentFactor(async () => {
+        await passkeysApi.delete(credentialId);
+        setCredentials((current) =>
+          current.filter((credential) => credential.id !== credentialId),
+        );
+      });
     } catch (caught) {
       if (getApiErrorCode(caught) === "sign_in_factors_changed") {
         refreshChangedFactors();
@@ -238,23 +249,12 @@ export const PasskeysCard = ({
           {error && <Alert severity="error">{error}</Alert>}
 
           {loading ? (
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: 1.5,
-              }}
-            >
+            <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
               <CircularProgress size={18} />
-              <Typography
-                variant="body2"
-                sx={{
-                  color: "text.secondary",
-                }}
-              >
+              <Typography variant="body2" color="text.secondary">
                 {t("passkeys.loading")}
               </Typography>
-            </Box>
+            </Stack>
           ) : credentials.length === 0 ? (
             <Alert severity="info">{t("passkeys.empty")}</Alert>
           ) : (
@@ -282,22 +282,10 @@ export const PasskeysCard = ({
                   >
                     <PhonelinkLockOutlinedIcon color="action" />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography
-                        noWrap
-                        title={title}
-                        sx={{
-                          fontWeight: 600,
-                        }}
-                      >
+                      <Typography noWrap title={title} sx={{ fontWeight: 600 }}>
                         {title}
                       </Typography>
-                      <Typography
-                        variant="body2"
-                        noWrap
-                        sx={{
-                          color: "text.secondary",
-                        }}
-                      >
+                      <Typography variant="body2" noWrap color="text.secondary">
                         {credential.lastUsedAt
                           ? t("passkeys.lastUsed", {
                               date: formatPasskeyDateTime(
@@ -342,7 +330,9 @@ export const PasskeysCard = ({
             </Stack>
           )}
         </Stack>
-        {showRecovery && credentials.length > 0 && <RecoveryCodeSettings />}
+        {showRecovery && !totpEnabled && credentials.length > 0 && (
+          <RecoveryCodeSettings />
+        )}
       </ProfileAccordionCard>
 
       <Dialog
@@ -365,12 +355,7 @@ export const PasskeysCard = ({
           }}
         >
           <DialogContent>
-            <Stack
-              spacing={2}
-              sx={{
-                pt: 1,
-              }}
-            >
+            <Stack spacing={2} sx={{ pt: 1 }}>
               <Typography
                 id="passkey-rename-dialog-description"
                 variant="body2"

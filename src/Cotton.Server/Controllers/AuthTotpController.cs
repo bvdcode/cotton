@@ -22,6 +22,21 @@ namespace Cotton.Server.Controllers
     public class AuthTotpController(IMediator _mediator) : ControllerBase
     {
         [EnableRateLimiting(AuthRateLimitPolicies.PasswordVerification)]
+        [HttpPost("totp/verify")]
+        public async Task<IActionResult> Verify(
+            [FromBody] ConfirmTotpRequestDto request,
+            CancellationToken cancellationToken)
+        {
+            VerifySessionTotpRequest command = new(
+                User.GetUserId(),
+                User.FindFirst(JwtRegisteredClaimNames.Sid)?.Value,
+                request.TwoFactorCode,
+                Request.GetTrustedClientIPAddress(),
+                Request.Headers.UserAgent.ToString());
+            return await _mediator.Send(command, cancellationToken);
+        }
+
+        [EnableRateLimiting(AuthRateLimitPolicies.PasswordVerification)]
         [RequireFactorProof]
         [HttpDelete("totp/disable")]
         public async Task<IActionResult> Disable(

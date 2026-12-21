@@ -653,6 +653,62 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(oidcStatus.StatusCode, Is.EqualTo(openIdRequiresFactor ? HttpStatusCode.Forbidden : HttpStatusCode.NoContent));
         }
 
+        [Test]
+        public async Task SessionVerification_RequiresAnEnrolledAuthenticator()
+        {
+            UseSession(await LoginAsync("admin", "testpassword"));
+            using HttpResponseMessage missing = await _client!.PostAsJsonAsync(Auth + "totp/verify", new { twoFactorCode = "123456" });
+            Assert.That(missing.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        }
+
+        [TestCase(AuthenticationPolicy.Optional)]
+        [TestCase(AuthenticationPolicy.RequireTwoFactorExceptOpenId)]
+        public async Task OpenIdSession_CanProveEnrolledTotpForSensitiveChangesOnlyInThatSession(AuthenticationPolicy policy)
+        {
+            AuthSessionResponseDto original = await LoginAsync("admin", "testpassword");
+            UseSession(original);
+            HttpClient client = _client!;
+            string otp = await EnrollAdminAsync();
+            await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
+            IServiceProvider services = scope.ServiceProvider;
+            await services.GetRequiredService<SettingsProvider>().UpdateSettingsAsync(
+                current => current.AuthenticationPolicy = policy, "https://localhost");
+            User user = await services.GetRequiredService<CottonDbContext>().Users.SingleAsync(u => u.Id == original.User.Id);
+            IHttpContextAccessor accessor = services.GetRequiredService<IHttpContextAccessor>();
+            accessor.HttpContext = new DefaultHttpContext { RequestServices = services };
+            accessor.HttpContext.Connection.RemoteIpAddress = IPAddress.Loopback;
+            AuthSessionResponseDto oidc = await services.GetRequiredService<AuthSessionIssuer>()
+                .SignInAsync(user, false, AuthType.OpenIdConnect);
+            accessor.HttpContext = null;
+            UseSession(oidc);
+
+            const string options = Auth + "passkeys/registration/options";
+            const string codes = Auth + "recovery-codes";
+            using HttpResponseMessage blocked = await client.PostAsJsonAsync(options, new { });
+            Assert.That(blocked.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(await blocked.Content.ReadAsStringAsync(), Does.Contain("recent_factor_required"));
+            using HttpResponseMessage before = await client.PostAsync(codes, null);
+            Assert.That(before.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(await before.Content.ReadAsStringAsync(), Does.Contain("recent_factor_required"));
+            using HttpResponseMessage wrong = await client.PostAsJsonAsync(Auth + "totp/verify", new { twoFactorCode = "invalid" });
+            Assert.That(wrong.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(await wrong.Content.ReadAsStringAsync(), Does.Contain("invalid_totp"));
+            using HttpResponseMessage stillBlocked = await client.PostAsync(codes, null);
+            Assert.That(stillBlocked.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(await stillBlocked.Content.ReadAsStringAsync(), Does.Contain("recent_factor_required"));
+
+            using HttpResponseMessage verified = await client.PostAsJsonAsync(Auth + "totp/verify", new { twoFactorCode = otp });
+            Assert.That(verified.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            using HttpResponseMessage start = await client.PostAsJsonAsync(options, new { });
+            start.EnsureSuccessStatusCode();
+            using HttpResponseMessage replaced = await client.PostAsync(codes, null);
+            replaced.EnsureSuccessStatusCode();
+            UseSession(original);
+            using HttpResponseMessage other = await client.PostAsync(codes, null);
+            Assert.That(other.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(await other.Content.ReadAsStringAsync(), Does.Contain("recent_factor_required"));
+        }
+
         private async Task<string> EnrollAdminAsync()
         {
             using HttpResponseMessage setup = await _client!.PostAsync(Auth + "totp/setup", null);
