@@ -6,8 +6,13 @@ using Cotton.Storage.Pipelines;
 namespace Cotton.Server.IntegrationTests.Helpers
 {
     public class CallbackStoragePipeline(
-        IStoragePipeline inner, Func<int, Task> beforeRead, Func<int, Task>? beforeWrite = null) : IStoragePipeline
+        IStoragePipeline inner, Func<int, CancellationToken, Task> beforeRead, Func<int, Task>? beforeWrite = null) : IStoragePipeline
     {
+        public CallbackStoragePipeline(IStoragePipeline inner, Func<int, Task> beforeRead, Func<int, Task>? beforeWrite = null)
+            : this(inner, (attempt, _) => beforeRead(attempt), beforeWrite)
+        {
+        }
+
         public int ReadCount { get; private set; }
 
         public int WriteCount { get; private set; }
@@ -15,8 +20,8 @@ namespace Cotton.Server.IntegrationTests.Helpers
         public async Task<Stream> ReadAsync(string uid, PipelineContext? context = null, CancellationToken cancellationToken = default)
         {
             ReadCount++;
-            await beforeRead(ReadCount);
-            return await inner.ReadAsync(uid, context);
+            await beforeRead(ReadCount, cancellationToken);
+            return await inner.ReadAsync(uid, context, cancellationToken);
         }
 
         public Task<bool> DeleteAsync(string uid, CancellationToken cancellationToken = default) => inner.DeleteAsync(uid);

@@ -22,6 +22,8 @@ namespace Cotton.Server.Services.FileMetadata
         private static readonly string[] YearAliases = ["year"];
         private static readonly string[] GenreAliases = ["genre"];
 
+        internal TimeSpan ProbeTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
         public bool Supports(string contentType) =>
             contentType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase)
             || contentType.StartsWith("video/", StringComparison.OrdinalIgnoreCase);
@@ -39,19 +41,19 @@ namespace Cotton.Server.Services.FileMetadata
             await ProbeSlots.WaitAsync(cancellationToken);
             try
             {
-                timeout.CancelAfter(TimeSpan.FromSeconds(30));
+                timeout.CancelAfter(ProbeTimeout);
                 metadata = await MediaMetadataReader.ReadAsync(stream, timeout.Token);
+            }
+            catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested && timeout.IsCancellationRequested)
+            {
+                _logger.LogDebug("Media metadata extraction timed out.");
+                throw new TimeoutException("Media metadata extraction timed out.", ex);
             }
             catch (Exception ex) when (MediaReadErrors.Classify(ex) is MediaReadErrorKind.InvalidData or MediaReadErrorKind.Unsupported
                 || ex is MediaMetadataLimitExceededException or MediaMemoryLimitException)
             {
                 _logger.LogDebug("The media metadata reader rejected the input ({ErrorType}).", ex.GetType().Name);
                 throw new FileMetadataUnavailableException(ex.Message, ex);
-            }
-            catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested && timeout.IsCancellationRequested)
-            {
-                _logger.LogDebug("Media metadata extraction timed out.");
-                throw new FileMetadataUnavailableException("Media metadata extraction timed out.", ex);
             }
             finally
             {

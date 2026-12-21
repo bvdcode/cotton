@@ -9,8 +9,9 @@ namespace Cotton.Server.IntegrationTests
 {
     public class MetadataExtractionFailuresTests : PreviewTestBase
     {
-        [Test]
-        public async Task InterruptedMediaRead_PreservesMetadataUntilRetrySucceeds()
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task InterruptedMediaRead_PreservesMetadataUntilRetrySucceeds(bool timeout)
         {
             Pipeline.SetBearer(await Pipeline.LoginAsync());
             NodeDto root = await Pipeline.GetRootNodeAsync();
@@ -23,14 +24,28 @@ namespace Cotton.Server.IntegrationTests
             };
             await Pipeline.UpdateFileManifestAsync(file.Id, manifest => manifest.Metadata = original);
             await using AsyncServiceScope scope = _factory!.Services.CreateAsyncScope();
-            CallbackStoragePipeline storage = new(scope.ServiceProvider.GetRequiredService<IStoragePipeline>(), attempt =>
-                attempt == 1 ? throw new EndOfStreamException("Interrupted storage read.") : Task.CompletedTask);
-            MediaFileContentMetadataExtractor extractor = new(NullLogger<MediaFileContentMetadataExtractor>.Instance);
+            CallbackStoragePipeline storage = new(scope.ServiceProvider.GetRequiredService<IStoragePipeline>(), async (attempt, ct) =>
+            {
+                if (attempt != 1)
+                {
+                    return;
+                }
+                if (!timeout)
+                {
+                    throw new EndOfStreamException("Interrupted storage read.");
+                }
+                await Task.Delay(TimeSpan.FromSeconds(5), ct);
+            });
+            MediaFileContentMetadataExtractor extractor = new(NullLogger<MediaFileContentMetadataExtractor>.Instance)
+            {
+                ProbeTimeout = TimeSpan.FromSeconds(1),
+            };
             ExtractFileManifestMetadataRequestHandler handler = CreateHandler(scope, extractor, storage);
             ExtractFileManifestMetadataRequest request = new() { FileManifestId = file.FileManifestId };
 
             await handler.Handle(request, CancellationToken.None);
             Assert.That((await Pipeline.GetFileManifestMetadataStateAsync(file.Id)).Metadata, Is.EquivalentTo(original));
+            handler = CreateHandler(scope, new MediaFileContentMetadataExtractor(NullLogger<MediaFileContentMetadataExtractor>.Instance), storage);
             await handler.Handle(request, CancellationToken.None);
 
             Dictionary<string, string> metadata = (await Pipeline.GetFileManifestMetadataStateAsync(file.Id)).Metadata!;
