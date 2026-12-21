@@ -45,10 +45,10 @@ import { useRecentFactor } from "./useRecentFactor";
 
 export const PasskeysCard = ({
   showRecovery = true,
-  totpEnabled = false,
+  totpEnabled,
 }: {
   showRecovery?: boolean;
-  totpEnabled?: boolean;
+  totpEnabled: boolean;
 }) => {
   const { t } = useTranslation("profile");
   const [revision, setRevision] = useState(0);

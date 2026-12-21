@@ -80,7 +80,10 @@ export function RequiredFactorsPage() {
             </Stack>
           </Alert>
         )}
-        <PasskeysCard showRecovery={false} />
+        <PasskeysCard
+          showRecovery={false}
+          totpEnabled={Boolean(profile.data?.isTotpEnabled ?? user.isTotpEnabled)}
+        />
         {error && !profile.isError && <Alert severity="warning">{error}</Alert>}
         <Button variant="contained" onClick={() => void resume()}>
           {t("login:firstRun.continueButton")}
