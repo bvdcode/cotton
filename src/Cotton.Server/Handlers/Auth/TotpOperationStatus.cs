@@ -10,5 +10,6 @@ namespace Cotton.Server.Handlers.Auth
         Unauthorized,
         Forbidden,
         Conflict,
+        RecentFactorRequired,
     }
 }

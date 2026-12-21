@@ -12,6 +12,7 @@ using EasyExtensions.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using System.IdentityModel.Tokens.Jwt;
 
 namespace Cotton.Server.Controllers
 {
@@ -29,6 +30,7 @@ namespace Cotton.Server.Controllers
         {
             DisableTotpRequest command = new(
                 User.GetUserId(),
+                User.FindFirst(JwtRegisteredClaimNames.Sid)?.Value,
                 request.Password,
                 Request.GetTrustedClientIPAddress(),
                 Request.Headers.UserAgent.ToString());
@@ -79,6 +81,7 @@ namespace Cotton.Server.Controllers
                 TotpOperationStatus.BadRequest => this.ApiBadRequest(result.Error!),
                 TotpOperationStatus.Unauthorized => this.ApiUnauthorized(result.Error!),
                 TotpOperationStatus.Forbidden => this.ApiForbidden(result.Error!),
+                TotpOperationStatus.RecentFactorRequired => RequireFactorProofAttribute.ProofRequired(),
                 TotpOperationStatus.Conflict => this.ApiConflict(result.Error!),
                 _ => throw new InvalidOperationException($"Unsupported TOTP operation status: {result.Status}"),
             };

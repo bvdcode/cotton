@@ -23,6 +23,7 @@ namespace Cotton.Server.Handlers.Auth
 {
     public record DisableTotpRequest(
         Guid UserId,
+        string? SessionId,
         string? Password,
         IPAddress ClientIpAddress,
         string UserAgent) : IRequest<TotpOperationResult>;
@@ -60,6 +61,11 @@ namespace Cotton.Server.Handlers.Auth
             }
 
             await using IAsyncDisposable lease = await TotpEnrollment.EnterAsync(request.UserId, cancellationToken);
+            if (!_proof.Has(request.UserId, request.SessionId))
+            {
+                return new TotpOperationResult(TotpOperationStatus.RecentFactorRequired);
+            }
+
             await using IDbContextTransaction tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
             User? user = await FactorEnrollmentUser.ReadAsync(_dbContext, request.UserId, cancellationToken);
             if (user is null)

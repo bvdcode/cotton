@@ -4,9 +4,13 @@
 using Cotton.Email;
 using Cotton.Localization;
 using Cotton.Server.Auth;
+using Cotton.Server.Handlers.Auth;
+using Cotton.Server.Handlers.Auth.Recovery;
 using Cotton.Server.Models;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
 using OtpNet;
+using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 
 namespace Cotton.Server.IntegrationTests
@@ -37,6 +41,43 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(await retry.Content.ReadAsStringAsync(), Does.Contain("factor_recovery_expired"));
             using HttpResponseMessage fresh = await BeginAsync(codes[1]);
             fresh.EnsureSuccessStatusCode();
+        }
+
+        [Test]
+        public async Task Recovery_QueuedDisableCannotRemoveReplacementAuthenticatorOrUnusedCodes()
+        {
+            AuthSessionResponseDto session = await LoginAsync("alice", "oldpassword");
+            _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+            (Totp original, string[] codes) = await EnrollAsync();
+            _client.DefaultRequestHeaders.Authorization = null;
+            string token = await SignInWithTotpAsync(original);
+            string sid = new JwtSecurityTokenHandler().ReadJwtToken(token).Claims.Single(c => c.Type == JwtRegisteredClaimNames.Sid).Value;
+            using HttpResponseMessage start = await BeginAsync(codes[0]);
+            start.EnsureSuccessStatusCode();
+            FactorRecoverySetup setup = (await start.Content.ReadFromJsonAsync<FactorRecoverySetup>())!;
+            Totp replacement = new(Base32Encoding.ToBytes(setup.Setup.SecretBase32));
+
+            await using AsyncServiceScope recoveryScope = _customFactory!.Services.CreateAsyncScope();
+            await using AsyncServiceScope disableScope = _customFactory.Services.CreateAsyncScope();
+            CottonDbContext db = recoveryScope.ServiceProvider.GetRequiredService<CottonDbContext>();
+            FinishFactorRecoveryRequestHandler recovery = ActivatorUtilities.CreateInstance<FinishFactorRecoveryRequestHandler>(recoveryScope.ServiceProvider);
+            DisableTotpRequestHandler disable = ActivatorUtilities.CreateInstance<DisableTotpRequestHandler>(disableScope.ServiceProvider);
+            CancellationToken ct = TestContext.CurrentContext.CancellationToken;
+            Task<TotpOperationResult>? queued = null;
+            db.SavingChanges += (_, _) =>
+            {
+                Assert.That(disableScope.ServiceProvider.GetRequiredService<RecentFactorProof>().Has(session.User.Id, sid), Is.True);
+                queued = disable.Handle(new(session.User.Id, sid, "oldpassword", IPAddress.Loopback, "test"), ct);
+                Assert.That(queued.IsCompleted, Is.False);
+            };
+
+            ActionResult result = await recovery.Handle(new(setup.Ticket, replacement.ComputeTotp()), ct);
+            Assert.That(result, Is.TypeOf<NoContentResult>());
+            Assert.That(queued, Is.Not.Null);
+            Assert.That((await queued!).Status, Is.EqualTo(TotpOperationStatus.RecentFactorRequired));
+            await SignInWithTotpAsync(replacement);
+            using HttpResponseMessage unused = await BeginAsync(codes[1]);
+            unused.EnsureSuccessStatusCode();
         }
 
         [Test]

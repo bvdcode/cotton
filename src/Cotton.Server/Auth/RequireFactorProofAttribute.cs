@@ -14,6 +14,9 @@ namespace Cotton.Server.Auth
     [AttributeUsage(AttributeTargets.Method)]
     public class RequireFactorProofAttribute(bool allowFirstEnrollment = false) : Attribute, IAsyncActionFilter
     {
+        internal static ApiProblemResult ProofRequired() =>
+            new(StatusCodes.Status403Forbidden, "Sign in again with an authenticator or passkey.", "recent_factor_required");
+
         internal static bool IsFirstEnrollment(HttpContext context) =>
             context.Items.ContainsKey(typeof(RequireFactorProofAttribute));
 
@@ -28,7 +31,7 @@ namespace Cotton.Server.Auth
                 if (!allowFirstEnrollment || await services.GetRequiredService<TwoFactorEnrollmentCache>().IsConfiguredAsync(userId,
                     services.GetRequiredService<CottonDbContext>(), services.GetRequiredService<IDatabaseIntegrityVerifier>(), http.RequestAborted))
                 {
-                    context.Result = new ApiProblemResult(403, "Sign in again with an authenticator or passkey.", "recent_factor_required");
+                    context.Result = ProofRequired();
                     return;
                 }
                 http.Items[typeof(RequireFactorProofAttribute)] = true;
