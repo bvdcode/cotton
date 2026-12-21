@@ -3553,6 +3553,7 @@
       "required": "Wymagane",
       "exceptOpenId": "Wymagane z wyjątkiem OpenID Connect",
       "changeTitle": "Zmienić wymóg uwierzytelniania dwuskładnikowego?",
+      "httpsRequired": "Otwórz Cotton przez HTTPS, aby wymagać uwierzytelniania dwuskładnikowego.",
       "sessionRequired": "Aby włączyć to ustawienie, zaloguj się kluczem dostępu lub kodem z aplikacji uwierzytelniającej."
     },
     "securityDiagnostics": {

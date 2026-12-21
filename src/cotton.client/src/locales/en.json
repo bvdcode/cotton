@@ -3306,6 +3306,7 @@
       "required": "Required",
       "exceptOpenId": "Required except for OpenID Connect",
       "changeTitle": "Change the two-factor requirement?",
+      "httpsRequired": "Open Cotton over HTTPS to require two-factor authentication.",
       "sessionRequired": "Sign in with a passkey or an authenticator code to enable this setting."
     },
     "securityDiagnostics": {

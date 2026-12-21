@@ -3505,6 +3505,7 @@
       "required": "Erforderlich",
       "exceptOpenId": "Erforderlich außer bei OpenID Connect",
       "changeTitle": "Zwei-Faktor-Anforderung ändern?",
+      "httpsRequired": "Öffne Cotton über HTTPS, um die Zwei-Faktor-Authentifizierung vorzuschreiben.",
       "sessionRequired": "Melde dich mit einem Passkey oder einem Code aus deiner Authenticator-App an, um diese Einstellung zu aktivieren."
     },
     "securityDiagnostics": {

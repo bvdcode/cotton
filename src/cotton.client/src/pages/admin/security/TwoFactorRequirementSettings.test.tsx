@@ -96,7 +96,11 @@ it("changes the requirement only after confirmation and reads back the saved val
   });
 });
 
-it("explains why the current session cannot enable the requirement", async () => {
+it.each([
+  [403, "two_factor_session_required", "authenticationPolicy.sessionRequired"],
+  [400, "two_factor_https_required", "authenticationPolicy.httpsRequired"],
+  [500, "unexpected", "settings.errors.saveFailed"],
+] as const)("explains why saving failed (%s)", async (status, code, message) => {
   vi.spyOn(settingsApi, "getPublicInfo").mockResolvedValue({
     canCreateInitialAdmin: false,
     isPublicInstance: false,
@@ -107,7 +111,7 @@ it("explains why the current session cannot enable the requirement", async () =>
   });
   vi.spyOn(settingsApi, "setTwoFactorRequirement").mockRejectedValue({
     isAxiosError: true,
-    response: { status: 403, data: { code: "two_factor_session_required" } },
+    response: { status, data: { code } },
   });
 
   render(
@@ -131,8 +135,6 @@ it("explains why the current session cannot enable the requirement", async () =>
     await screen.findByRole("button", { name: "settings.actions.save" }),
   );
 
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "authenticationPolicy.sessionRequired",
-  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(message);
   expect(toggle).toHaveTextContent("authenticationPolicy.off");
 });

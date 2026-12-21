@@ -249,7 +249,8 @@ namespace Cotton.Server.IntegrationTests
                 new { username = "admin", password = "testpassword", twoFactorCode = otp });
             strong.EnsureSuccessStatusCode();
             UseSession((await strong.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!);
-            using HttpResponseMessage enable = await client.PatchAsJsonAsync(Policy,
+            const string origin = "https://localhost";
+            using HttpResponseMessage enable = await client.PatchAsJsonAsync(origin + Policy,
                 new { enabled = true, exemptOpenIdFromTwoFactor = false });
             enable.EnsureSuccessStatusCode();
             UseSession(old);
@@ -266,7 +267,7 @@ namespace Cotton.Server.IntegrationTests
             UseSignInAttempt(challenge);
             SignInFactorsDto factors = (await client.GetFromJsonAsync<SignInFactorsDto>(Factor))!;
             Assert.That(factors.HasTotp || factors.HasPasskey, Is.False);
-            using HttpResponseMessage completed = passkey ? await RegisterKeyAsync() : await RegisterTotpAsync();
+            using HttpResponseMessage completed = passkey ? await RegisterKeyAsync(origin) : await RegisterTotpAsync();
             completed.EnsureSuccessStatusCode();
             AuthSessionResponseDto result = (await completed.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!;
             Assert.That(result.User.Id, Is.EqualTo(old.User.Id));
@@ -666,9 +667,10 @@ namespace Cotton.Server.IntegrationTests
         private void UseSession(AuthSessionResponseDto session) =>
             _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
 
-        private async Task<HttpResponseMessage> RegisterKeyAsync()
+        private async Task<HttpResponseMessage> RegisterKeyAsync(string origin = PasskeyTestAuthenticator.Origin)
         {
-            using HttpRequestMessage request = await PrepareKeyRegistrationAsync();
+            using PasskeyTestAuthenticator authenticator = new();
+            using HttpRequestMessage request = await PrepareKeyRegistrationAsync(authenticator, origin);
             return await _client!.SendAsync(request);
         }
 
@@ -678,14 +680,15 @@ namespace Cotton.Server.IntegrationTests
             return await PrepareKeyRegistrationAsync(authenticator);
         }
 
-        private async Task<HttpRequestMessage> PrepareKeyRegistrationAsync(PasskeyTestAuthenticator authenticator)
+        private async Task<HttpRequestMessage> PrepareKeyRegistrationAsync(PasskeyTestAuthenticator authenticator,
+            string origin = PasskeyTestAuthenticator.Origin)
         {
             using HttpResponseMessage options = await _client!.PostAsync(Factor + "/passkey/setup", null);
             options.EnsureSuccessStatusCode();
             PasskeyRegistrationOptionsResponseDto start = (await options.Content.ReadFromJsonAsync<PasskeyRegistrationOptionsResponseDto>())!;
             HttpRequestMessage request = new(HttpMethod.Post, Factor + "/passkey/register")
             {
-                Content = JsonContent.Create(new { start.RequestId, credential = authenticator.Register(start.Options) })
+                Content = JsonContent.Create(new { start.RequestId, credential = authenticator.Register(start.Options, origin) })
             };
             CopyAttemptHeaders(options.RequestMessage!.Headers, request);
             return request;

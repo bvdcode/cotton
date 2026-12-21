@@ -3518,6 +3518,7 @@
       "required": "必需",
       "exceptOpenId": "除 OpenID Connect 外均必需",
       "changeTitle": "更改双因素身份验证要求？",
+      "httpsRequired": "请通过 HTTPS 打开 Cotton，以启用强制双重身份验证。",
       "sessionRequired": "请使用通行密钥或身份验证器代码登录，以启用此设置。"
     },
     "securityDiagnostics": {

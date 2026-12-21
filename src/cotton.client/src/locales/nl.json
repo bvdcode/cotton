@@ -3510,6 +3510,7 @@
       "required": "Verplicht",
       "exceptOpenId": "Verplicht behalve voor OpenID Connect",
       "changeTitle": "Vereiste voor tweefactorauthenticatie wijzigen?",
+      "httpsRequired": "Open Cotton via HTTPS om tweefactorauthenticatie te verplichten.",
       "sessionRequired": "Meld je aan met een passkey of een code uit je authenticator-app om deze instelling in te schakelen."
     },
     "securityDiagnostics": {

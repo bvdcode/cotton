@@ -3256,6 +3256,7 @@
       "required": "Obligatoria",
       "exceptOpenId": "Obligatoria excepto para OpenID Connect",
       "changeTitle": "¿Cambiar el requisito de autenticación de dos factores?",
+      "httpsRequired": "Abre Cotton mediante HTTPS para exigir la autenticación de dos factores.",
       "sessionRequired": "Para activar este ajuste, inicia sesión con una clave de acceso o con un código de tu aplicación de autenticación."
     },
     "securityDiagnostics": {

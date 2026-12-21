@@ -14,9 +14,9 @@ namespace Cotton.Server.IntegrationTests.Helpers
         public byte[] CredentialId { get; } = RandomNumberGenerator.GetBytes(32);
         public byte[] PublicKey => EncodePublicKey();
 
-        public PasskeyAttestationCredentialDto Register(JsonElement options)
+        public PasskeyAttestationCredentialDto Register(JsonElement options, string origin = Origin)
         {
-            byte[] clientData = ClientData(options, "webauthn.create", Origin);
+            byte[] clientData = ClientData(options, "webauthn.create", origin);
             byte[] data = AuthenticatorData(options.GetProperty("rp").GetProperty("id").GetString()!, registration: true, 0);
             CborWriter attestation = new();
             attestation.WriteStartMap(3);

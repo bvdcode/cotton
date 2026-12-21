@@ -25,6 +25,13 @@ namespace Cotton.Server.Handlers.Settings
                     "Sign in with a passkey or an authenticator code to enable this setting.", "two_factor_session_required");
             }
 
+            if (request.Enabled && (!Uri.TryCreate(request.BaseUrl, UriKind.Absolute, out Uri? origin)
+                || origin.Scheme != Uri.UriSchemeHttps))
+            {
+                return new ApiProblemResult(StatusCodes.Status400BadRequest,
+                    "Use HTTPS to require two-factor authentication.", "two_factor_https_required");
+            }
+
             await settings.UpdateSettingsAsync(current =>
             {
                 if (!request.Enabled)

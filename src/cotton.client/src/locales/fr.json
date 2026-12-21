@@ -3509,6 +3509,7 @@
       "required": "Obligatoire",
       "exceptOpenId": "Obligatoire sauf pour OpenID Connect",
       "changeTitle": "Modifier l’exigence d’authentification à deux facteurs ?",
+      "httpsRequired": "Ouvrez Cotton en HTTPS pour rendre l’authentification à deux facteurs obligatoire.",
       "sessionRequired": "Pour activer ce réglage, connectez-vous avec une clé d’accès ou un code de votre application d’authentification."
     },
     "securityDiagnostics": {

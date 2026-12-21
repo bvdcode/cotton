@@ -3550,6 +3550,7 @@
       "required": "Povinné",
       "exceptOpenId": "Povinné kromě OpenID Connect",
       "changeTitle": "Změnit požadavek na dvoufaktorové ověřování?",
+      "httpsRequired": "Pokud chcete vyžadovat dvoufázové ověření, otevřete Cotton přes HTTPS.",
       "sessionRequired": "Pro zapnutí tohoto nastavení se přihlaste pomocí přístupového klíče nebo kódu z ověřovací aplikace."
     },
     "securityDiagnostics": {

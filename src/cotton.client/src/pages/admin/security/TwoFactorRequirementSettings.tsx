@@ -3,12 +3,23 @@ import { useMutation } from "@tanstack/react-query";
 import { useConfirm } from "material-ui-confirm";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { isAxiosError } from "../../../shared/api/httpClient";
+import { getApiErrorCode } from "../../../shared/api/httpClient";
 import { settingsApi } from "../../../shared/api/settingsApi";
 import { useServerInfoStore } from "../../../shared/store/serverInfoStore";
 import { SettingsSection } from "../settings/SettingsSection";
 
 const options = ["off", "required", "exceptOpenId"] as const;
+
+function saveErrorKey(code?: string) {
+  switch (code) {
+    case "two_factor_session_required":
+      return "authenticationPolicy.sessionRequired";
+    case "two_factor_https_required":
+      return "authenticationPolicy.httpsRequired";
+    default:
+      return "settings.errors.saveFailed";
+  }
+}
 
 export const TwoFactorRequirementSettings = () => {
   const { t } = useTranslation("admin");
@@ -30,9 +41,6 @@ export const TwoFactorRequirementSettings = () => {
     mutationFn: settingsApi.setTwoFactorRequirement,
     onSuccess: () => fetchServerInfo({ force: true }),
   });
-  const sessionRequired =
-    isAxiosError<{ code?: string }>(save.error) &&
-    save.error.response?.data?.code === "two_factor_session_required";
   const change = async (next: string) => {
     setConfirming(true);
     save.reset();
@@ -83,9 +91,7 @@ export const TwoFactorRequirementSettings = () => {
       )}
       {save.isError && (
         <Alert severity="error">
-          {sessionRequired
-            ? t("authenticationPolicy.sessionRequired")
-            : t("settings.errors.saveFailed")}
+          {t(saveErrorKey(getApiErrorCode(save.error)))}
         </Alert>
       )}
     </SettingsSection>

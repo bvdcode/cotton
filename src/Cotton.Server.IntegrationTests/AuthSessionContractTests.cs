@@ -131,7 +131,14 @@ namespace Cotton.Server.IntegrationTests
             AuthSessionResponseDto twoFactorSession = (await login.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!;
             _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", twoFactorSession.AccessToken);
 
-            using HttpResponseMessage enable = await _client.PatchAsJsonAsync(requirement, new { enabled = true, exemptOpenIdFromTwoFactor = false });
+            using HttpResponseMessage insecure = await _client.PatchAsJsonAsync("http://192.168.1.10" + requirement,
+                new { enabled = true, exemptOpenIdFromTwoFactor = true });
+            Assert.That(insecure.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            await AssertProblemAsync(insecure, HttpStatusCode.BadRequest,
+                "Use HTTPS to require two-factor authentication.", "two_factor_https_required", requirement);
+            Assert.That((await _client.GetFromJsonAsync<Cotton.Models.PublicServerInfo>(info))!.RequireTwoFactor, Is.False);
+
+            using HttpResponseMessage enable = await _client.PatchAsJsonAsync("https://localhost" + requirement, new { enabled = true, exemptOpenIdFromTwoFactor = false });
             Assert.That(enable.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
             using HttpResponseMessage diagnostics = await _client.GetAsync("/api/v1/server/security/status");
             Assert.That(diagnostics.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -144,7 +151,7 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(ReadAuthenticationMethod(renewed), Is.EqualTo(AuthType.TimeBasedOneTimePassword.ToString()));
 
             _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", passwordSession.AccessToken);
-            using HttpResponseMessage disable = await _client.PatchAsJsonAsync(requirement, new { enabled = false, exemptOpenIdFromTwoFactor = false });
+            using HttpResponseMessage disable = await _client.PatchAsJsonAsync("http://192.168.1.10" + requirement, new { enabled = false, exemptOpenIdFromTwoFactor = false });
             Assert.That(disable.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
             Assert.That((await _client.GetFromJsonAsync<Cotton.Models.PublicServerInfo>(info))!.RequireTwoFactor, Is.False);
         }
