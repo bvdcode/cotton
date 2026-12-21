@@ -84,7 +84,7 @@ namespace Cotton.Server.IntegrationTests
                     Id = "AQ", RawId = "AQ", Type = "public-key",
                     Response = new PasskeyAttestationResponseDto { AttestationObject = "AQ", ClientDataJson = "AQ" },
                 },
-            });
+            }, FirstFactorOnly: true);
         }
     }
 }

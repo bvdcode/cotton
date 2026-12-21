@@ -83,7 +83,7 @@ const renderExpandedCard = async (totpEnabled = false): Promise<void> => {
 };
 
 beforeEach(async () => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   setMobileViewport(false);
   await i18n.changeLanguage("ru");
 });
@@ -125,6 +125,34 @@ describe("PasskeysCard", () => {
     expect(verify).toHaveBeenCalledWith("012345");
     expect(passkeysApi.beginRegistration).toHaveBeenCalledTimes(2);
     expect(passkeysApi.finishRegistration).toHaveBeenCalledOnce();
+  });
+
+  it("reuses the pending credential when proof expires in the device dialog", async () => {
+    const verify = vi.spyOn(totpApi, "verify").mockResolvedValueOnce();
+    passkeysApi.list.mockResolvedValueOnce([]);
+    passkeysApi.beginRegistration.mockResolvedValueOnce({
+      requestId: "registration",
+      options: {},
+    });
+    passkeysApi.finishRegistration
+      .mockRejectedValueOnce(proofRequired)
+      .mockResolvedValueOnce(createCredential({ label: "New key" }));
+    await renderExpandedCard(true);
+    fireEvent.click(screen.getByText(ru.profile.passkeys.add));
+    fireEvent.change(
+      await screen.findByLabelText(ru.profile.totp.confirm.caption),
+      { target: { value: "012345" } },
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: ru.profile.totp.confirm.button }),
+    );
+    expect(await screen.findByText("New key")).toBeInTheDocument();
+    expect(verify).toHaveBeenCalledWith("012345");
+    expect(passkeysApi.beginRegistration).toHaveBeenCalledOnce();
+    expect(passkeysApi.finishRegistration).toHaveBeenCalledTimes(2);
+    const [first, retry] = passkeysApi.finishRegistration.mock.calls;
+    expect(retry).toEqual(first);
+    expect(retry[2]).toBe(first[2]);
   });
 
   it("does not offer a code when no authenticator is enrolled", async () => {

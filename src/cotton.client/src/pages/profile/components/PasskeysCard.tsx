@@ -136,11 +136,16 @@ export const PasskeysCard = ({
         return;
       }
 
-      const saved = await passkeysApi.finishRegistration(
-        optionsResponse.requestId,
-        null,
-        credential,
+      const saved = await withRecentFactor(() =>
+        passkeysApi.finishRegistration(
+          optionsResponse.requestId,
+          null,
+          credential,
+        ),
       );
+      if (!saved) {
+        return;
+      }
       const { recoveryCodes, ...credentialInfo } = saved;
       setCodes(recoveryCodes ?? []);
       setCredentials((current) => [credentialInfo, ...current]);

@@ -409,6 +409,10 @@ namespace Cotton.Server.IntegrationTests
                 FinishPasskeyRegistrationRequestHandler handler = ActivatorUtilities.CreateInstance<FinishPasskeyRegistrationRequestHandler>(services);
                 ActionResult<PasskeyCredentialDto> result = await RevokeWhileQueuedAsync(() => handler.Handle(command, ct));
                 Assert.That(result.Result, Is.TypeOf<ApiProblemResult>());
+                Assert.That(await DbContext.UserPasskeyCredentials.CountAsync(), Is.EqualTo(1));
+                proof.Prepare(userId, sid)();
+                ActionResult<PasskeyCredentialDto> retry = await handler.Handle(command, ct);
+                Assert.That(retry.Value, Is.Not.Null);
             }
             else
             {
@@ -422,7 +426,7 @@ namespace Cotton.Server.IntegrationTests
                 Assert.That(result.Status, Is.EqualTo(TotpOperationStatus.RecentFactorRequired));
             }
             CottonDbContext db = services.GetRequiredService<CottonDbContext>();
-            Assert.That(await db.UserPasskeyCredentials.CountAsync(), Is.EqualTo(1));
+            Assert.That(await db.UserPasskeyCredentials.CountAsync(), Is.EqualTo(passkey ? 2 : 1));
             Assert.That(await db.Users.AnyAsync(user => user.IsTotpEnabled), Is.False);
         }
 

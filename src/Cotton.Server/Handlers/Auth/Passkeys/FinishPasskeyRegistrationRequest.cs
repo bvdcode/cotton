@@ -44,10 +44,9 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
         ILogger<FinishPasskeyRegistrationRequestHandler> _logger)
         : IRequestHandler<FinishPasskeyRegistrationRequest, ActionResult<PasskeyCredentialDto>>
     {
-        public async Task<ActionResult<PasskeyCredentialDto>> Handle(FinishPasskeyRegistrationRequest command, CancellationToken ct)
+        private async Task<UserPasskeyCredential> VerifyCredentialAsync(
+            Guid userId, FinishPasskeyRegistrationRequestDto request, CancellationToken ct)
         {
-            Guid userId = command.UserId;
-            FinishPasskeyRegistrationRequestDto request = command.Credential;
             if (!_cache.TryGetValue(PasskeyChallenges.RegistrationCacheKey(request.RequestId), out PasskeyRegistrationState? state)
                 || state is null
                 || state.UserId != userId)
@@ -75,7 +74,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
             }
 
             string[] transports = PasskeyProtocolMapper.NormalizeTransports(result.Transports);
-            UserPasskeyCredential credential = new UserPasskeyCredential
+            return new UserPasskeyCredential
             {
                 UserId = userId,
                 CredentialId = result.CredentialId,
@@ -89,7 +88,12 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
                 IsBackedUp = result.IsBackedUp,
                 AttestationFormat = result.AttestationFormat
             };
+        }
 
+        public async Task<ActionResult<PasskeyCredentialDto>> Handle(FinishPasskeyRegistrationRequest command, CancellationToken ct)
+        {
+            Guid userId = command.UserId;
+            UserPasskeyCredential credential;
             string[]? codes;
             try
             {
@@ -99,6 +103,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
                     return RequireFactorProofAttribute.ProofRequired();
                 }
 
+                credential = await VerifyCredentialAsync(userId, command.Credential, ct);
                 await using IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
                 User user = await FactorEnrollmentUser.ReadAsync(_dbContext, userId, ct)
                     ?? throw new SignInFactorExpiredException();
