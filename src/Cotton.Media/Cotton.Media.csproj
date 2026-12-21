@@ -16,6 +16,6 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Mediana.Auto" Version="0.1.99" />
+		<PackageReference Include="Mediana.Auto" Version="0.1.100" />
 	</ItemGroup>
 </Project>
