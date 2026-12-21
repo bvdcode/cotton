@@ -23,12 +23,15 @@ const LoginLocation = () => {
   return <div>login page {from}</div>;
 };
 
-const renderGuard = (initialEntry = "/private") =>
+const renderGuard = (
+  initialEntry:
+    string | { pathname: string; state: { from: string } } = "/private",
+) =>
   render(
     <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route
-          path="/private"
+          path="*"
           element={
             <RequireAuth>
               <div>private content</div>
@@ -69,6 +72,22 @@ describe("RequireAuth", () => {
     expect(
       screen.getByText("login page /private?returnTo=mobile"),
     ).toBeInTheDocument();
+  });
+
+  it("keeps the original approval URL when signing out during factor setup", () => {
+    testState.phase = "anonymous";
+    const from = "/oauth/app-code/123?returnTo=mobile";
+
+    renderGuard({ pathname: "/settings/factors", state: { from } });
+
+    expect(screen.getByText(`login page ${from}`)).toBeInTheDocument();
+  });
+
+  it("returns home after signing out from a direct factor setup visit", () => {
+    testState.phase = "anonymous";
+    renderGuard("/settings/factors");
+
+    expect(screen.getByText("login page /")).toBeInTheDocument();
   });
 
   it("renders protected content for authenticated users", () => {

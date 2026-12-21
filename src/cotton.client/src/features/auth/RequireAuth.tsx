@@ -3,9 +3,12 @@ import { useAuth } from "./useAuth";
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { getSafeAuthReturnPath } from "../../shared/utils/authReturnPath";
+import { readStringProperty } from "../../shared/utils/typeGuards";
 import { Button, Stack, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { AuthActionShell } from "../../shared/ui/AuthActionShell";
+
+const FACTOR_SETUP_PATH = "/settings/factors";
 
 type Props = {
   children: ReactNode;
@@ -22,12 +25,14 @@ export function RequireAuth({ children }: Props) {
   }
 
   if (phase === "anonymous") {
+    const from =
+      location.pathname === FACTOR_SETUP_PATH
+        ? (readStringProperty(location.state, "from") ?? "/")
+        : location.pathname + location.search;
     return (
       <Navigate
         to="/login"
-        state={{
-          from: getSafeAuthReturnPath(location.pathname + location.search),
-        }}
+        state={{ from: getSafeAuthReturnPath(from) }}
         replace
       />
     );
@@ -56,10 +61,10 @@ export function RequireAuth({ children }: Props) {
     );
   }
 
-  if (needsSetup && location.pathname !== "/settings/factors") {
+  if (needsSetup && location.pathname !== FACTOR_SETUP_PATH) {
     return (
       <Navigate
-        to="/settings/factors"
+        to={FACTOR_SETUP_PATH}
         state={{ from: location.pathname + location.search }}
         replace
       />
