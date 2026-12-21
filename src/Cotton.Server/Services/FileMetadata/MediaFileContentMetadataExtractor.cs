@@ -37,11 +37,13 @@ namespace Cotton.Server.Services.FileMetadata
             ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
 
             using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(ProbeTimeout);
             MediaMetadataInfo metadata;
-            await ProbeSlots.WaitAsync(cancellationToken);
+            bool probeSlotAcquired = false;
             try
             {
-                timeout.CancelAfter(ProbeTimeout);
+                await ProbeSlots.WaitAsync(timeout.Token);
+                probeSlotAcquired = true;
                 metadata = await MediaMetadataReader.ReadAsync(stream, timeout.Token);
             }
             catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested && timeout.IsCancellationRequested)
@@ -57,7 +59,10 @@ namespace Cotton.Server.Services.FileMetadata
             }
             finally
             {
-                ProbeSlots.Release();
+                if (probeSlotAcquired)
+                {
+                    ProbeSlots.Release();
+                }
             }
 
             Dictionary<string, string> result = new(metadata.Properties, StringComparer.Ordinal);
