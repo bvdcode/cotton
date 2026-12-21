@@ -61,7 +61,7 @@ The RAW preview generator passes the source stream directly to Mediana with a 51
 
 ## Content metadata
 
-Extracted content metadata is stored in `file_manifests.metadata` as a flat string dictionary. New extractions set `metadataExtractorVersion` to `"3"`. The extraction job runs every 15 minutes and processes up to 500 eligible manifests. Both the job and the extraction endpoint skip version 3. They reprocess version 2 only when the stored `media.format.format_name` is `mp4` or `wave`. Other versions and manifests without a version remain eligible.
+Extracted content metadata is stored in `file_manifests.metadata` as a flat string dictionary. New extractions set `metadataExtractorVersion` to `"3"`. The extraction job runs every 15 minutes and processes up to 500 eligible manifests. Both the job and the extraction endpoint skip version 3. They reprocess version 2 for MP4 and WAV, AVI and Matroska/WebM video missing frame dimensions, and media with a recorded extraction error. Other versions and manifests without a version remain eligible.
 
 Legacy processed flags and image dimensions do not prevent reprocessing. Reprocessing replaces the extractor-owned `contentMetadata.*`, `image.*`, and `media.*` keys while retaining custom metadata outside those namespaces. This also removes oversized fields from earlier extraction versions as files are processed.
 

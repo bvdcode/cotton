@@ -9,6 +9,7 @@ namespace Cotton.Server.Services.FileMetadata
         public const string CurrentExtractionVersion = "3";
         public const string PreviousExtractionVersion = "2";
         public static readonly string[] UpdatedMediaFormats = ["mp4", "wave"];
+        public static readonly string[] FormatsWithNewVideoDimensions = ["avi", "matroska", "webm"];
         public const string ExtractionError = "contentMetadata.extractionError";
 
         public const string ImageWidth = "image.width";

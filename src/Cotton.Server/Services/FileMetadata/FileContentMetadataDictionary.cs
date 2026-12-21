@@ -43,13 +43,25 @@ namespace Cotton.Server.Services.FileMetadata
             return result;
         }
 
-        public static bool HasCurrentVersion(Dictionary<string, string>? metadata)
+        public static bool HasCurrentVersion(Dictionary<string, string>? metadata, bool isMedia = false)
         {
-            return metadata is not null
-                && metadata.TryGetValue(FileContentMetadataKeys.ExtractionVersion, out string? version)
-                && (version == FileContentMetadataKeys.CurrentExtractionVersion
-                    || (version == FileContentMetadataKeys.PreviousExtractionVersion
-                        && !FileContentMetadataKeys.UpdatedMediaFormats.Contains(metadata.GetValueOrDefault(MediaMetadataReader.FormatNameKey))));
+            if (metadata is null || !metadata.TryGetValue(FileContentMetadataKeys.ExtractionVersion, out string? version))
+            {
+                return false;
+            }
+            if (version == FileContentMetadataKeys.CurrentExtractionVersion)
+            {
+                return true;
+            }
+
+            string? format = metadata.GetValueOrDefault(MediaMetadataReader.FormatNameKey);
+            return version == FileContentMetadataKeys.PreviousExtractionVersion
+                && !FileContentMetadataKeys.UpdatedMediaFormats.Contains(format)
+                && !(FileContentMetadataKeys.FormatsWithNewVideoDimensions.Contains(format)
+                    && metadata.GetValueOrDefault(FileContentMetadataKeys.MediaVideoCodec) is not null
+                    && (metadata.GetValueOrDefault(FileContentMetadataKeys.MediaWidth) is null
+                        || metadata.GetValueOrDefault(FileContentMetadataKeys.MediaHeight) is null))
+                && !(isMedia && metadata.GetValueOrDefault(FileContentMetadataKeys.ExtractionError) is not null);
         }
 
         public static bool IsProjectionKey(string key)

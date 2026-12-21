@@ -87,6 +87,55 @@ namespace Cotton.Server.IntegrationTests
             });
         }
 
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        public async Task Extraction_RefreshesOldVideoMissingDimensions(bool background, bool previousFailure)
+        {
+            Pipeline.SetBearer(await Pipeline.LoginAsync());
+            NodeDto root = await Pipeline.GetRootNodeAsync();
+            byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "hls-mjpeg.avi"));
+            NodeFileManifestDto file = await Pipeline.UploadAndCreateFileAsync(root.Id, "old.avi", "video/x-msvideo", bytes);
+            await Pipeline.UpdateFileManifestAsync(file.Id, manifest =>
+            {
+                manifest.Metadata = new()
+                {
+                    [FileContentMetadataKeys.ExtractionVersion] = "2",
+                    ["custom.label"] = "Keep",
+                };
+                if (previousFailure)
+                {
+                    manifest.Metadata[FileContentMetadataKeys.ExtractionError] = "Previously unavailable";
+                }
+                else
+                {
+                    manifest.Metadata[MediaMetadataReader.FormatNameKey] = "avi";
+                    manifest.Metadata[FileContentMetadataKeys.MediaVideoCodec] = "mjpeg";
+                }
+            });
+
+            if (background)
+            {
+                await Pipeline.ExecuteExtractFileMetadataJobAsync();
+            }
+            else
+            {
+                using HttpResponseMessage response = await _client!.PostAsync($"/api/v1/files/{file.Id}/metadata/extract", null);
+                response.EnsureSuccessStatusCode();
+            }
+
+            Dictionary<string, string> metadata = (await Pipeline.GetFileManifestMetadataStateAsync(file.Id)).Metadata!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(metadata[FileContentMetadataKeys.ExtractionVersion], Is.EqualTo(FileContentMetadataKeys.CurrentExtractionVersion));
+                Assert.That(metadata[FileContentMetadataKeys.MediaWidth], Is.EqualTo("64"));
+                Assert.That(metadata[FileContentMetadataKeys.MediaHeight], Is.EqualTo("48"));
+                Assert.That(metadata["custom.label"], Is.EqualTo("Keep"));
+                Assert.That(metadata, Does.Not.ContainKey(FileContentMetadataKeys.ExtractionError));
+            });
+        }
+
         [TestCase("2")]
         [TestCase(FileContentMetadataKeys.CurrentExtractionVersion)]
         public async Task UnchangedImageExtractor_SkipsExtractionInJobAndEndpoint(string version)
