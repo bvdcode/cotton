@@ -25,19 +25,29 @@ namespace Cotton.Server.Auth
         public async Task InvokeAsync(HttpContext context, SettingsProvider settings, TwoFactorEnrollmentCache enrollment,
             CottonDbContext database, IDatabaseIntegrityVerifier integrity)
         {
-            AuthenticationPolicy policy = settings.GetServerSettings().AuthenticationPolicy;
-            if (policy == AuthenticationPolicy.Optional
-                || (policy == AuthenticationPolicy.RequireTwoFactorExceptOpenId
-                    && AuthSessionIssuer.HasOpenIdAuthentication(context.User))
-                || await enrollment.IsConfiguredAsync(context.User.GetUserId(), database, integrity, context.RequestAborted))
+            switch (settings.GetServerSettings().AuthenticationPolicy)
             {
-                await next(context);
-                return;
+                case AuthenticationPolicy.Optional:
+                case AuthenticationPolicy.RequireTwoFactorExceptOpenId when AuthSessionIssuer.HasOpenIdAuthentication(context.User):
+                    break;
+                case AuthenticationPolicy.RequireTwoFactor:
+                case AuthenticationPolicy.RequireTwoFactorExceptOpenId:
+                    if (!await enrollment.IsConfiguredAsync(context.User.GetUserId(), database, integrity, context.RequestAborted))
+                    {
+                        await DenyAsync(context, "mfa_setup_required", "Set up two-factor authentication to continue.");
+                        return;
+                    }
+                    break;
+                case AuthenticationPolicy.RequireHardwareKey:
+                default:
+                    await DenyAsync(context, "unsupported_authentication_policy", "The configured sign-in policy is not supported.");
+                    return;
             }
-
-            await Results.Problem(statusCode: StatusCodes.Status403Forbidden,
-                detail: "Set up two-factor authentication to continue.", instance: context.Request.Path,
-                extensions: new Dictionary<string, object?> { ["code"] = "mfa_setup_required" }).ExecuteAsync(context);
+            await next(context);
         }
+
+        private static Task DenyAsync(HttpContext context, string code, string detail) =>
+            Results.Problem(statusCode: StatusCodes.Status403Forbidden, detail: detail, instance: context.Request.Path,
+                extensions: new Dictionary<string, object?> { ["code"] = code }).ExecuteAsync(context);
     }
 }

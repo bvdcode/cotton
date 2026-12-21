@@ -531,6 +531,24 @@ namespace Cotton.Server.IntegrationTests
             return UseSignInAttempt(challenge);
         }
 
+        [TestCase(AuthenticationPolicy.RequireHardwareKey, false)]
+        [TestCase(AuthenticationPolicy.RequireHardwareKey, true)]
+        [TestCase((AuthenticationPolicy)99, false)]
+        public async Task UnsupportedPolicy_DeniesAccessEvenWithEnrolledFactor(AuthenticationPolicy policy, bool passkey)
+        {
+            await BeginAdminFactorAsync();
+            using HttpResponseMessage registration = passkey ? await RegisterKeyAsync() : await RegisterTotpAsync();
+            registration.EnsureSuccessStatusCode();
+            UseSession((await registration.Content.ReadFromJsonAsync<AuthSessionResponseDto>())!);
+            await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
+            SettingsProvider settings = scope.ServiceProvider.GetRequiredService<SettingsProvider>();
+            await settings.UpdateSettingsAsync(current => current.AuthenticationPolicy = policy, "http://localhost");
+
+            using HttpResponseMessage status = await _client!.GetAsync(Auth + "factor-status");
+            Assert.That(status.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(await status.Content.ReadAsStringAsync(), Does.Contain("unsupported_authentication_policy"));
+        }
+
         [TestCase(AuthenticationPolicy.Optional, false, false)]
         [TestCase(AuthenticationPolicy.RequireTwoFactor, true, true)]
         [TestCase(AuthenticationPolicy.RequireTwoFactorExceptOpenId, false, true)]
