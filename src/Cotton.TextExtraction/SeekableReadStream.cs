@@ -5,6 +5,8 @@ namespace Cotton.TextExtraction
 {
     internal class SeekableReadStream(Stream stream, bool ownsStream) : IAsyncDisposable
     {
+        private const int MaxSpoolBytes = 64 * 1024 * 1024;
+
         public Stream Stream { get; } = stream;
 
         public static async Task<SeekableReadStream> OpenAsync(
@@ -27,7 +29,13 @@ namespace Cotton.TextExtraction
             bool completed = false;
             try
             {
-                await source.CopyToAsync(temporary, cancellationToken);
+                using PrefixedReadStream bounded = new(ReadOnlyMemory<byte>.Empty, source, MaxSpoolBytes);
+                await bounded.CopyToAsync(temporary, cancellationToken);
+                if (bounded.IsTruncated)
+                {
+                    throw new InvalidDataException("The non-seekable document exceeds the input size limit.");
+                }
+
                 temporary.Position = 0;
                 completed = true;
                 return new SeekableReadStream(temporary, true);

@@ -23,6 +23,7 @@
 
 	<ItemGroup>
 		<Compile Include="..\Cotton.Previews.Tests\TestInfrastructure\ReadTrackingStream.cs" Link="Common\ReadTrackingStream.cs" />
+		<Compile Include="..\Cotton.Previews.Tests\TestInfrastructure\RepeatingReadStream.cs" Link="Common\RepeatingReadStream.cs" />
 		<None Update="Fixtures\vector-backup.dump" CopyToOutputDirectory="PreserveNewest" />
 		<None Update="Fixtures\passkey-credentials.json" CopyToOutputDirectory="PreserveNewest" />
 		<None Update="Fixtures\short-video.mkv;Fixtures\hls-huffyuv.avi" CopyToOutputDirectory="PreserveNewest" />

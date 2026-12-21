@@ -48,6 +48,17 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
+        public async Task WordExtractor_StopsAtTheLimitForNonSeekableInput()
+        {
+            const long limit = 64 * 1024 * 1024;
+            using RepeatingReadStream source = new(limit + 2, 0);
+            WordDocumentTextExtractor extractor = new(NullLogger<WordDocumentTextExtractor>.Instance);
+
+            await Assert.ThrowsAsync<FileTextExtractionException>(() => extractor.ExtractAsync(source));
+            Assert.That(source.BytesRead, Is.EqualTo(limit + 1));
+        }
+
+        [Test]
         public async Task PresentationExtractor_ReadsSlidesInOrder()
         {
             using MemoryStream source = CreatePresentation("First slide", "Second slide");
