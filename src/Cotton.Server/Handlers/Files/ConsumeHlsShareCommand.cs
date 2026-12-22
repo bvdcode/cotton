@@ -3,6 +3,7 @@
 
 using Cotton.Database;
 using Cotton.Database.Models;
+using Cotton.Server.Models;
 using Cotton.Server.Services.Streaming;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
@@ -18,11 +19,13 @@ namespace Cotton.Server.Handlers.Files
         public async Task<bool> Handle(ConsumeHlsShareCommand request, CancellationToken ct)
         {
             DownloadToken share = request.Share;
-            if (!share.DeleteAfterUse || share.ExpiresAt <= clock.GetUtcNow().UtcDateTime)
+            DateTime now = clock.GetUtcNow().UtcDateTime;
+            if (!share.DeleteAfterUse || share.ExpiresAt <= now)
             {
                 return false;
             }
 
+            share.ExpiresAt ??= now.AddMinutes(ShareLinkExpiration.DefaultMinutes);
             share.Token = HlsPlaybackTokenService.CreateConsumedShareMarker(share.Id);
             try
             {

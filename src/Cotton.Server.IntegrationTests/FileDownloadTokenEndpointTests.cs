@@ -3,6 +3,7 @@
 
 using Cotton.Server.Handlers.Files;
 using Cotton.Server.IntegrationTests.Helpers;
+using Cotton.Server.Services.Streaming;
 using EasyExtensions.Mediator;
 using System.Net.Http.Headers;
 
@@ -145,7 +146,8 @@ namespace Cotton.Server.IntegrationTests
         {
             (NodeFileManifestDto video, _) = await UploadVideoAsync();
             string prefix = $"/api/v1/files/{video.Id}";
-            string link = (await _client!.GetStringAsync(prefix + "/download-link?deleteAfterUse=true")).Trim('"');
+            string link = (await _client!.GetStringAsync(
+                prefix + "/download-link?deleteAfterUse=true&expireAfterMinutes=")).Trim('"');
             string entryUrl = link.Replace("/download?", $"/hls/{entry}?", StringComparison.Ordinal);
             _client.DefaultRequestHeaders.Authorization = null;
             string first = await _client.GetStringAsync(entryUrl);
@@ -161,7 +163,12 @@ namespace Cotton.Server.IntegrationTests
                 using HttpResponseMessage response = await _client.GetAsync(denied);
                 Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
             }
-            Assert.That(await DbContext.DownloadTokens.CountAsync(), Is.Zero);
+            DownloadToken marker = await DbContext.DownloadTokens.SingleAsync(x => x.NodeFileId == video.Id);
+            Assert.Multiple(() =>
+            {
+                Assert.That(marker.Token, Does.StartWith(HlsPlaybackTokenService.ConsumedShareTokenPrefix));
+                Assert.That(marker.ExpiresAt, Is.Not.Null);
+            });
         }
 
         private static string FirstHlsUrl(string playlist) =>
