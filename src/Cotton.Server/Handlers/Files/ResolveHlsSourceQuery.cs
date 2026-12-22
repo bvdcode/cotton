@@ -22,7 +22,8 @@ namespace Cotton.Server.Handlers.Files
         CottonDbContext _dbContext,
         IMediator _mediator,
         HlsPlaybackTokenService playbackTokens,
-        FileGraphIntegrityVerifier _fileGraphIntegrity)
+        FileGraphIntegrityVerifier _fileGraphIntegrity,
+        IDatabaseIntegrityVerifier _integrity)
         : IRequestHandler<ResolveHlsSourceQuery, ResolveHlsSourceResult>
     {
         public async Task<ResolveHlsSourceResult> Handle(
@@ -32,8 +33,24 @@ namespace Cotton.Server.Handlers.Files
             Guid? playbackManifest = null;
             FileDownloadAccess? access;
             if (request.Credentials.IsValid && request.Credentials.DownloadToken is string token
-                && playbackTokens.TryRead(token, request.NodeFileId, out Guid ownerId, out Guid manifestId))
+                && playbackTokens.TryRead(token, request.NodeFileId, out Guid shareId,
+                    out Guid ownerId, out Guid manifestId))
             {
+                DateTime now = DateTime.UtcNow;
+                string consumedShareMarker = HlsPlaybackTokenService.CreateConsumedShareMarker(shareId);
+                DownloadToken? consumedShare = await _dbContext.DownloadTokens.SingleOrDefaultAsync(
+                    x => x.Id == shareId
+                        && x.NodeFileId == request.NodeFileId
+                        && x.CreatedByUserId == ownerId
+                        && x.DeleteAfterUse
+                        && x.Token == consumedShareMarker
+                        && (x.ExpiresAt == null || x.ExpiresAt > now), ct);
+                if (consumedShare is null)
+                {
+                    return Failure(ResolveHlsSourceStatus.TokenNotFound);
+                }
+
+                _integrity.RequireValid(_dbContext, consumedShare, "file.hls-playback-token");
                 access = new FileDownloadAccess(ownerId);
                 playbackManifest = manifestId;
             }

@@ -3,6 +3,7 @@
 
 using Cotton.Database;
 using Cotton.Database.Models;
+using Cotton.Server.Services.Streaming;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +23,7 @@ namespace Cotton.Server.Handlers.Files
                 return false;
             }
 
-            db.DownloadTokens.Remove(share);
+            share.Token = HlsPlaybackTokenService.CreateConsumedShareMarker(share.Id);
             try
             {
                 await db.SaveChangesAsync(ct);

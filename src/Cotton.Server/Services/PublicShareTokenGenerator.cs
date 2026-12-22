@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Database;
+using Cotton.Server.Services.Streaming;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Cryptography;
 
@@ -21,7 +22,8 @@ namespace Cotton.Server.Services
         {
             DateTime now = DateTime.UtcNow;
             int activeDownloadTokenCount = await _dbContext.DownloadTokens
-                .CountAsync(x => x.ExpiresAt == null || x.ExpiresAt > now, cancellationToken);
+                .CountAsync(x => !x.Token.StartsWith(HlsPlaybackTokenService.ConsumedShareTokenPrefix)
+                    && (x.ExpiresAt == null || x.ExpiresAt > now), cancellationToken);
             int activeNodeShareTokenCount = await _dbContext.NodeShareTokens
                 .CountAsync(x => x.ExpiresAt == null || x.ExpiresAt > now, cancellationToken);
             int activeShareCount = checked(activeDownloadTokenCount + activeNodeShareTokenCount);
