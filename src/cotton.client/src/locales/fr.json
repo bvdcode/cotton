@@ -252,8 +252,8 @@
       },
       {
         "id": "security-diagnostics",
-        "title": "Audit de sécurité",
-        "description": "Audit de sécurité",
+        "title": "Sécurité",
+        "description": "Sécurité",
         "path": "/admin/security",
         "keywords": [
           "security checkup",
@@ -3079,7 +3079,7 @@
       "notificationsSettings": "Notifications",
       "databaseBackup": "Sauvegarde de la base de données",
       "storageStatistics": "Statistiques de stockage",
-      "securityDiagnostics": "Connexion et diagnostic",
+      "securityDiagnostics": "Sécurité",
       "identityProviders": "Fournisseurs d’identité"
     },
     "roles": {
@@ -3519,7 +3519,7 @@
         "fix": "Dans les paramètres généraux, choisissez Sans proxy pour un déploiement direct, ou utilisez Auto ou saisissez l’adresse du proxy directement connecté, puis vérifiez et enregistrez. Le proxy doit remplacer les en-têtes transmis par le client.",
         "passed": "Le mode de confiance de l’adresse client est explicitement configuré"
       },
-      "title": "Connexion et diagnostic",
+      "title": "Sécurité",
       "description": "Vérifications côté serveur pour l'hygiène des comptes, la gestion de la clé maître et l'exposition de la mémoire des processus.",
       "errors": {
         "loadFailed": "Échec du chargement du diagnostic de sécurité."

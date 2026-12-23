@@ -231,8 +231,8 @@
       },
       {
         "id": "security-diagnostics",
-        "title": "Security checkup",
-        "description": "Security checkup",
+        "title": "Security",
+        "description": "Security",
         "path": "/admin/security",
         "keywords": [
           "security checkup",
@@ -2876,7 +2876,7 @@
       "notificationsSettings": "Notifications",
       "databaseBackup": "Database backup",
       "storageStatistics": "Storage statistics",
-      "securityDiagnostics": "Sign-in and diagnostics",
+      "securityDiagnostics": "Security",
       "identityProviders": "Identity providers"
     },
     "roles": {
@@ -3316,7 +3316,7 @@
         "fix": "In General settings, choose No proxy for a direct deployment, or use Auto or enter the immediate proxy address and then verify and save it. Ensure a proxy overwrites client-supplied forwarding headers.",
         "passed": "Client-address trust mode is explicitly configured"
       },
-      "title": "Sign-in and diagnostics",
+      "title": "Security",
       "description": "Server-side checks for account hygiene, master-key handling, and process-memory exposure.",
       "errors": {
         "loadFailed": "Failed to load security diagnostics."

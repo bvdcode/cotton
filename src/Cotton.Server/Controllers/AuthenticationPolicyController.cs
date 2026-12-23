@@ -25,7 +25,8 @@ namespace Cotton.Server.Controllers
         {
             return await mediator.Send(new SetTwoFactorRequirementCommand(
                 request.Enabled, request.ExemptOpenIdFromTwoFactor,
-                User.FindFirstValue(AuthSessionIssuer.AuthenticationMethodClaim), GetFallbackPublicBaseUrl()), cancellationToken);
+                User.FindFirstValue(AuthSessionIssuer.AuthenticationMethodClaim),
+                AuthSessionIssuer.HasOpenIdAuthentication(User), GetFallbackPublicBaseUrl()), cancellationToken);
         }
     }
 }

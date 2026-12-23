@@ -230,6 +230,33 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(settings.GetServerSettings().AuthenticationPolicy, Is.EqualTo(AuthenticationPolicy.Optional));
         }
 
+        [Test]
+        public async Task OpenIdSession_CanEnableTwoFactorExceptOpenId()
+        {
+            AuthSessionResponseDto original = await LoginAsync("admin", "testpassword");
+            await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
+            IServiceProvider services = scope.ServiceProvider;
+            User user = await services.GetRequiredService<CottonDbContext>().Users.SingleAsync(item => item.Id == original.User.Id);
+            IHttpContextAccessor accessor = services.GetRequiredService<IHttpContextAccessor>();
+            accessor.HttpContext = new DefaultHttpContext { RequestServices = services };
+            accessor.HttpContext.Connection.RemoteIpAddress = IPAddress.Loopback;
+            AuthSessionResponseDto openId = await services.GetRequiredService<AuthSessionIssuer>()
+                .SignInAsync(user, false, AuthType.OpenIdConnect);
+            accessor.HttpContext = null;
+
+            UseSession(openId);
+            using HttpResponseMessage strict = await _client!.PatchAsJsonAsync("https://localhost" + Policy,
+                new { enabled = true, exemptOpenIdFromTwoFactor = false });
+            Assert.That(strict.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(await strict.Content.ReadAsStringAsync(), Does.Contain("two_factor_session_required"));
+
+            using HttpResponseMessage exceptOpenId = await _client.PatchAsJsonAsync("https://localhost" + Policy,
+                new { enabled = true, exemptOpenIdFromTwoFactor = true });
+            exceptOpenId.EnsureSuccessStatusCode();
+            Assert.That(services.GetRequiredService<SettingsProvider>().GetServerSettings().AuthenticationPolicy,
+                Is.EqualTo(AuthenticationPolicy.RequireTwoFactorExceptOpenId));
+        }
+
         [TestCase(UserRole.User, false)]
         [TestCase(UserRole.User, true)]
         [TestCase(UserRole.Admin, false)]

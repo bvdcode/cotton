@@ -12,14 +12,16 @@ using Microsoft.AspNetCore.Mvc;
 namespace Cotton.Server.Handlers.Settings
 {
     public record SetTwoFactorRequirementCommand(bool Enabled, bool ExemptOpenIdFromTwoFactor,
-        string? AuthenticationMethod, string BaseUrl) : IRequest<ActionResult>;
+        string? AuthenticationMethod, bool HasOpenIdAuthentication, string BaseUrl) : IRequest<ActionResult>;
 
     public class SetTwoFactorRequirementCommandHandler(SettingsProvider settings)
         : IRequestHandler<SetTwoFactorRequirementCommand, ActionResult>
     {
         public async Task<ActionResult> Handle(SetTwoFactorRequirementCommand request, CancellationToken cancellationToken)
         {
-            if (request.Enabled && request.AuthenticationMethod is not (nameof(AuthType.TimeBasedOneTimePassword) or nameof(AuthType.Passkey)))
+            bool hasRecentFactor = request.AuthenticationMethod is nameof(AuthType.TimeBasedOneTimePassword) or nameof(AuthType.Passkey);
+            bool canEnableOpenIdException = request.ExemptOpenIdFromTwoFactor && request.HasOpenIdAuthentication;
+            if (request.Enabled && !hasRecentFactor && !canEnableOpenIdException)
             {
                 return new ApiProblemResult(StatusCodes.Status403Forbidden,
                     "Sign in with a passkey or an authenticator code to enable this setting.", "two_factor_session_required");

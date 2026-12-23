@@ -252,8 +252,8 @@
       },
       {
         "id": "security-diagnostics",
-        "title": "Przegląd bezpieczeństwa",
-        "description": "Przegląd bezpieczeństwa",
+        "title": "Bezpieczeństwo",
+        "description": "Bezpieczeństwo",
         "path": "/admin/security",
         "keywords": [
           "security checkup",
@@ -3123,7 +3123,7 @@
       "notificationsSettings": "Powiadomienia",
       "databaseBackup": "Kopia zapasowa bazy danych",
       "storageStatistics": "Statystyki magazynu",
-      "securityDiagnostics": "Logowanie i diagnostyka",
+      "securityDiagnostics": "Bezpieczeństwo",
       "identityProviders": "Dostawcy tożsamości"
     },
     "roles": {
@@ -3563,7 +3563,7 @@
         "fix": "W ustawieniach ogólnych wybierz Bez proxy dla wdrożenia bezpośredniego albo użyj opcji Automatycznie lub wpisz adres bezpośredniego proxy, następnie sprawdź i zapisz. Proxy musi nadpisywać nagłówki przekazywane przez klienta.",
         "passed": "Tryb zaufania adresu klienta jest jawnie skonfigurowany"
       },
-      "title": "Logowanie i diagnostyka",
+      "title": "Bezpieczeństwo",
       "description": "Kontrole po stronie serwera dotyczące higieny konta, obsługi klucza głównego i ekspozycji pamięci procesu.",
       "errors": {
         "loadFailed": "Nie udało się załadować diagnostyki bezpieczeństwa."

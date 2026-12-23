@@ -252,8 +252,8 @@
       },
       {
         "id": "security-diagnostics",
-        "title": "Beveiligingscontrole",
-        "description": "Beveiligingscontrole",
+        "title": "Beveiliging",
+        "description": "Beveiliging",
         "path": "/admin/security",
         "keywords": [
           "security checkup",
@@ -3080,7 +3080,7 @@
       "notificationsSettings": "Meldingen",
       "databaseBackup": "Databaseback-up",
       "storageStatistics": "Opslagstatistieken",
-      "securityDiagnostics": "Aanmelden en diagnostiek",
+      "securityDiagnostics": "Beveiliging",
       "identityProviders": "Identiteitsproviders"
     },
     "roles": {
@@ -3520,7 +3520,7 @@
         "fix": "Kies bij Algemene instellingen Zonder proxy voor een directe installatie, of gebruik Automatisch of voer het adres van de direct verbonden proxy in en controleer en bewaar dit. Een proxy moet doorgestuurde clientheaders overschrijven.",
         "passed": "De vertrouwensmodus voor clientadressen is expliciet ingesteld"
       },
-      "title": "Aanmelden en diagnostiek",
+      "title": "Beveiliging",
       "description": "Controles aan de serverzijde voor accounthygiëne, behandeling van de hoofdsleutel en blootstelling van procesgeheugen.",
       "errors": {
         "loadFailed": "Laden van beveiligingsdiagnostiek mislukt."

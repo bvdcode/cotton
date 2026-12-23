@@ -252,8 +252,8 @@
       },
       {
         "id": "security-diagnostics",
-        "title": "Sicherheitsprüfung",
-        "description": "Sicherheitsprüfung",
+        "title": "Sicherheit",
+        "description": "Sicherheit",
         "path": "/admin/security",
         "keywords": [
           "security checkup",
@@ -3075,7 +3075,7 @@
       "notificationsSettings": "Benachrichtigungen",
       "databaseBackup": "Datenbanksicherung",
       "storageStatistics": "Speicherstatistiken",
-      "securityDiagnostics": "Anmeldung und Diagnose",
+      "securityDiagnostics": "Sicherheit",
       "identityProviders": "Identitätsanbieter"
     },
     "roles": {
@@ -3515,7 +3515,7 @@
         "fix": "Unter Allgemeine Einstellungen für eine direkte Bereitstellung Ohne Proxy wählen oder Automatisch verwenden bzw. die Adresse des unmittelbar verbundenen Proxys eingeben und anschließend prüfen und speichern. Ein Proxy muss Client-Forwarding-Header überschreiben.",
         "passed": "Der Vertrauensmodus für Clientadressen ist ausdrücklich konfiguriert"
       },
-      "title": "Anmeldung und Diagnose",
+      "title": "Sicherheit",
       "description": "Serverseitige Prüfungen für Kontohygiene, Master-Key-Handhabung und Speicherexposition des Prozesses.",
       "errors": {
         "loadFailed": "Sicherheitsdiagnose konnte nicht geladen werden."

@@ -252,8 +252,8 @@
       },
       {
         "id": "security-diagnostics",
-        "title": "Controllo della sicurezza",
-        "description": "Controllo della sicurezza",
+        "title": "Sicurezza",
+        "description": "Sicurezza",
         "path": "/admin/security",
         "keywords": [
           "security checkup",
@@ -3081,7 +3081,7 @@
       "notificationsSettings": "Notifiche",
       "databaseBackup": "Backup del database",
       "storageStatistics": "Statistiche di archiviazione",
-      "securityDiagnostics": "Accesso e diagnostica",
+      "securityDiagnostics": "Sicurezza",
       "identityProviders": "Provider di identità"
     },
     "roles": {
@@ -3521,7 +3521,7 @@
         "fix": "Nelle impostazioni generali scegli Senza proxy per una distribuzione diretta, oppure usa Auto o inserisci l’indirizzo del proxy collegato direttamente, quindi verifica e salva. Il proxy deve sovrascrivere gli header di inoltro inviati dal client.",
         "passed": "La modalità di attendibilità dell’indirizzo client è configurata esplicitamente"
       },
-      "title": "Accesso e diagnostica",
+      "title": "Sicurezza",
       "description": "Controlli lato server per l'igiene degli account, la gestione della chiave master e l'esposizione della memoria del processo.",
       "errors": {
         "loadFailed": "Impossibile caricare la diagnostica di sicurezza."
