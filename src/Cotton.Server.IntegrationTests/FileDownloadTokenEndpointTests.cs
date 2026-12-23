@@ -82,10 +82,7 @@ namespace Cotton.Server.IntegrationTests
                 Assert.That(result.StatusCode, Is.EqualTo(HttpStatusCode.NotFound), invalid);
             }
             Assert.That(await _client.GetStringAsync(share), Is.EqualTo("0123456789"));
-            Assert.That(await DbContext.DownloadTokens.CountAsync(
-                token => token.Token.StartsWith(HlsPlaybackTokenService.ConsumedShareTokenPrefix)), Is.EqualTo(1));
-            Assert.That(await DbContext.DownloadTokens.CountAsync(
-                token => !token.Token.StartsWith(HlsPlaybackTokenService.ConsumedShareTokenPrefix)), Is.EqualTo(1));
+            Assert.That(await DbContext.DownloadTokens.CountAsync(), Is.EqualTo(1));
         }
 
         [Test]
@@ -197,7 +194,10 @@ namespace Cotton.Server.IntegrationTests
                 Is.EquivalentTo(new[] { HttpStatusCode.OK, HttpStatusCode.NotFound }));
             string ordinary = regular.Replace("/download?", "/hls/master.m3u8?", StringComparison.Ordinal);
             Assert.That(await _client.GetStringAsync(ordinary), Does.Contain("playlist.m3u8?token="));
-            Assert.That(await DbContext.DownloadTokens.CountAsync(), Is.EqualTo(1));
+            Assert.That(await DbContext.DownloadTokens.CountAsync(
+                token => token.Token.StartsWith(HlsPlaybackTokenService.ConsumedShareTokenPrefix)), Is.EqualTo(1));
+            Assert.That(await DbContext.DownloadTokens.CountAsync(
+                token => !token.Token.StartsWith(HlsPlaybackTokenService.ConsumedShareTokenPrefix)), Is.EqualTo(1));
         }
 
         [Test]
