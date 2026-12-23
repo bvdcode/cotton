@@ -82,6 +82,7 @@ export function RequiredFactorsPage() {
         )}
         <PasskeysCard
           showRecovery={false}
+          username={profile.data?.username ?? user.username}
           totpEnabled={Boolean(profile.data?.isTotpEnabled ?? user.isTotpEnabled)}
         />
         {error && !profile.isError && <Alert severity="warning">{error}</Alert>}

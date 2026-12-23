@@ -46,9 +46,11 @@ import { useRecentFactor } from "./useRecentFactor";
 export const PasskeysCard = ({
   showRecovery = true,
   totpEnabled,
+  username,
 }: {
   showRecovery?: boolean;
   totpEnabled: boolean;
+  username: string;
 }) => {
   const { t } = useTranslation("profile");
   const [revision, setRevision] = useState(0);
@@ -64,7 +66,7 @@ export const PasskeysCard = ({
   const [renameName, setRenameName] = useState("");
   const [renaming, setRenaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const withRecentFactor = useRecentFactor(totpEnabled, setError);
+  const withRecentFactor = useRecentFactor(totpEnabled, username, setError);
   const localizedDefaultNames: PasskeyDefaultNames = {
     Unknown: t("passkeys.defaultNames.passkey"),
     SecurityKey: t("passkeys.defaultNames.securityKey"),
@@ -336,7 +338,7 @@ export const PasskeysCard = ({
           )}
         </Stack>
         {showRecovery && !totpEnabled && credentials.length > 0 && (
-          <RecoveryCodeSettings />
+          <RecoveryCodeSettings username={username} />
         )}
       </ProfileAccordionCard>
 

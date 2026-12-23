@@ -11,14 +11,16 @@ import { useRecentFactor } from "./useRecentFactor";
 
 export function RecoveryCodeSettings({
   totpEnabled = false,
+  username,
 }: {
   totpEnabled?: boolean;
+  username: string;
 }) {
   const { t } = useTranslation("profile");
   const confirm = useConfirm();
   const [codes, setCodes] = useState<string[]>([]);
   const [error, setError] = useState("");
-  const withRecentFactor = useRecentFactor(totpEnabled, setError);
+  const withRecentFactor = useRecentFactor(totpEnabled, username, setError);
   const [busy, setBusy] = useState(false);
   const replace = async () => {
     if (busy) {

@@ -22,7 +22,7 @@ async function requestReplacement() {
   });
   render(
     <ConfirmProvider>
-      <RecoveryCodeSettings totpEnabled />
+      <RecoveryCodeSettings totpEnabled username="member" />
     </ConfirmProvider>,
   );
   fireEvent.click(

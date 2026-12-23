@@ -2,12 +2,34 @@ import { TextField } from "@mui/material";
 import { useConfirm } from "material-ui-confirm";
 import { useTranslation } from "react-i18next";
 import { isAxiosError } from "@shared/api/httpClient";
+import { passkeysApi } from "@shared/api/passkeysApi";
 import { needsRecentFactor } from "@shared/api/recoveryCodesApi";
+import {
+  isPasskeySupported,
+  serializeAssertionCredential,
+  toCredentialRequestOptions,
+} from "@shared/passkeys/webauthn";
 import { totpApi } from "@shared/api/totpApi";
 import { getTotpErrorKey } from "../../login/loginUtils";
 
+async function authenticateWithPasskey(username: string): Promise<void> {
+  const optionsResponse = await passkeysApi.beginAssertion(username);
+  const credential = await navigator.credentials.get({
+    publicKey: toCredentialRequestOptions(optionsResponse.options),
+  });
+  if (!(credential instanceof PublicKeyCredential)) {
+    throw new TypeError("Expected an authenticator assertion response");
+  }
+  await passkeysApi.finishAssertion(
+    optionsResponse.requestId,
+    false,
+    serializeAssertionCredential(credential),
+  );
+}
+
 export function useRecentFactor(
   totpEnabled: boolean,
+  username: string,
   setError: (message: string) => void,
 ) {
   const confirm = useConfirm();
@@ -17,8 +39,19 @@ export function useRecentFactor(
     try {
       return await action();
     } catch (error) {
-      if (!totpEnabled || !needsRecentFactor(error)) {
+      if (!needsRecentFactor(error)) {
         throw error;
+      }
+      if (!totpEnabled) {
+        if (!isPasskeySupported()) {
+          throw error;
+        }
+        try {
+          await authenticateWithPasskey(username);
+        } catch {
+          throw error;
+        }
+        return action();
       }
     }
 

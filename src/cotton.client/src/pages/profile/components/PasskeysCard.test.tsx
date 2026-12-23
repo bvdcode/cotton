@@ -11,6 +11,8 @@ const passkeysApi = vi.hoisted(() => ({
   list: vi.fn<() => Promise<PasskeyCredential[]>>(),
   beginRegistration: vi.fn(),
   finishRegistration: vi.fn(),
+  beginAssertion: vi.fn(),
+  finishAssertion: vi.fn(),
   setLabel:
     vi.fn<
       (credentialId: string, label: string | null) => Promise<PasskeyCredential>
@@ -23,6 +25,8 @@ vi.mock("../../../shared/api/passkeysApi", () => ({ passkeysApi }));
 vi.mock("../../../shared/passkeys/webauthn", () => ({
   isPasskeySupported: () => true,
   createPasskey: async () => ({ id: "new-credential" }),
+  serializeAssertionCredential: () => ({ id: "assertion-credential" }),
+  toCredentialRequestOptions: (options: object) => options,
 }));
 
 const createCredential = (
@@ -63,7 +67,7 @@ const setMobileViewport = (matches: boolean): void => {
 const renderExpandedCard = async (totpEnabled = false): Promise<void> => {
   render(
     <ConfirmProvider>
-      <PasskeysCard totpEnabled={totpEnabled} />
+      <PasskeysCard totpEnabled={totpEnabled} username="member" />
     </ConfirmProvider>,
   );
   await waitFor(() => expect(passkeysApi.list).toHaveBeenCalledOnce());
@@ -90,6 +94,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   await i18n.changeLanguage("en");
 });
 
@@ -209,6 +214,42 @@ describe("PasskeysCard", () => {
     ).toBeEnabled();
     expect(screen.getByText("Existing key")).toBeInTheDocument();
     expect(passkeysApi.delete).toHaveBeenCalledOnce();
+  });
+
+  it("uses a passkey to retry a recent-factor action when TOTP is disabled", async () => {
+    const key = createCredential({ label: "Existing key" });
+    passkeysApi.list.mockResolvedValueOnce([key]);
+    passkeysApi.delete.mockRejectedValueOnce(proofRequired).mockResolvedValueOnce();
+    passkeysApi.beginAssertion.mockResolvedValueOnce({
+      requestId: "assertion",
+      options: {},
+    });
+    passkeysApi.finishAssertion.mockResolvedValueOnce({});
+    class TestPublicKeyCredential {
+      public readonly id = "assertion-credential";
+    }
+    vi.stubGlobal("PublicKeyCredential", TestPublicKeyCredential);
+    const getCredentials = vi.fn().mockResolvedValueOnce(
+      new TestPublicKeyCredential(),
+    );
+    Object.defineProperty(navigator, "credentials", {
+      configurable: true,
+      value: { get: getCredentials },
+    });
+
+    await renderExpandedCard();
+    fireEvent.click(
+      screen.getByRole("button", { name: ru.profile.passkeys.delete }),
+    );
+
+    await waitFor(() => expect(passkeysApi.delete).toHaveBeenCalledTimes(2));
+    expect(passkeysApi.beginAssertion).toHaveBeenCalledWith("member");
+    expect(passkeysApi.finishAssertion).toHaveBeenCalledWith(
+      "assertion",
+      false,
+      { id: "assertion-credential" },
+    );
+    expect(getCredentials).toHaveBeenCalledOnce();
   });
 
   it("refreshes the passkey list after another registration wins", async () => {
