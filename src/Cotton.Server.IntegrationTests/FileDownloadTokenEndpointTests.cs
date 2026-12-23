@@ -82,7 +82,10 @@ namespace Cotton.Server.IntegrationTests
                 Assert.That(result.StatusCode, Is.EqualTo(HttpStatusCode.NotFound), invalid);
             }
             Assert.That(await _client.GetStringAsync(share), Is.EqualTo("0123456789"));
-            Assert.That(await DbContext.DownloadTokens.CountAsync(), Is.EqualTo(1));
+            Assert.That(await DbContext.DownloadTokens.CountAsync(
+                token => token.Token.StartsWith(HlsPlaybackTokenService.ConsumedShareTokenPrefix)), Is.EqualTo(1));
+            Assert.That(await DbContext.DownloadTokens.CountAsync(
+                token => !token.Token.StartsWith(HlsPlaybackTokenService.ConsumedShareTokenPrefix)), Is.EqualTo(1));
         }
 
         [Test]
