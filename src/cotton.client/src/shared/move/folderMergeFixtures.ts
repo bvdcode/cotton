@@ -102,7 +102,7 @@ export class TransferFixture {
   readonly deleteNode = vi.fn(
     async (id: string, skipTrash: boolean, onlyIfEmpty: boolean) => {
       if (
-        skipTrash ||
+        !skipTrash ||
         !onlyIfEmpty ||
         [...this.folders.values()].some((node) => node.parentId === id) ||
         [...this.files.values()].some((file) => file.nodeId === id)

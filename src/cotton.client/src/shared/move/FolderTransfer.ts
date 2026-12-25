@@ -1,5 +1,4 @@
 import { nodesApi } from "../api/nodesApi";
-import { fetchAllRawNodeChildren } from "../api/nodeChildren";
 import { useVault } from "../crypto/vault";
 import {
   getMoveTarget,
@@ -14,6 +13,7 @@ import type {
 import { createConflictResolver } from "../types/createConflictResolver";
 import { ConflictAction } from "../types/nameConflict";
 import { FolderTransferNames } from "./FolderTransferNames";
+import { mergeChildren } from "./mergeChildren";
 import {
   moveItemWithConflictResolution,
   type MoveConflictResolver,
@@ -43,10 +43,11 @@ export class FolderTransfer {
     movedFoldersToEncrypt: [],
   };
   private readonly namesByParent = new Map<string, FolderTransferNames>();
-  private readonly confirmConflict: MoveConflictResolver;
+  private readonly confirmFileConflict: MoveConflictResolver;
+  private readonly confirmFolderConflict: MoveConflictResolver;
   private readonly operation: FileTransferOperation;
   private readonly prepareEncryptedTarget: (() => Promise<void>) | undefined;
-  private skipAllConflicts = false;
+  private skipAllFileConflicts = false;
 
   constructor(
     operation: FileTransferOperation,
@@ -55,7 +56,8 @@ export class FolderTransfer {
   ) {
     this.operation = operation;
     this.prepareEncryptedTarget = prepareEncryptedTarget;
-    this.confirmConflict = createConflictResolver(confirmConflict);
+    this.confirmFileConflict = createConflictResolver(confirmConflict);
+    this.confirmFolderConflict = createConflictResolver(confirmConflict);
   }
 
   async execute(
@@ -78,11 +80,16 @@ export class FolderTransfer {
         encryptFolders: encryptsNewFiles,
         hasMoreItems,
         folderNames: names,
-        skipAllConflicts: this.skipAllConflicts,
-        confirmConflict: (prompt) =>
-          mergeFolders && prompt.canMerge
-            ? Promise.resolve(ConflictAction.Merge)
-            : this.confirmConflict(prompt),
+        skipAllConflicts: item.kind === "file" && this.skipAllFileConflicts,
+        confirmConflict: async (prompt) => {
+          if (item.kind === "file") {
+            return this.confirmFileConflict(prompt);
+          }
+          if (mergeFolders && prompt.canMerge) {
+            return ConflictAction.Merge;
+          }
+          return this.confirmFolderConflict(prompt);
+        },
       });
       switch (outcome.kind) {
         case "merge":
@@ -101,7 +108,7 @@ export class FolderTransfer {
           return { kind: "completed", item: transferred };
         }
         case "skipped":
-          this.skipAllConflicts ||= outcome.skipAll;
+          this.skipAllFileConflicts ||= item.kind === "file" && outcome.skipAll;
           return { kind: "skipped" };
         case "failed":
         case "cancelled":
@@ -151,28 +158,22 @@ export class FolderTransfer {
     if (target.encryptsNewFiles) {
       await this.prepareEncryptedTarget?.();
     }
-    const { content } = await fetchAllRawNodeChildren(item.id);
     this.result.sourceParents.add(targetId);
-    const children: MoveClipboardItem[] = [
-      ...content.nodes.map((node): MoveClipboardItem => ({
-        id: node.id,
-        kind: "folder",
-        sourceParentId: item.id,
-      })),
-      ...content.files.map((file): MoveClipboardItem => ({
-        id: file.id,
-        kind: "file",
-        sourceParentId: item.id,
-        file,
-      })),
-    ];
+    if (this.operation === "move") {
+      this.result.sourceParents.add(item.id);
+    }
     let incomplete: TransferOutcome | null = null;
-    for (const [index, child] of children.entries()) {
+    const children = mergeChildren(
+      item.id,
+      targetId,
+      this.operation === "move",
+    );
+    for await (const { child, hasMore } of children) {
       const outcome = await this.execute(
         child,
         targetId,
         target.encryptsNewFiles,
-        hasMoreItems || index < children.length - 1,
+        hasMoreItems || hasMore,
         true,
       );
       switch (outcome.kind) {
@@ -192,7 +193,7 @@ export class FolderTransfer {
       return incomplete;
     }
     if (this.operation === "move") {
-      await nodesApi.deleteNode(item.id, false, true);
+      await nodesApi.deleteNode(item.id, true, true);
       removeMergedFolderFromCache(item);
       this.result.sourceParents.delete(item.id);
       this.result.sourceParents.add(item.sourceParentId);
