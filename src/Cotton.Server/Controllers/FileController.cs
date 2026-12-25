@@ -26,6 +26,15 @@ namespace Cotton.Server.Controllers
         IStoragePipeline _storage) : ControllerBase
     {
         [Authorize]
+        [HttpPost(Routes.V1.Files + "/merge-duplicates")]
+        public async Task<IActionResult> MergeDuplicateFiles([FromBody] MergeDuplicateFilesRequestDto request)
+        {
+            int merged = await _mediator.Send(new MergeDuplicateFilesRequest(User.GetUserId(), request),
+                HttpContext.RequestAborted);
+            return Ok(merged);
+        }
+
+        [Authorize]
         [HttpPost(Routes.V1.Files + "/{nodeFileId:guid}/copy")]
         public async Task<IActionResult> CopyFile(Guid nodeFileId, [FromBody] CopyItemRequestDto request)
         {
