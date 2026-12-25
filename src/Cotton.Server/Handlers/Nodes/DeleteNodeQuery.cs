@@ -42,11 +42,7 @@ namespace Cotton.Server.Handlers.Nodes
     {
         public async Task<Guid> Handle(DeleteNodeQuery request, CancellationToken ct)
         {
-            if (request.OnlyIfEmpty && request.SkipTrash)
-            {
-                throw new BadRequestException<Node>("Empty-folder cleanup must use the trash.");
-            }
-            Node node = await _dbContext.Nodes
+            Node node = await _dbContext.Nodes.AsNoTracking()
                 .Where(x => x.Id == request.NodeId && x.OwnerId == request.UserId)
                 .SingleOrDefaultAsync(cancellationToken: ct)
                     ?? throw new EntityNotFoundException(nameof(Node), "Folder not found.");
@@ -56,35 +52,39 @@ namespace Cotton.Server.Handlers.Nodes
             }
 
             Guid parentNodeId = node.ParentId.Value;
-            if (request.SkipTrash)
+            if (request.SkipTrash && !request.OnlyIfEmpty)
             {
                 await DeletePermanentlyAsync(request, node, ct);
             }
             else
             {
-                await MoveToTrashAsync(request, node, ct);
+                await RemoveFromLayoutAsync(request, node, ct);
             }
 
             return parentNodeId;
         }
 
-        private async Task MoveToTrashAsync(DeleteNodeQuery command, Node node, CancellationToken ct)
+        private async Task RemoveFromLayoutAsync(DeleteNodeQuery command, Node original, CancellationToken ct)
         {
-            await using IAsyncDisposable layoutGate = await _layoutGate.EnterAsync(node.LayoutId, ct);
+            await using IAsyncDisposable layoutGate = await _layoutGate.EnterAsync(original.LayoutId, ct);
             await using IDbContextTransaction? tx = _dbContext.Database.CurrentTransaction is null
                 ? await _dbContext.Database.BeginTransactionAsync(ct)
                 : null;
 
-            node = await _dbContext.Nodes
-                    .Where(x => x.Id == command.NodeId && x.OwnerId == command.UserId)
+            Node node = await _dbContext.Nodes
+                    .Where(x => x.Id == command.NodeId && x.OwnerId == command.UserId && x.LayoutId == original.LayoutId)
                     .SingleOrDefaultAsync(ct)
                 ?? throw new EntityNotFoundException(nameof(Node), "Folder not found.");
 
             if (node.ParentId is null || node.Type != NodeType.Default)
             {
-                throw new EntityNotFoundException(nameof(Node), "Folder is not available to move to trash.");
+                throw new EntityNotFoundException(nameof(Node), "Folder is not in the active layout.");
             }
 
+            if (node.ParentId != original.ParentId)
+            {
+                throw new DuplicateException("Folder has moved.");
+            }
             if (command.OnlyIfEmpty &&
                 (await _dbContext.Nodes.AnyAsync(x => x.ParentId == node.Id, ct) ||
                  await _dbContext.NodeFiles.AnyAsync(x => x.NodeId == node.Id, ct)))
@@ -92,16 +92,21 @@ namespace Cotton.Server.Handlers.Nodes
                 throw new DuplicateException("Folder is no longer empty.");
             }
 
-            IReadOnlyList<TrashParent> parents = await _mediator.Send(
-                new CaptureTrashParentsQuery(command.UserId, node.ParentId.Value), ct);
-            node.Metadata = TrashParentMetadata.Write(node.Metadata, parents);
-
-            Node trashItem = await _layouts.CreateTrashItemAsync(command.UserId, ct);
             _syncChanges.StageFolderChange(SyncChangeKind.FolderDeleted, node, node.ParentId.Value);
-            node.SetParent(trashItem, NodeType.Trash);
-
-            // Ensure the whole subtree is considered trash for browsing/search/filtering.
-            await MoveDescendantsToTrashAsync(command.UserId, node.Id, ct);
+            if (command.SkipTrash && command.OnlyIfEmpty)
+            {
+                await _dbContext.NodeShareTokens.DeleteNodeShareTokensForNodesAsync([node.Id], ct);
+                _dbContext.Nodes.Remove(node);
+            }
+            else
+            {
+                IReadOnlyList<TrashParent> parents = await _mediator.Send(
+                    new CaptureTrashParentsQuery(command.UserId, node.ParentId.Value), ct);
+                node.Metadata = TrashParentMetadata.Write(node.Metadata, parents);
+                Node trashItem = await _layouts.CreateTrashItemAsync(command.UserId, ct);
+                node.SetParent(trashItem, NodeType.Trash);
+                await MoveDescendantsToTrashAsync(command.UserId, node.Id, ct);
+            }
 
             await _dbContext.SaveChangesAsync(ct);
             if (tx is not null)
@@ -109,8 +114,8 @@ namespace Cotton.Server.Handlers.Nodes
                 await tx.CommitAsync(ct);
             }
 
-            _logger.LogInformation("User {UserId} deleted node {NodeId} to trash.",
-                command.UserId, command.NodeId);
+            _logger.LogInformation("User {UserId} deleted node {NodeId}, skip trash: {SkipTrash}.",
+                command.UserId, command.NodeId, command.SkipTrash);
         }
 
         private async Task MoveDescendantsToTrashAsync(Guid userId, Guid rootId, CancellationToken ct)

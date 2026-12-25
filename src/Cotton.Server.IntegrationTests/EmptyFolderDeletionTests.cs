@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Database.Models.Enums;
+using Cotton.Models.Enums;
+
 namespace Cotton.Server.IntegrationTests
 {
     public class EmptyFolderDeletionTests : MoveEndpointTestBase
@@ -18,10 +21,12 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             NodeContentDto content = await GetChildrenAsync(root.Id);
             Assert.That(content.Nodes.Any(x => x.Id == folder.Id), Is.False);
+            Assert.That(await DbContext.Nodes.AnyAsync(x => x.Id == folder.Id && x.Type == NodeType.Trash), Is.True);
         }
 
-        [Test]
-        public async Task DeleteOnlyIfEmpty_FolderWithFile_PreservesContents()
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task DeleteOnlyIfEmpty_FolderWithFile_PreservesContents(bool skipTrash)
         {
             await AuthenticateAsync();
             NodeDto root = await GetRootAsync();
@@ -29,7 +34,7 @@ namespace Cotton.Server.IntegrationTests
             NodeFileManifestDto file = await CreateFileAsync(folder.Id, "keep.txt", "keep");
 
             HttpResponseMessage response = await _client!.DeleteAsync(
-                $"/api/v1/layouts/nodes/{folder.Id}?onlyIfEmpty=true");
+                $"/api/v1/layouts/nodes/{folder.Id}?onlyIfEmpty=true&skipTrash={skipTrash}");
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
             NodeContentDto content = await GetChildrenAsync(folder.Id);
@@ -37,8 +42,9 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(content.Node.ParentId, Is.EqualTo(root.Id));
         }
 
-        [Test]
-        public async Task DeleteOnlyIfEmpty_FolderWithSubfolder_PreservesContents()
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task DeleteOnlyIfEmpty_FolderWithSubfolder_PreservesContents(bool skipTrash)
         {
             await AuthenticateAsync();
             NodeDto root = await GetRootAsync();
@@ -46,7 +52,7 @@ namespace Cotton.Server.IntegrationTests
             NodeDto child = await CreateFolderAsync(folder.Id, "keep");
 
             HttpResponseMessage response = await _client!.DeleteAsync(
-                $"/api/v1/layouts/nodes/{folder.Id}?onlyIfEmpty=true");
+                $"/api/v1/layouts/nodes/{folder.Id}?onlyIfEmpty=true&skipTrash={skipTrash}");
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
             NodeContentDto content = await GetChildrenAsync(folder.Id);
@@ -55,7 +61,7 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
-        public async Task DeleteOnlyIfEmpty_SkipTrash_IsRejected()
+        public async Task DeleteOnlyIfEmpty_SkipTrash_RemovesOnlyEmptyFolderAndRecordsDeletion()
         {
             await AuthenticateAsync();
             NodeDto root = await GetRootAsync();
@@ -64,9 +70,10 @@ namespace Cotton.Server.IntegrationTests
             HttpResponseMessage response = await _client!.DeleteAsync(
                 $"/api/v1/layouts/nodes/{folder.Id}?onlyIfEmpty=true&skipTrash=true");
 
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-            NodeContentDto content = await GetChildrenAsync(root.Id);
-            Assert.That(content.Nodes.Select(x => x.Id), Does.Contain(folder.Id));
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(await DbContext.Nodes.AnyAsync(x => x.Id == folder.Id), Is.False);
+            Assert.That(await DbContext.SyncChanges.CountAsync(x =>
+                x.ItemId == folder.Id && x.Kind == SyncChangeKind.FolderDeleted), Is.EqualTo(1));
         }
     }
 }
