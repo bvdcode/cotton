@@ -1,10 +1,8 @@
 import * as React from "react";
-import { Chip, Tooltip } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import type HlsInstance from "hls.js";
 import type { LoadPolicy } from "hls.js";
 import hlsScriptUrl from "hls.js/dist/hls.min.js?url";
-import { darkTheme } from "../../theme";
 
 const HLS_PLAYLIST_MIME_TYPE = "application/vnd.apple.mpegurl";
 
@@ -199,25 +197,6 @@ export const HlsVideoSlide: React.FC<HlsVideoSlideProps> = ({
           objectFit: "contain",
         }}
       />
-      {active && (
-        <Tooltip
-          title={t("preview.video.hlsHelp")}
-          placement="bottom-start"
-          describeChild
-          slotProps={{ popper: { disablePortal: true } }}
-        >
-          <Chip
-            label="HLS"
-            size="small"
-            tabIndex={0}
-            className="media-lightbox__hls-badge"
-            sx={{
-              bgcolor: darkTheme.palette.background.paper,
-              color: darkTheme.palette.text.primary,
-            }}
-          />
-        </Tooltip>
-      )}
       {active && failure?.src === src && (
         <div className="media-lightbox__hls-error" role="alert">
           {t(failure.message)}

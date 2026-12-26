@@ -5,7 +5,11 @@ import {
   selectGalleryMetadataPosition,
   useUserPreferencesStore,
 } from "../../store/userPreferencesStore";
-import type { MediaItem, SlideWithTitle } from "../../types/mediaLightbox";
+import {
+  HLS_VIDEO_SLIDE_TYPE,
+  type MediaItem,
+  type SlideWithTitle,
+} from "../../types/mediaLightbox";
 import {
   getGalleryMetadataEntries,
   getGalleryMetadataSections,
@@ -152,6 +156,24 @@ describe("gallery metadata", () => {
     expect(
       screen.queryByText("encrypted display metadata"),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows the HLS indicator immediately after the file name", () => {
+    const hlsSlide: SlideWithTitle = {
+      ...slide,
+      type: HLS_VIDEO_SLIDE_TYPE,
+      src: "/video/master.m3u8",
+    };
+
+    render(<MediaLightboxSlideHeader slide={hlsSlide} />);
+
+    const fileName = screen.getByText("photo • original.jpg");
+    const indicator = screen.getByLabelText(
+      i18n.t("preview.video.hlsHelp", { ns: "files" }),
+    );
+
+    expect(fileName.nextElementSibling).toBe(indicator);
+    expect(indicator).toBeVisible();
   });
 
   it("uses readable EXIF descriptions without internal or raw metadata", () => {

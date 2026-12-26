@@ -1,5 +1,7 @@
 import React from "react";
-import { Box } from "@mui/material";
+import { Box, Tooltip } from "@mui/material";
+import { Stream } from "@mui/icons-material";
+import { useTranslation } from "react-i18next";
 import type { Slide } from "yet-another-react-lightbox";
 import type { SlideWithTitle } from "@shared/types/mediaLightbox";
 import {
@@ -56,6 +58,7 @@ export const HlsVideoLightboxSlide = ({
 };
 
 export const MediaLightboxSlideHeader = ({ slide }: { slide: Slide }) => {
+  const { t } = useTranslation("files");
   const source = isSlideWithTitle(slide) ? slide : undefined;
   const maybeTitle = isSlideWithTitle(slide) ? slide.title : undefined;
   const title = typeof maybeTitle === "string" ? maybeTitle : "";
@@ -68,6 +71,8 @@ export const MediaLightboxSlideHeader = ({ slide }: { slide: Slide }) => {
   const size =
     source?.sizeBytes !== undefined ? formatBytes(source.sizeBytes) : "";
   const name = source?.fileName ?? "";
+  const isHls = slide.type === HLS_VIDEO_SLIDE_TYPE;
+  const hlsHelp = t("preview.video.hlsHelp");
 
   return (
     <Box
@@ -92,6 +97,28 @@ export const MediaLightboxSlideHeader = ({ slide }: { slide: Slide }) => {
             </span>
             <span className="media-lightbox__name">{name}</span>
           </>
+        ) : null}
+        {isHls ? (
+          <Tooltip
+            title={hlsHelp}
+            placement="bottom-start"
+            describeChild
+            slotProps={{ popper: { disablePortal: true } }}
+          >
+            <Box
+              component="span"
+              className="media-lightbox__hls-indicator"
+              aria-label={hlsHelp}
+              sx={{
+                color: "success.main",
+                display: "inline-flex",
+                alignItems: "center",
+                pointerEvents: "auto",
+              }}
+            >
+              <Stream fontSize="small" />
+            </Box>
+          </Tooltip>
         ) : null}
       </span>
     </Box>

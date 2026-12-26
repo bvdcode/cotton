@@ -179,11 +179,6 @@ describe("HlsVideoLightboxSlide", () => {
 
       act(() => onError?.("hlsError", { fatal: false }));
       expect(screen.queryByRole("alert")).toBeNull();
-      const badge = screen.getByText("HLS");
-      fireEvent.mouseOver(badge);
-      expect((await screen.findByRole("tooltip")).textContent).toBe(
-        "preview.video.hlsHelp",
-      );
 
       act(() => onError?.("hlsError", { fatal: true }));
       expect(screen.getByRole("alert")).toHaveTextContent(
