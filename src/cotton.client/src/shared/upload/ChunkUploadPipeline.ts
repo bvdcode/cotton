@@ -1,9 +1,13 @@
 import { chunksApi } from "../api/chunksApi";
-import { isAxiosError } from "../api/httpClient";
 import { BoundedByteQueue } from "./BoundedByteQueue";
 import { ChunkHashSession } from "./ChunkHashSession";
 import { globalChunkUploadGate } from "./ChunkUploadGate";
 import { ChunkUploadProgressTracker } from "./ChunkUploadProgressTracker";
+import {
+  executeWithChunkNetworkRetries,
+  isConnectionInterruption,
+  waitForChunkRetry,
+} from "./chunkUploadRetry";
 import {
   getChunkLength,
   type ChunkSegment,
@@ -34,91 +38,6 @@ interface ChunkUploadPipelineResult {
   chunkHashes: string[];
   fileHash: string;
 }
-
-const getRetryDelayMs = (networkFailures: number): number =>
-  Math.min(5000, 250 * 2 ** Math.min(Math.max(0, networkFailures - 1), 4));
-
-const isConnectionInterruption = (error: Error): boolean => {
-  if (!isAxiosError(error)) {
-    return false;
-  }
-
-  if (error.response) {
-    switch (error.response.status) {
-      case 408:
-      case 502:
-      case 503:
-      case 504:
-        return true;
-      default:
-        return false;
-    }
-  }
-
-  const code = (error.code ?? "").toUpperCase();
-  if (code === "ERR_CANCELED") {
-    return false;
-  }
-
-  return (
-    code === "ERR_NETWORK" ||
-    code === "ECONNABORTED" ||
-    code === "ETIMEDOUT" ||
-    code === "ERR_NETWORK_CHANGED" ||
-    Boolean(error.request)
-  );
-};
-
-const waitForDelay = (
-  milliseconds: number,
-  signal: AbortSignal,
-): Promise<void> =>
-  new Promise<void>((resolve, reject) => {
-    if (signal.aborted) {
-      reject(new Error("Upload was cancelled."));
-      return;
-    }
-
-    const timeoutId = globalThis.setTimeout(() => {
-      signal.removeEventListener("abort", onAbort);
-      resolve();
-    }, milliseconds);
-    const onAbort = () => {
-      globalThis.clearTimeout(timeoutId);
-      reject(new Error("Upload was cancelled."));
-    };
-
-    signal.addEventListener("abort", onAbort, { once: true });
-  });
-
-const waitForBrowserOnline = (signal: AbortSignal): Promise<void> =>
-  new Promise<void>((resolve, reject) => {
-    if (signal.aborted) {
-      reject(new Error("Upload was cancelled."));
-      return;
-    }
-
-    if (
-      typeof navigator === "undefined" ||
-      typeof window === "undefined" ||
-      navigator.onLine
-    ) {
-      resolve();
-      return;
-    }
-
-    const onOnline = () => {
-      signal.removeEventListener("abort", onAbort);
-      resolve();
-    };
-    const onAbort = () => {
-      window.removeEventListener("online", onOnline);
-      reject(new Error("Upload was cancelled."));
-    };
-
-    window.addEventListener("online", onOnline, { once: true });
-    signal.addEventListener("abort", onAbort, { once: true });
-  });
 
 export class ChunkUploadPipeline {
   private readonly queue: BoundedByteQueue<PreparedChunk>;
@@ -281,35 +200,16 @@ export class ChunkUploadPipeline {
   }
 
   private async chunkExists(prepared: PreparedChunk): Promise<boolean> {
-    let networkFailures = prepared.segment.networkFailures;
-
-    while (!this.fatalError) {
-      try {
-        return await chunksApi.exists(
-          prepared.hash,
-          this.abortController.signal,
-        );
-      } catch (error) {
-        const failure =
-          error instanceof Error
-            ? error
-            : new Error("Chunk verification failed.");
-        if (!isConnectionInterruption(failure)) {
-          throw failure;
-        }
-
-        networkFailures += 1;
-        await waitForDelay(
-          getRetryDelayMs(networkFailures),
-          this.abortController.signal,
-        );
-        await waitForBrowserOnline(this.abortController.signal);
-        this.throwIfFailed();
-      }
-    }
-
     this.throwIfFailed();
-    throw new Error("Upload pipeline failed.");
+    const result = await executeWithChunkNetworkRetries({
+      operation: () =>
+        chunksApi.exists(prepared.hash, this.abortController.signal),
+      networkFailures: prepared.segment.networkFailures,
+      signal: this.abortController.signal,
+      failureMessage: "Chunk verification failed.",
+      onRetryReady: () => this.throwIfFailed(),
+    });
+    return result.value;
   }
 
   private async recoverInterruptedChunk(
@@ -317,37 +217,22 @@ export class ChunkUploadPipeline {
   ): Promise<PreparedChunk | null> {
     let networkFailures = prepared.segment.networkFailures + 1;
 
-    while (!this.fatalError) {
-      await waitForDelay(
-        getRetryDelayMs(networkFailures),
-        this.abortController.signal,
-      );
-      await waitForBrowserOnline(this.abortController.signal);
-      this.throwIfFailed();
+    await waitForChunkRetry(networkFailures, this.abortController.signal);
+    this.throwIfFailed();
 
-      if (!this.options.sendChunkHashForValidation) {
-        break;
-      }
-
-      try {
-        const exists = await chunksApi.exists(
-          prepared.hash,
-          this.abortController.signal,
-        );
-        if (exists) {
-          this.completeWithoutTransfer(prepared);
-          return null;
-        }
-        break;
-      } catch (error) {
-        const failure =
-          error instanceof Error
-            ? error
-            : new Error("Chunk verification failed.");
-        if (!isConnectionInterruption(failure)) {
-          throw failure;
-        }
-        networkFailures += 1;
+    if (this.options.sendChunkHashForValidation) {
+      const result = await executeWithChunkNetworkRetries({
+        operation: () =>
+          chunksApi.exists(prepared.hash, this.abortController.signal),
+        networkFailures,
+        signal: this.abortController.signal,
+        failureMessage: "Chunk verification failed.",
+        onRetryReady: () => this.throwIfFailed(),
+      });
+      networkFailures = result.networkFailures;
+      if (result.value) {
+        this.completeWithoutTransfer(prepared);
+        return null;
       }
     }
 

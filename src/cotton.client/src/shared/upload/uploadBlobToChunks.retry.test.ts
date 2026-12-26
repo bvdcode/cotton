@@ -268,6 +268,41 @@ describe("uploadBlobToChunks", () => {
     expect(worker.updateFileHash).toHaveBeenCalledOnce();
   });
 
+  it("retries validation after an interrupted upload without rehashing", async () => {
+    vi.useFakeTimers();
+    const worker = createWorker();
+    const chunkBytes = 128 * 1024;
+    mocks.acquire.mockResolvedValue(worker);
+    mocks.chunkExists
+      .mockResolvedValueOnce(false)
+      .mockRejectedValueOnce(createResponseError(502))
+      .mockResolvedValue(false);
+    mocks.uploadChunk
+      .mockRejectedValueOnce(createResponseError(504))
+      .mockResolvedValue(undefined);
+
+    const upload = uploadBlobToChunks({
+      blob: new Blob([new Uint8Array(chunkBytes)]),
+      fileName: "validation-retry.bin",
+      server: {
+        maxChunkSizeBytes: chunkBytes,
+        supportedHashAlgorithm: "sha256",
+      },
+      client: { concurrency: 1 },
+    });
+
+    await vi.waitFor(() => expect(mocks.uploadChunk).toHaveBeenCalledOnce());
+    await vi.runAllTimersAsync();
+    await expect(upload).resolves.toEqual({
+      chunkHashes: ["chunk-0"],
+      fileHash: "file-hash",
+    });
+    expect(mocks.chunkExists).toHaveBeenCalledTimes(3);
+    expect(mocks.uploadChunk).toHaveBeenCalledTimes(2);
+    expect(mocks.hashBuffer).toHaveBeenCalledOnce();
+    expect(worker.updateFileHash).toHaveBeenCalledOnce();
+  });
+
   it("overlaps whole-file hashing with network work and awaits it before digest", async () => {
     const worker = createWorker();
     const fileHashGate = createDeferred<void>();
