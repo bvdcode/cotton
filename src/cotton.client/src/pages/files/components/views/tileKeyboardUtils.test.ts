@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { createFile, createFolder } from "../../../../test/fileFixtures";
 import type { FileSystemTile } from "../../../../shared/types/FileListViewTypes";
-import { getTileId, getTileName, runTileOperation } from "./tileKeyboardUtils";
+import {
+  getTileId,
+  getTileKeyboardAction,
+  getTileName,
+  runTileOperation,
+} from "./tileKeyboardUtils";
 
 const folderTile: FileSystemTile = {
   kind: "folder",
@@ -33,5 +38,30 @@ describe("tile keyboard utilities", () => {
     expect(onFolder).toHaveBeenCalledWith(folderTile);
     expect(onFile).toHaveBeenCalledOnce();
     expect(onFile).toHaveBeenCalledWith(fileTile);
+  });
+
+  it("maps keyboard input to focused-tile actions", () => {
+    expect(getTileKeyboardAction("Backspace", 4, false)).toEqual({
+      kind: "back",
+    });
+    expect(getTileKeyboardAction("F2", 4, false)).toEqual({
+      kind: "rename",
+    });
+    expect(getTileKeyboardAction("Delete", 4, false)).toEqual({
+      kind: "delete",
+    });
+    expect(getTileKeyboardAction("Enter", 4, false)).toEqual({
+      kind: "activate",
+    });
+    expect(getTileKeyboardAction("Enter", 4, true)).toBeNull();
+    expect(getTileKeyboardAction("ArrowUp", 4, false)).toEqual({
+      kind: "navigate",
+      delta: -4,
+    });
+    expect(getTileKeyboardAction("ArrowRight", 4, false)).toEqual({
+      kind: "navigate",
+      delta: 1,
+    });
+    expect(getTileKeyboardAction("PageDown", 4, false)).toBeNull();
   });
 });

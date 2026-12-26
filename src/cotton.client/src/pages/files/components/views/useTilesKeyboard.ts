@@ -12,6 +12,7 @@ import { useNameNavigation } from "@shared/hooks/useNameNavigation";
 import {
   getTileId,
   getTileName,
+  getTileKeyboardAction,
   runTileOperation,
 } from "./tileKeyboardUtils";
 
@@ -93,10 +94,7 @@ export const useTilesKeyboard = (options: {
   const virtuosoRef = useRef<VirtuosoHandle | null>(null);
   const activeIndexRef = useRef<number | null>(null);
   const focusAnimationFrameRef = useRef<number | null>(null);
-  const orderedIds = useMemo(
-    () => tiles.map(getTileId),
-    [tiles],
-  );
+  const orderedIds = useMemo(() => tiles.map(getTileId), [tiles]);
 
   const selectedIndex = useMemo(() => {
     if (!selectedIds || selectedIds.size === 0) return null;
@@ -218,10 +216,7 @@ export const useTilesKeyboard = (options: {
 
   useNameNavigation(
     containerRef,
-    useCallback(
-      () => tiles.map(getTileName),
-      [tiles],
-    ),
+    useCallback(() => tiles.map(getTileName), [tiles]),
     focusTileByIndex,
   );
 
@@ -279,7 +274,8 @@ export const useTilesKeyboard = (options: {
 
       runTileOperation(
         tiles[index],
-        (tile) => folderOperations.onStartRename?.(tile.node.id, tile.node.name),
+        (tile) =>
+          folderOperations.onStartRename?.(tile.node.id, tile.node.name),
         (tile) => fileOperations.onStartRename?.(tile.file.id, tile.file.name),
       );
     },
@@ -306,7 +302,15 @@ export const useTilesKeyboard = (options: {
       if (isEditableTarget(event.target)) return;
       if (shouldIgnoreShortcutTarget(event.target)) return;
 
-      if (event.key === "Backspace") {
+      const focusedTileIndex = getTileIndexFromTarget(event.target);
+      const action = getTileKeyboardAction(
+        event.key,
+        columns,
+        focusedTileIndex !== null,
+      );
+      if (action === null) return;
+
+      if (action.kind === "back") {
         if (!onNavigateBack) return;
 
         event.preventDefault();
@@ -318,57 +322,30 @@ export const useTilesKeyboard = (options: {
       const currentIndex = resolveCurrentIndex(event.target);
       if (currentIndex === null) return;
 
-      if (event.key === "F2") {
+      if (action.kind === "rename" || action.kind === "delete") {
         event.preventDefault();
         event.stopPropagation();
-        renameTileByIndex(currentIndex);
-        return;
-      }
 
-      if (event.key === "Delete") {
-        event.preventDefault();
-        event.stopPropagation();
-        deleteTileByIndex(currentIndex);
-        return;
-      }
-
-      if (event.key === "Enter") {
-        const focusedTileIndex = getTileIndexFromTarget(event.target);
-
-        if (focusedTileIndex !== null) {
-          return;
+        if (action.kind === "rename") {
+          renameTileByIndex(currentIndex);
+        } else {
+          deleteTileByIndex(currentIndex);
         }
-
-        event.preventDefault();
-        event.stopPropagation();
-
-        focusTileByIndex(currentIndex);
-        activateTileByIndex(currentIndex);
-        return;
-      }
-
-      const delta = (() => {
-        switch (event.key) {
-          case "ArrowLeft":
-            return -1;
-          case "ArrowRight":
-            return 1;
-          case "ArrowUp":
-            return -columns;
-          case "ArrowDown":
-            return columns;
-          default:
-            return null;
-        }
-      })();
-
-      if (delta === null) {
         return;
       }
 
       event.preventDefault();
       event.stopPropagation();
-      focusTileByIndex(currentIndex + delta);
+
+      switch (action.kind) {
+        case "activate":
+          focusTileByIndex(currentIndex);
+          activateTileByIndex(currentIndex);
+          return;
+        case "navigate":
+          focusTileByIndex(currentIndex + action.delta);
+          return;
+      }
     },
     [
       activateTileByIndex,
