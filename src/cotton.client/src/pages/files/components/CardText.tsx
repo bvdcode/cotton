@@ -14,16 +14,17 @@ const CardActionButton = ({
   <Box
     className="card-menu-slot"
     sx={{
-      width: 0,
+      width: 28,
       height: 28,
       overflow: "visible",
       opacity: 0,
-      pointerEvents: "auto",
-      transition: "width 0.2s, opacity 0.2s",
+      visibility: "hidden",
+      pointerEvents: "none",
       flex: "0 0 auto",
       ...(actionsOpen && {
-        width: 28,
         opacity: 1,
+        visibility: "visible",
+        pointerEvents: "auto",
       }),
     }}
     onClick={(event) => event.stopPropagation()}
@@ -39,8 +40,6 @@ const CardActionButton = ({
           p: 0.5,
           width: 28,
           height: 28,
-          transition: "transform 0.3s",
-          transform: actionsOpen ? "rotate(90deg)" : "rotate(0deg)",
         }}
       >
         <MoreVert />

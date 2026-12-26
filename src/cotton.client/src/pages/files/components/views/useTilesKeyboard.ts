@@ -9,6 +9,11 @@ import type { VirtuosoHandle } from "react-virtuoso";
 import type { IFileListView } from "@shared/types/FileListViewTypes";
 import { getFileTypeInfo } from "@shared/utils/fileTypes";
 import { useNameNavigation } from "@shared/hooks/useNameNavigation";
+import {
+  getTileId,
+  getTileName,
+  runTileOperation,
+} from "./tileKeyboardUtils";
 
 const FOCUS_RETRY_LIMIT = 8;
 
@@ -89,10 +94,7 @@ export const useTilesKeyboard = (options: {
   const activeIndexRef = useRef<number | null>(null);
   const focusAnimationFrameRef = useRef<number | null>(null);
   const orderedIds = useMemo(
-    () =>
-      tiles.map((tile) =>
-        tile.kind === "folder" ? tile.node.id : tile.file.id,
-      ),
+    () => tiles.map(getTileId),
     [tiles],
   );
 
@@ -217,10 +219,7 @@ export const useTilesKeyboard = (options: {
   useNameNavigation(
     containerRef,
     useCallback(
-      () =>
-        tiles.map((tile) =>
-          tile.kind === "folder" ? tile.node.name : tile.file.name,
-        ),
+      () => tiles.map(getTileName),
       [tiles],
     ),
     focusTileByIndex,
@@ -243,30 +242,33 @@ export const useTilesKeyboard = (options: {
 
   const activateTileByIndex = useCallback(
     (index: number) => {
-      const tile = tiles[index];
-      if (!tile) return;
+      runTileOperation(
+        tiles[index],
+        (tile) => folderOperations.onClick(tile.node.id),
+        (tile) => {
+          const typeInfo = getFileTypeInfo(
+            tile.file.name,
+            tile.file.contentType ?? null,
+            {
+              requiresVideoTranscoding:
+                tile.file.requiresVideoTranscoding ?? false,
+            },
+          );
+          if (
+            (typeInfo.type === "image" || typeInfo.type === "video") &&
+            fileOperations.onMediaClick
+          ) {
+            fileOperations.onMediaClick(tile.file.id);
+            return;
+          }
 
-      if (tile.kind === "folder") {
-        folderOperations.onClick(tile.node.id);
-        return;
-      }
-
-      const typeInfo = getFileTypeInfo(
-        tile.file.name,
-        tile.file.contentType ?? null,
-        {
-          requiresVideoTranscoding: tile.file.requiresVideoTranscoding ?? false,
+          fileOperations.onClick(
+            tile.file.id,
+            tile.file.name,
+            tile.file.sizeBytes,
+          );
         },
       );
-      if (
-        (typeInfo.type === "image" || typeInfo.type === "video") &&
-        fileOperations.onMediaClick
-      ) {
-        fileOperations.onMediaClick(tile.file.id);
-        return;
-      }
-
-      fileOperations.onClick(tile.file.id, tile.file.name, tile.file.sizeBytes);
     },
     [fileOperations, folderOperations, tiles],
   );
@@ -275,15 +277,11 @@ export const useTilesKeyboard = (options: {
     (index: number) => {
       if (readOnly) return;
 
-      const tile = tiles[index];
-      if (!tile) return;
-
-      if (tile.kind === "folder") {
-        folderOperations.onStartRename?.(tile.node.id, tile.node.name);
-        return;
-      }
-
-      fileOperations.onStartRename?.(tile.file.id, tile.file.name);
+      runTileOperation(
+        tiles[index],
+        (tile) => folderOperations.onStartRename?.(tile.node.id, tile.node.name),
+        (tile) => fileOperations.onStartRename?.(tile.file.id, tile.file.name),
+      );
     },
     [fileOperations, folderOperations, readOnly, tiles],
   );
@@ -292,15 +290,11 @@ export const useTilesKeyboard = (options: {
     (index: number) => {
       if (readOnly) return;
 
-      const tile = tiles[index];
-      if (!tile) return;
-
-      if (tile.kind === "folder") {
-        folderOperations.onDelete?.(tile.node.id, tile.node.name);
-        return;
-      }
-
-      fileOperations.onDelete?.(tile.file.id, tile.file.name);
+      runTileOperation(
+        tiles[index],
+        (tile) => folderOperations.onDelete?.(tile.node.id, tile.node.name),
+        (tile) => fileOperations.onDelete?.(tile.file.id, tile.file.name),
+      );
     },
     [fileOperations, folderOperations, readOnly, tiles],
   );

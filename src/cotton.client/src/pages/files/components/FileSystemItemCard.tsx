@@ -273,8 +273,8 @@ const FileSystemItemCardImpl = ({
           ...(hasActions
             ? {
                 "&:hover .card-menu-slot, &:focus-within .card-menu-slot": {
-                  width: 28,
                   opacity: 1,
+                  visibility: "visible",
                   pointerEvents: "auto",
                 },
               }
