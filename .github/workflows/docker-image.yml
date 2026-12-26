@@ -51,9 +51,78 @@ jobs:
         working-directory: src/cotton.client
         run: npm run build
 
-  backend:
-    name: Backend tests
+  backend-unit-tests:
+    name: Backend unit tests (${{ matrix.name }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: autoconfig
+            project: src/Cotton.Autoconfig.Tests/Cotton.Autoconfig.Tests.csproj
+          - name: crypto
+            project: src/Cotton.Crypto.Tests/Cotton.Crypto.Tests.csproj
+          - name: previews
+            project: src/Cotton.Previews.Tests/Cotton.Previews.Tests.csproj
+          - name: sdk
+            project: src/Cotton.Sdk.Tests/Cotton.Sdk.Tests.csproj
+          - name: storage
+            project: src/Cotton.Storage.Tests/Cotton.Storage.Tests.csproj
+          - name: streaming
+            project: src/Cotton.Streaming.Tests/Cotton.Streaming.Tests.csproj
+          - name: validators
+            project: src/Cotton.Validators.Tests/Cotton.Validators.Tests.csproj
+    env:
+      SIXLABORS_LICENSE: ${{ secrets.SIXLABORS_LICENSE }}
+    steps:
+      - name: check repository
+        uses: actions/checkout@v5
+        with:
+          lfs: "true"
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets', 'global.json', 'NuGet.config') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Validate SixLabors license secret
+        run: |
+          if [ -z "${SIXLABORS_LICENSE:-}" ]; then
+            echo "SIXLABORS_LICENSE secret is required for builds and tests." >&2
+            exit 1
+          fi
+
+      - name: Restore .NET packages
+        run: dotnet restore "${{ matrix.project }}"
+
+      - name: Run unit tests
+        run: dotnet test "${{ matrix.project }}" --configuration Release --no-restore --logger "console;verbosity=normal" --logger trx --results-directory TestResults
+
+      - name: Upload unit test results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: unit-test-results-${{ matrix.name }}
+          path: TestResults/**/*.trx
+          if-no-files-found: ignore
+
+  backend-integration-tests:
+    name: Backend integration tests (shard ${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     env:
       SIXLABORS_LICENSE: ${{ secrets.SIXLABORS_LICENSE }}
     services:
@@ -92,6 +161,14 @@ jobs:
           cache: npm
           cache-dependency-path: src/cotton.client/package-lock.json
 
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets', 'global.json', 'NuGet.config') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
       - name: Validate SixLabors license secret
         run: |
           if [ -z "${SIXLABORS_LICENSE:-}" ]; then
@@ -100,7 +177,7 @@ jobs:
           fi
 
       - name: Restore .NET packages
-        run: dotnet restore src/Cotton.sln
+        run: dotnet restore src/Cotton.Server.IntegrationTests/Cotton.Server.IntegrationTests.csproj
 
       - name: Install frontend dependencies
         working-directory: src/cotton.client
@@ -121,20 +198,47 @@ jobs:
           /usr/lib/postgresql/18/bin/pg_dump --version
           /usr/lib/postgresql/18/bin/pg_restore --version
 
-      - name: Run backend tests
-        run: dotnet test src/Cotton.sln --configuration Release --no-restore --logger "console;verbosity=normal" --logger trx --results-directory TestResults
+      - name: Select integration test shard
+        id: filter
+        shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          mapfile -t classes < <(
+            grep -RhoE 'public[[:space:]]+([^[:space:]]+[[:space:]]+)*class[[:space:]]+[A-Za-z_][A-Za-z0-9_]*' \
+              src/Cotton.Server.IntegrationTests --include='*.cs' \
+              | sed -E 's/.*class[[:space:]]+//' \
+              | sort -u \
+              | grep -E 'Tests$|Test$'
+          )
+          filters=()
+          for index in "${!classes[@]}"; do
+            if (( index % 4 == SHARD )); then
+              filters+=("FullyQualifiedName~${classes[index]}")
+            fi
+          done
+          if [ "${#filters[@]}" -eq 0 ]; then
+            echo "No tests selected for shard ${SHARD}." >&2
+            exit 1
+          fi
+          IFS='|'
+          echo "value=${filters[*]}" >> "$GITHUB_OUTPUT"
 
-      - name: Upload backend test results
+      - name: Run integration test shard
+        run: dotnet test src/Cotton.Server.IntegrationTests/Cotton.Server.IntegrationTests.csproj --configuration Release --no-restore --filter "${{ steps.filter.outputs.value }}" --logger "console;verbosity=normal" --logger trx --results-directory TestResults
+
+      - name: Upload integration test results
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: backend-test-results
+          name: integration-test-results-${{ matrix.shard }}
           path: TestResults/**/*.trx
           if-no-files-found: ignore
 
   publish-develop:
     name: Publish develop
-    needs: [frontend, backend]
+    needs: [frontend, backend-unit-tests, backend-integration-tests]
     if: github.ref == 'refs/heads/develop'
     uses: ./.github/workflows/publish-artifacts.yml
     permissions:
@@ -148,7 +252,7 @@ jobs:
 
   publish-main:
     name: Publish main
-    needs: [frontend, backend]
+    needs: [frontend, backend-unit-tests, backend-integration-tests]
     if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/publish-artifacts.yml
     permissions:
