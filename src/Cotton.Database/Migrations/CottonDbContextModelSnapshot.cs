@@ -18,7 +18,7 @@ partial class CottonDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205010215_AddInstanceAuthenticationPolicy";
+    public override string LastMigrationId => "20261210230105_AddUserRecoveryCodes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1539,6 +1539,47 @@ partial class CottonDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("user_passkey_credentials");
             });
 
+        modelBuilder.Entity("Cotton.Database.Models.UserRecoveryCode", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<byte[]>("CodeHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("code_hash");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<byte[]>("IntegrityMac")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bytea")
+                    .HasColumnName("integrity_mac");
+
+                b.Property<int?>("IntegrityVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("integrity_version");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "CodeHash")
+                    .IsUnique();
+
+                b.ToTable("user_recovery_codes");
+            });
+
         modelBuilder.Entity("EasyExtensions.EntityFrameworkCore.Database.ExtendedRefreshToken", b =>
             {
                 b.Property<Guid>("Id")
@@ -1851,6 +1892,17 @@ partial class CottonDbContextModelSnapshot : ModelSnapshot
             {
                 b.HasOne("Cotton.Database.Models.User", "User")
                     .WithMany("PasskeyCredentials")
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Cotton.Database.Models.UserRecoveryCode", b =>
+            {
+                b.HasOne("Cotton.Database.Models.User", "User")
+                    .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();

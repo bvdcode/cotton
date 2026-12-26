@@ -3,6 +3,7 @@
 
 using Cotton.Database;
 using Cotton.Database.Models;
+using Cotton.Previews;
 using Cotton.Server.Handlers.Files;
 using Cotton.Server.Services;
 using Cotton.Server.Services.FileMetadata;
@@ -94,13 +95,21 @@ namespace Cotton.Server.Jobs
 
         private IQueryable<FileManifest> CreateItemsToProcessQuery()
         {
-            return _dbContext.FileManifests
-                .Where(x => (CottonDbContext.GetHstoreValue(x.Metadata, FileContentMetadataKeys.ExtractionVersion) ?? "")
-                    != FileContentMetadataKeys.CurrentExtractionVersion)
-                .Where(x => x.NodeFiles.Any(file =>
-                    file.ContentType.StartsWith("audio/")
-                    || file.ContentType.StartsWith("video/")
-                    || ImageContentTypes.Contains(file.ContentType)));
+            return from manifest in _dbContext.FileManifests
+                   let version = CottonDbContext.GetHstoreValue(manifest.Metadata, FileContentMetadataKeys.ExtractionVersion) ?? ""
+                   let format = CottonDbContext.GetHstoreValue(manifest.Metadata, MediaMetadataReader.FormatNameKey)
+                   let isMedia = manifest.NodeFiles.Any(file =>
+                       file.ContentType.StartsWith("audio/") || file.ContentType.StartsWith("video/"))
+                   where version != FileContentMetadataKeys.CurrentExtractionVersion
+                       && (isMedia || manifest.NodeFiles.Any(file => ImageContentTypes.Contains(file.ContentType)))
+                       && (version != FileContentMetadataKeys.PreviousExtractionVersion
+                           || FileContentMetadataKeys.UpdatedMediaFormats.Contains(format)
+                           || (FileContentMetadataKeys.FormatsWithNewVideoDimensions.Contains(format)
+                               && CottonDbContext.GetHstoreValue(manifest.Metadata, FileContentMetadataKeys.MediaVideoCodec) != null
+                               && (CottonDbContext.GetHstoreValue(manifest.Metadata, FileContentMetadataKeys.MediaWidth) == null
+                                   || CottonDbContext.GetHstoreValue(manifest.Metadata, FileContentMetadataKeys.MediaHeight) == null))
+                           || (isMedia && CottonDbContext.GetHstoreValue(manifest.Metadata, FileContentMetadataKeys.ExtractionError) != null))
+                   select manifest;
         }
 
         private async Task ThrottleAsync(int processed, CancellationToken cancellationToken)

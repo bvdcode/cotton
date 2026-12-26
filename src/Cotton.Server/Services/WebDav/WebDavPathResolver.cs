@@ -127,6 +127,20 @@ namespace Cotton.Server.Services.WebDav
             };
         }
 
+        public Task<Guid> GetLayoutIdAsync(WebDavResolveResult resource, CancellationToken ct = default)
+        {
+            if (resource.Node is Node folder)
+            {
+                return Task.FromResult(folder.LayoutId);
+            }
+
+            Guid parentId = resource.NodeFile!.NodeId;
+            return _dbContext.Nodes.AsNoTracking()
+                .Where(node => node.Id == parentId)
+                .Select(node => node.LayoutId)
+                .SingleAsync(ct);
+        }
+
         private static string CombinePath(string parentPath, string name) =>
             string.IsNullOrEmpty(parentPath) ? name : parentPath + PathSeparator + name;
 

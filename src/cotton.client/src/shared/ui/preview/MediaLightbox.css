@@ -41,7 +41,6 @@
   height: 100%;
 }
 
-.lightbox-autohide .media-lightbox__hls-notice,
 .lightbox-autohide .media-lightbox__hls-error {
   position: absolute;
   top: calc(var(--yarl__toolbar_padding, 16px) + 48px);
@@ -59,8 +58,11 @@
   pointer-events: none;
 }
 
-.lightbox-autohide .media-lightbox__hls-notice {
-  background: rgba(25, 118, 210, 0.92);
+.lightbox-autohide .media-lightbox__hls-badge {
+  position: absolute;
+  top: calc(var(--yarl__toolbar_padding, 16px) + 48px);
+  left: var(--yarl__toolbar_padding, 16px);
+  z-index: 2;
 }
 
 .lightbox-autohide .media-lightbox__hls-error {

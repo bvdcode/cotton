@@ -252,8 +252,8 @@
       },
       {
         "id": "security-diagnostics",
-        "title": "Sicherheitsprüfung",
-        "description": "Sicherheitsprüfung",
+        "title": "Sicherheit",
+        "description": "Sicherheit",
         "path": "/admin/security",
         "keywords": [
           "security checkup",
@@ -1400,6 +1400,10 @@
           "withoutDevice": "Die Zwei-Faktor-Authentifizierung wurde für dein Konto aus {{location}} ({{ip}}) aktiviert. Dein Konto ist jetzt besser geschützt."
         }
       },
+      "otpRecovered": {
+        "title": "Authenticator-App aktualisiert",
+        "content": "Mit einem Wiederherstellungscode wurde eine neue Authenticator-App für dein Konto eingerichtet. Falls du das nicht warst, wende dich sofort an deinen Administrator."
+      },
       "totpFailedAttempt": {
         "title": "Ungültiger Authentifizierungscode",
         "content": {
@@ -1660,11 +1664,14 @@
     "passwordLabel": "Passwort",
     "rememberMe": "Diesem Gerät vertrauen",
     "twoFactor": {
-      "title": "Zwei-Faktor-Authentifizierung",
+      "setupTitle": "Zweiten Faktor einrichten",
+      "verifyTitle": "Anmeldung bestätigen",
+      "setupRequired": "Richte eine Authenticator-App oder einen Passkey ein, um fortzufahren.",
       "caption": "Gib den 6-stelligen Code aus deiner Authenticator-App ein.",
       "digit": "Ziffer",
       "required": "Code für Zwei-Faktor-Authentifizierung ist erforderlich.",
       "invalid": "Ungültiger Code für Zwei-Faktor-Authentifizierung.",
+      "expired": "Die Anmeldezeit ist abgelaufen. Bitte melde dich erneut an.",
       "locked": "Zu viele Versuche. Bitte versuche es später erneut."
     },
     "loginButton": "Anmelden",
@@ -1800,6 +1807,20 @@
       "neverExpiresDescription": "Verwenden Sie diese Option mit Bedacht: Ungenutzte Links laufen nie ab. Widerrufen Sie Links manuell und prüfen Sie regelmäßig, welche aktiv bleiben sollen.",
       "dismissWarning": "Ausblenden"
     },
+    "recovery": {
+      "title": "Wiederherstellungscodes",
+      "save": "Speichere diese Codes jetzt. Jeder gilt einmal.",
+      "replace": "Neue Wiederherstellungscodes erstellen",
+      "invalidate": "Alle bisherigen Wiederherstellungscodes werden ersetzt.",
+      "signIn": "Melde dich erneut mit einem Passkey oder einem Authenticator-Code an.",
+      "failed": "Anfrage fehlgeschlagen.",
+      "use": "Wiederherstellungscode verwenden",
+      "code": "Wiederherstellungscode",
+      "invalid": "Prüfe deine Anmeldedaten und den Wiederherstellungscode.",
+      "expired": "Zeit abgelaufen. Gib erneut einen Code ein.",
+      "updatedSignInAgain": "Authenticator-App aktualisiert. Melde dich erneut an.",
+      "confirmFailed": "Prüfe den Authenticator-Code. Starte bei abgelaufener Einrichtung erneut."
+    },
     "totp": {
       "adminWarning": "Ihr Konto hat Administratorrechte und ist unzureichend geschützt, da die Zwei-Faktor-Authentifizierung deaktiviert ist.",
       "enabled": "2FA aktiviert",
@@ -1840,7 +1861,7 @@
         "codeRequired": "Bitte gib den 6-stelligen Code ein.",
         "invalidCode": "Ungültiger Code für die Zwei-Faktor-Authentifizierung.",
         "alreadyEnabled": "2FA ist bereits aktiviert.",
-        "setupNotInitiated": "Die 2FA-Einrichtung wurde nicht gestartet. Erzeuge zuerst einen QR-Code.",
+        "setupNotInitiated": "Starte die Einrichtung erneut, um einen neuen QR-Code zu erhalten.",
         "disableFailed": "2FA konnte nicht deaktiviert werden.",
         "invalidPassword": "Ungültiges Passwort."
       }
@@ -2044,6 +2065,7 @@
         "loadFailed": "Passkeys konnten nicht geladen werden.",
         "notSupported": "Dieser Browser unterstützt keine Passkeys.",
         "cancelled": "Passkey-Erstellung wurde abgebrochen.",
+        "factorsChanged": "Die Anmeldemethoden haben sich geändert. Versuche es erneut.",
         "addFailed": "Passkey konnte nicht hinzugefügt werden.",
         "deleteFailed": "Passkey konnte nicht gelöscht werden.",
         "renameFailed": "Passkey konnte nicht umbenannt werden."
@@ -2731,8 +2753,9 @@
         "switchToPreview": "Zu Vorschau wechseln"
       },
       "video": {
-        "transcodeNotice": "Dieses Video wird für die Browser-Wiedergabe vorbereitet. Der erste Start oder das Suchen kann einen Moment dauern.",
-        "transcodeError": "Dieser Browser kann den vorbereiteten Videostream nicht abspielen."
+        "hlsHelp": "Dein Browser kann diese Datei nicht direkt abspielen. Cotton bereitet das Video in kleinen Teilen vor, damit du es hier ansehen kannst.",
+        "transcodeError": "Cotton konnte dieses Video nicht für das Streaming vorbereiten.",
+        "playbackError": "Das Video konnte nicht abgespielt werden."
       },
       "errors": {
         "loadFailed": "Datei konnte nicht geladen werden{{error}}",
@@ -3052,7 +3075,7 @@
       "notificationsSettings": "Benachrichtigungen",
       "databaseBackup": "Datenbanksicherung",
       "storageStatistics": "Speicherstatistiken",
-      "securityDiagnostics": "Sicherheitsprüfung",
+      "securityDiagnostics": "Sicherheit",
       "identityProviders": "Identitätsanbieter"
     },
     "roles": {
@@ -3475,6 +3498,16 @@
         "triggerGcFailed": "Müllsammler konnte nicht gestartet werden."
       }
     },
+    "authenticationPolicy": {
+      "title": "Anmelderichtlinie",
+      "requireTwoFactor": "Zwei-Faktor-Authentifizierung verlangen",
+      "off": "Optional",
+      "required": "Erforderlich",
+      "exceptOpenId": "Erforderlich außer bei OpenID Connect",
+      "changeTitle": "Zwei-Faktor-Anforderung ändern?",
+      "httpsRequired": "Öffne Cotton über HTTPS, um die Zwei-Faktor-Authentifizierung vorzuschreiben.",
+      "sessionRequired": "Melde dich mit einem Passkey oder einem Code aus deiner Authenticator-App an, um diese Einstellung zu aktivieren."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Vertrauenswürdiger Proxy",
@@ -3482,7 +3515,7 @@
         "fix": "Unter Allgemeine Einstellungen für eine direkte Bereitstellung Ohne Proxy wählen oder Automatisch verwenden bzw. die Adresse des unmittelbar verbundenen Proxys eingeben und anschließend prüfen und speichern. Ein Proxy muss Client-Forwarding-Header überschreiben.",
         "passed": "Der Vertrauensmodus für Clientadressen ist ausdrücklich konfiguriert"
       },
-      "title": "Sicherheitsprüfung",
+      "title": "Sicherheit",
       "description": "Serverseitige Prüfungen für Kontohygiene, Master-Key-Handhabung und Speicherexposition des Prozesses.",
       "errors": {
         "loadFailed": "Sicherheitsdiagnose konnte nicht geladen werden."

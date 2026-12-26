@@ -16,7 +16,7 @@ RUN set -eux \
     && echo "deb [signed-by=/etc/apt/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
         > /etc/apt/sources.list.d/pgdg.list \
     && apt-get update \
-    && apt-get install -y --no-install-recommends postgresql-client-18 ffmpeg gosu \
+    && apt-get install -y --no-install-recommends postgresql-client-18 gosu \
     && apt-get purge -y --auto-remove curl gnupg \
     && rm -rf /var/lib/apt/lists/*
 
@@ -43,6 +43,7 @@ COPY ["Cotton.Shared/Cotton.csproj", "Cotton.Shared/"]
 COPY ["Cotton.Crypto/Cotton.Crypto.csproj", "Cotton.Crypto/"]
 COPY ["Cotton.Storage/Cotton.Storage.csproj", "Cotton.Storage/"]
 COPY ["Cotton.Topology/Cotton.Topology.csproj", "Cotton.Topology/"]
+COPY ["Cotton.Media/Cotton.Media.csproj", "Cotton.Media/"]
 COPY ["Cotton.Previews/Cotton.Previews.csproj", "Cotton.Previews/"]
 COPY ["Cotton.TextExtraction/Cotton.TextExtraction.csproj", "Cotton.TextExtraction/"]
 COPY ["Cotton.Autoconfig/Cotton.Autoconfig.csproj", "Cotton.Autoconfig/"]

@@ -3,6 +3,8 @@
 
 using System.Net.Http.Headers;
 using Cotton.Email;
+using Cotton.Server.Auth;
+using Microsoft.AspNetCore.Http;
 using Cotton.Server.Models;
 using ServerChangePasswordRequestDto = Cotton.Server.Models.Requests.ChangePasswordRequestDto;
 using System.IdentityModel.Tokens.Jwt;
@@ -229,6 +231,41 @@ namespace Cotton.Server.IntegrationTests
 
             using HttpResponseMessage afterRevoke = await _client.GetAsync("/api/v1/auth/me");
             Assert.That(afterRevoke.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        }
+
+        [Test]
+        public async Task ChangePassword_DuringSessionInsert_RejectsStaleLogin()
+        {
+            AuthSessionResponseDto current = await LoginAsync("testuser", "testpassword");
+            _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", current.AccessToken);
+            await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
+            IServiceProvider services = scope.ServiceProvider;
+            SessionInsertInterceptor interceptor = new(async ct =>
+            {
+                using HttpResponseMessage changed = await _client.PutAsJsonAsync("/api/v1/users/me/password",
+                    new ServerChangePasswordRequestDto { OldPassword = "testpassword", NewPassword = "changed-testpassword" }, ct);
+                changed.EnsureSuccessStatusCode();
+            });
+            DbContextOptions<CottonDbContext> options = new DbContextOptionsBuilder<CottonDbContext>(
+                services.GetRequiredService<DbContextOptions<CottonDbContext>>()).AddInterceptors(interceptor).Options;
+            await using CottonDbContext db = ActivatorUtilities.CreateInstance<CottonDbContext>(services, options);
+            AuthSessionIssuer issuer = ActivatorUtilities.CreateInstance<AuthSessionIssuer>(services, db);
+            User user = await db.Users.SingleAsync(row => row.Id == current.User.Id);
+            IHttpContextAccessor accessor = services.GetRequiredService<IHttpContextAccessor>();
+            DefaultHttpContext http = new() { RequestServices = services };
+            http.Connection.RemoteIpAddress = IPAddress.Loopback;
+            accessor.HttpContext = http;
+            try
+            {
+                await Assert.ThrowsAsync<SignInFactorExpiredException>(() =>
+                    issuer.SignInAsync(user, false, AuthType.Credentials, TestContext.CurrentContext.CancellationToken));
+                Assert.That(http.Response.Headers.SetCookie, Is.Empty);
+            }
+            finally
+            {
+                accessor.HttpContext = null;
+            }
+            Assert.That(await db.RefreshTokens.AnyAsync(row => row.RevokedAt == null), Is.False);
         }
 
         [Test]

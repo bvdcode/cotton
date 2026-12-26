@@ -10,6 +10,27 @@ namespace Cotton.Storage.Tests.Streams
     [TestFixture]
     public class ConcatenatedReadStreamTests
     {
+        [TestCase(0)]
+        [TestCase(2)]
+        public async Task IndexedChunkEndingEarly_DoesNotBorrowBytesFromNextChunk(int offset)
+        {
+            ConcatenatedReadStreamTestStorage storage = new();
+            storage.AddData("first", [1]);
+            storage.AddData("second", [4, 5, 6]);
+            PipelineContext context = new()
+            {
+                FileSizeBytes = 6,
+                ChunkLengths = new Dictionary<string, long> { ["first"] = 3, ["second"] = 3 }
+            };
+            await using Stream stream = storage.GetBlobStream(["first", "second"], context);
+            byte[] buffer = new byte[3];
+            stream.Position = offset;
+            Assert.Throws<EndOfStreamException>(() => stream.ReadExactly(buffer));
+            stream.Position = offset;
+            await Assert.ThrowsAsync<EndOfStreamException>(async () => await stream.ReadExactlyAsync(buffer));
+            Assert.That(buffer, Does.Not.Contain((byte)4));
+        }
+
         [Test]
         public async Task ConcatenatedReadStream_MultipleStreams_ConcatenatesCorrectly()
         {

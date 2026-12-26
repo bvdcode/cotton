@@ -252,8 +252,8 @@
       },
       {
         "id": "security-diagnostics",
-        "title": "Controllo della sicurezza",
-        "description": "Controllo della sicurezza",
+        "title": "Sicurezza",
+        "description": "Sicurezza",
         "path": "/admin/security",
         "keywords": [
           "security checkup",
@@ -1406,6 +1406,10 @@
           "withoutDevice": "L’autenticazione a due fattori è stata attivata per il tuo account da {{location}} ({{ip}}). Ora l’account è più sicuro."
         }
       },
+      "otpRecovered": {
+        "title": "App di autenticazione aggiornata",
+        "content": "È stato usato un codice di recupero per configurare una nuova app di autenticazione per il tuo account. Se non sei stato tu, contatta subito il tuo amministratore."
+      },
       "totpFailedAttempt": {
         "title": "Codice di autenticazione non valido",
         "content": {
@@ -1666,11 +1670,14 @@
     "passwordLabel": "Password",
     "rememberMe": "Considera questo dispositivo affidabile",
     "twoFactor": {
-      "title": "Autenticazione a due fattori",
+      "setupTitle": "Configura un secondo fattore",
+      "verifyTitle": "Conferma l’accesso",
+      "setupRequired": "Per continuare, configura un’app di autenticazione o una passkey.",
       "caption": "Inserisca il codice a 6 cifre dalla Sua app di autenticazione.",
       "digit": "Cifra",
       "required": "Il codice di autenticazione a due fattori è obbligatorio.",
       "invalid": "Codice di autenticazione a due fattori non valido.",
+      "expired": "Il tempo per accedere è scaduto. Accedi di nuovo.",
       "locked": "Troppi tentativi. Riprovi più tardi."
     },
     "loginButton": "Accedi",
@@ -1806,6 +1813,20 @@
       "neverExpiresDescription": "Usa questa opzione con attenzione: i link inutilizzati non scadono mai. Revocali manualmente e verifica regolarmente quali devono restare attivi.",
       "dismissWarning": "Nascondi"
     },
+    "recovery": {
+      "title": "Codici di recupero",
+      "save": "Salva ora questi codici. Ognuno è monouso.",
+      "replace": "Genera nuovi codici di recupero",
+      "invalidate": "Tutti i codici precedenti saranno sostituiti.",
+      "signIn": "Accedi di nuovo con una passkey o un codice dell’app di autenticazione.",
+      "failed": "Richiesta non riuscita.",
+      "use": "Usa un codice di recupero",
+      "code": "Codice di recupero",
+      "invalid": "Controlla le credenziali e il codice di recupero.",
+      "expired": "La procedura di recupero è scaduta. Inserisci di nuovo un codice di recupero.",
+      "updatedSignInAgain": "App di autenticazione aggiornata. Accedi di nuovo.",
+      "confirmFailed": "Controlla il codice di autenticazione. Se la configurazione è scaduta, ricomincia."
+    },
     "totp": {
       "adminWarning": "Il tuo account ha privilegi di amministratore ed è poco protetto perché l’autenticazione a due fattori è disattivata.",
       "enabled": "2FA attiva",
@@ -1846,7 +1867,7 @@
         "codeRequired": "Inserisca il codice a 6 cifre.",
         "invalidCode": "Codice di autenticazione a due fattori non valido.",
         "alreadyEnabled": "La 2FA è già attiva.",
-        "setupNotInitiated": "La configurazione 2FA non è stata avviata. Generi prima un codice QR.",
+        "setupNotInitiated": "Riavvia la configurazione per ottenere un nuovo codice QR.",
         "disableFailed": "Impossibile disattivare la 2FA.",
         "invalidPassword": "Password non valida."
       }
@@ -2050,6 +2071,7 @@
         "loadFailed": "Impossibile caricare le passkey.",
         "notSupported": "Questo browser non supporta le passkey.",
         "cancelled": "Creazione passkey annullata.",
+        "factorsChanged": "I metodi di accesso sono cambiati. Riprova.",
         "addFailed": "Impossibile aggiungere la passkey.",
         "deleteFailed": "Impossibile eliminare la passkey.",
         "renameFailed": "Impossibile rinominare la passkey."
@@ -2737,8 +2759,9 @@
         "switchToPreview": "Passa all'anteprima"
       },
       "video": {
-        "transcodeNotice": "Preparazione del video per la riproduzione nel browser. Il primo avvio o l'avanzamento potrebbero richiedere qualche istante.",
-        "transcodeError": "Questo browser non può riprodurre il flusso video preparato."
+        "hlsHelp": "Il browser non può riprodurre direttamente questo file. Cotton prepara il video in piccole parti, così puoi guardarlo qui.",
+        "transcodeError": "Cotton non ha potuto preparare il video per lo streaming.",
+        "playbackError": "Impossibile riprodurre il video."
       },
       "errors": {
         "loadFailed": "Impossibile caricare il file{{error}}",
@@ -3058,7 +3081,7 @@
       "notificationsSettings": "Notifiche",
       "databaseBackup": "Backup del database",
       "storageStatistics": "Statistiche di archiviazione",
-      "securityDiagnostics": "Controllo della sicurezza",
+      "securityDiagnostics": "Sicurezza",
       "identityProviders": "Provider di identità"
     },
     "roles": {
@@ -3481,6 +3504,16 @@
         "triggerGcFailed": "Impossibile avviare il garbage collector."
       }
     },
+    "authenticationPolicy": {
+      "title": "Criteri di accesso",
+      "requireTwoFactor": "Richiedi l’autenticazione a due fattori",
+      "off": "Facoltativa",
+      "required": "Obbligatoria",
+      "exceptOpenId": "Obbligatoria tranne per OpenID Connect",
+      "changeTitle": "Modificare il requisito di autenticazione a due fattori?",
+      "httpsRequired": "Apri Cotton tramite HTTPS per rendere obbligatoria l’autenticazione a due fattori.",
+      "sessionRequired": "Per attivare questa impostazione, accedi con una passkey o con un codice della tua app di autenticazione."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Proxy attendibile",
@@ -3488,7 +3521,7 @@
         "fix": "Nelle impostazioni generali scegli Senza proxy per una distribuzione diretta, oppure usa Auto o inserisci l’indirizzo del proxy collegato direttamente, quindi verifica e salva. Il proxy deve sovrascrivere gli header di inoltro inviati dal client.",
         "passed": "La modalità di attendibilità dell’indirizzo client è configurata esplicitamente"
       },
-      "title": "Controllo della sicurezza",
+      "title": "Sicurezza",
       "description": "Controlli lato server per l'igiene degli account, la gestione della chiave master e l'esposizione della memoria del processo.",
       "errors": {
         "loadFailed": "Impossibile caricare la diagnostica di sicurezza."

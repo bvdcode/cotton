@@ -1,50 +1,39 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Media;
+using Mediana.Documents;
+using Mediana.Documents.Pdf;
 using Microsoft.Extensions.Logging;
-using UglyToad.PdfPig;
-using UglyToad.PdfPig.Content;
-using UglyToad.PdfPig.Core;
-using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
-using UglyToad.PdfPig.Exceptions;
 
 namespace Cotton.TextExtraction
 {
-    public class PdfTextExtractor(ILogger<PdfTextExtractor> logger) : FileTextExtractor
+    public class PdfTextExtractor(ILogger<PdfTextExtractor> logger) : DocumentTextExtractor(logger)
     {
         public const string ContentType = "application/pdf";
         public const string FileExtension = ".pdf";
 
         public override IEnumerable<string> SupportedContentTypes => [ContentType];
 
-        protected override async Task ExtractAsync(Stream source, TextExtractionBuffer text, CancellationToken cancellationToken)
+        protected override async Task ReadTextAsync(Stream source, TextExtractionBuffer text, CancellationToken cancellationToken)
         {
-            string path = Path.Combine(Path.GetTempPath(), $"cotton-text-{Guid.NewGuid():N}.pdf");
+            await using MediaReadSource input = new(source);
             try
             {
-                await using (FileStream file = new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                    bufferSize: 81920, FileOptions.Asynchronous | FileOptions.SequentialScan))
+                using PdfDocument document = await PdfReader.OpenAsync(input, cancellationToken: cancellationToken);
+                await foreach (DocumentTextBlock block in document.ReadTextAsync(cancellationToken: cancellationToken))
                 {
-                    await source.CopyToAsync(file, cancellationToken);
-                }
-
-                using PdfDocument document = PdfDocument.Open(path);
-                for (int pageNumber = 1; pageNumber <= document.NumberOfPages && !text.IsTruncated; pageNumber++)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    Page page = document.GetPage(pageNumber);
-                    text.AppendSeparated(ContentOrderTextExtractor.GetText(page));
+                    text.AppendNormalized(block.Text);
                     text.AppendLineBreak();
+                    if (text.IsTruncated)
+                    {
+                        break;
+                    }
                 }
             }
-            catch (Exception ex) when (ex is PdfDocumentFormatException or PdfDocumentEncryptedException)
+            catch (EndOfStreamException ex)
             {
-                logger.LogWarning(ex, "Unable to extract PDF text.");
-                throw new FileTextExtractionException("Unable to read PDF text.", ex);
-            }
-            finally
-            {
-                File.Delete(path);
+                throw new InvalidDataException("Incomplete PDF syntax.", ex);
             }
         }
     }

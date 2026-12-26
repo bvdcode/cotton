@@ -1,6 +1,8 @@
+import { needsRecentFactor } from "@shared/api/recoveryCodesApi";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import {
+  getApiErrorCode,
   getApiErrorMessage,
   isAxiosError,
 } from "../../../shared/api/httpClient";
@@ -13,6 +15,8 @@ import {
   DisabledTotpContent,
   DisableTotpDialog,
 } from "./TotpSettingsContent";
+import { RecoveryCodeSettings } from "./RecoveryCodeSettings";
+import { RecoveryCodesDialog } from "./RecoveryCodesDialog";
 import { ProfileAccordionCard } from "./ProfileAccordionCard";
 
 interface TotpSettingsCardProps {
@@ -25,6 +29,7 @@ export const TotpSettingsCard = ({
   onUserUpdate,
 }: TotpSettingsCardProps) => {
   const { t } = useTranslation("profile");
+  const [codes, setCodes] = useState<string[]>([]);
 
   const [totpSetup, setTotpSetup] = useState<TotpSetup | null>(null);
   const [totpLoading, setTotpLoading] = useState(false);
@@ -58,6 +63,11 @@ export const TotpSettingsCard = ({
     }
   };
 
+  const resetSetup = () => {
+    setTotpSetup(null);
+    setTotpCode("");
+  };
+
   const handleConfirmTotp = async () => {
     setTotpError(null);
     setTotpSuccess(false);
@@ -69,13 +79,36 @@ export const TotpSettingsCard = ({
 
     setTotpConfirmLoading(true);
     try {
-      await totpApi.confirm(normalizedTotpCode);
-      const refreshed = await authApi.me();
-      onUserUpdate(refreshed);
+      const issued = await totpApi.confirm(normalizedTotpCode);
+      if (issued?.length) {
+        setCodes(issued);
+      }
+      resetSetup();
+      onUserUpdate(await authApi.me());
       setTotpSuccess(true);
-      setTotpSetup(null);
-      setTotpCode("");
     } catch (e) {
+      if (
+        getApiErrorCode(e) === "sign_in_factors_changed" ||
+        needsRecentFactor(e)
+      ) {
+        resetSetup();
+        setTotpError(
+          needsRecentFactor(e)
+            ? t("recovery.signIn")
+            : t("passkeys.errors.factorsChanged"),
+        );
+        try {
+          onUserUpdate(await authApi.me());
+        } catch (refreshError) {
+          setTotpError(
+            getApiErrorMessage(refreshError) ?? t("totp.errors.confirmFailed"),
+          );
+        }
+        return;
+      }
+      if (isAxiosError(e) && e.response?.status === 400) {
+        resetSetup();
+      }
       setTotpError(resolveTotpConfirmError(e, t));
     } finally {
       setTotpConfirmLoading(false);
@@ -125,6 +158,7 @@ export const TotpSettingsCard = ({
 
   return (
     <>
+      <RecoveryCodesDialog codes={codes} onClose={() => setCodes([])} />
       <ProfileAccordionCard
         id="totp-settings-header"
         ariaControls="totp-settings-content"
@@ -157,6 +191,9 @@ export const TotpSettingsCard = ({
             onCopySecret={handleCopySecret}
           />
         )}
+        {totpEnabled && (
+          <RecoveryCodeSettings totpEnabled username={user.username} />
+        )}
       </ProfileAccordionCard>
       <DisableTotpDialog
         open={disableDialogOpen}
@@ -176,6 +213,9 @@ export const TotpSettingsCard = ({
 type Translate = ReturnType<typeof useTranslation>["t"];
 
 const resolveTotpSetupError = <T,>(error: T, t: Translate) => {
+  if (needsRecentFactor(error)) {
+    return t("recovery.signIn");
+  }
   if (isAxiosError(error) && error.response?.status === 409) {
     return t("totp.errors.alreadyEnabled");
   }
@@ -208,6 +248,9 @@ const getConfirmStatusMessage = (status: number | undefined, t: Translate) => {
 };
 
 const resolveTotpDisableError = <T,>(error: T, t: Translate) => {
+  if (needsRecentFactor(error)) {
+    return t("recovery.signIn");
+  }
   if (isAxiosError(error) && error.response?.status === 403) {
     return t("totp.errors.invalidPassword");
   }

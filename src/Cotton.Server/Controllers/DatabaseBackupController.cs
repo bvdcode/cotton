@@ -20,6 +20,7 @@ namespace Cotton.Server.Controllers
             Ok(await mediator.Send(new GetDatabaseBackupHistoryQuery(), cancellationToken));
 
         [HttpPost]
+        [SkipTwoFactorRequirement]
         [Authorize(AuthenticationSchemes = DatabaseBackupAuthenticationHandler.SchemeName)]
         public async Task<IActionResult> Create(CancellationToken cancellationToken) =>
             Ok(await mediator.Send(new CreateDatabaseBackupRequest(), cancellationToken));

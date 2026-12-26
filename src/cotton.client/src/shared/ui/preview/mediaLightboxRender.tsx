@@ -24,8 +24,6 @@ import {
 type UseMediaLightboxRenderOptions = {
   currentItemId: string | null;
   handleSlideImageError: (slide: Slide) => void;
-  hlsErrorText: string;
-  hlsNoticeText: string;
   metadataControls: React.ReactNode;
   setActiveVideoElementForFile: SetActiveVideoElementForFile;
 };
@@ -33,8 +31,6 @@ type UseMediaLightboxRenderOptions = {
 export const useMediaLightboxRender = ({
   currentItemId,
   handleSlideImageError,
-  hlsErrorText,
-  hlsNoticeText,
   metadataControls,
   setActiveVideoElementForFile,
 }: UseMediaLightboxRenderOptions) =>
@@ -54,8 +50,6 @@ export const useMediaLightboxRender = ({
         slide.type === HLS_VIDEO_SLIDE_TYPE ? (
           <HlsVideoLightboxSlide
             currentItemId={currentItemId}
-            errorText={hlsErrorText}
-            noticeText={hlsNoticeText}
             offset={offset}
             setActiveVideoElementForFile={setActiveVideoElementForFile}
             slide={slide}
@@ -84,8 +78,6 @@ export const useMediaLightboxRender = ({
     [
       currentItemId,
       handleSlideImageError,
-      hlsErrorText,
-      hlsNoticeText,
       metadataControls,
       setActiveVideoElementForFile,
     ],

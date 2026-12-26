@@ -33,8 +33,8 @@ namespace Cotton.ContentTypes
                 [".avifs"] = Override("image/avif-sequence"),
                 [".mov"] = Override("video/quicktime"),
                 [".qt"] = Override("video/quicktime"),
-                [".mkv"] = Override("video/x-matroska"),
-                [".avi"] = Override("video/x-msvideo"),
+                [".mkv"] = Override(VideoContentTypes.Matroska),
+                [".avi"] = Override(VideoContentTypes.Avi),
                 [".mka"] = Override("audio/x-matroska"),
                 [".opus"] = Override("audio/opus"),
                 [".flac"] = Override("audio/flac"),
@@ -182,8 +182,8 @@ namespace Cotton.ContentTypes
             return normalized switch
             {
                 "video/mov" or "video/x-quicktime" => "video/quicktime",
-                "video/vnd.avi" or "video/avi" or "video/msvideo" => "video/x-msvideo",
-                "video/matroska" => "video/x-matroska",
+                "video/vnd.avi" or "video/avi" or "video/msvideo" => VideoContentTypes.Avi,
+                "video/matroska" => VideoContentTypes.Matroska,
                 "image/x-heic" => "image/heic",
                 "image/x-heif" => "image/heif",
                 "audio/x-flac" => "audio/flac",

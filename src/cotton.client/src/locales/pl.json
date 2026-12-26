@@ -252,8 +252,8 @@
       },
       {
         "id": "security-diagnostics",
-        "title": "Przegląd bezpieczeństwa",
-        "description": "Przegląd bezpieczeństwa",
+        "title": "Bezpieczeństwo",
+        "description": "Bezpieczeństwo",
         "path": "/admin/security",
         "keywords": [
           "security checkup",
@@ -1408,6 +1408,10 @@
           "withoutDevice": "Uwierzytelnianie dwuskładnikowe zostało włączone dla Twojego konta z {{location}} ({{ip}}). Konto jest teraz lepiej zabezpieczone."
         }
       },
+      "otpRecovered": {
+        "title": "Zaktualizowano aplikację uwierzytelniającą",
+        "content": "Użyto kodu odzyskiwania do skonfigurowania nowej aplikacji uwierzytelniającej dla Twojego konta. Jeśli to nie Ty, natychmiast skontaktuj się z administratorem."
+      },
       "totpFailedAttempt": {
         "title": "Nieprawidłowy kod uwierzytelniania",
         "content": {
@@ -1668,11 +1672,14 @@
     "passwordLabel": "Hasło",
     "rememberMe": "Zaufaj temu urządzeniu",
     "twoFactor": {
-      "title": "Uwierzytelnianie dwuskładnikowe",
+      "setupTitle": "Skonfiguruj drugi składnik",
+      "verifyTitle": "Potwierdź logowanie",
+      "setupRequired": "Aby kontynuować, skonfiguruj aplikację uwierzytelniającą lub klucz dostępu.",
       "caption": "Wprowadź 6-cyfrowy kod z aplikacji uwierzytelniającej.",
       "digit": "Cyfra",
       "required": "Kod uwierzytelniania dwuskładnikowego jest wymagany.",
       "invalid": "Nieprawidłowy kod uwierzytelniania dwuskładnikowego.",
+      "expired": "Upłynął czas na logowanie. Zaloguj się ponownie.",
       "locked": "Zbyt wiele prób. Spróbuj ponownie później."
     },
     "loginButton": "Zaloguj się",
@@ -1808,6 +1815,20 @@
       "neverExpiresDescription": "Używaj tej opcji ostrożnie: nieużywane linki nigdy nie wygasają. Unieważniaj je ręcznie i regularnie sprawdzaj, które powinny pozostać aktywne.",
       "dismissWarning": "Ukryj"
     },
+    "recovery": {
+      "title": "Kody odzyskiwania",
+      "save": "Zapisz teraz te kody. Każdy działa tylko raz.",
+      "replace": "Wygeneruj nowe kody",
+      "invalidate": "Wszystkie poprzednie kody zostaną zastąpione.",
+      "signIn": "Zaloguj się ponownie kluczem dostępu lub kodem z aplikacji uwierzytelniającej.",
+      "failed": "Nie udało się wykonać żądania.",
+      "use": "Użyj kodu odzyskiwania",
+      "code": "Kod odzyskiwania",
+      "invalid": "Sprawdź dane logowania i kod odzyskiwania.",
+      "expired": "Sesja odzyskiwania wygasła. Wprowadź ponownie kod odzyskiwania.",
+      "updatedSignInAgain": "Zaktualizowano aplikację uwierzytelniającą. Zaloguj się ponownie.",
+      "confirmFailed": "Sprawdź kod uwierzytelniający. Jeśli konfiguracja wygasła, zacznij od nowa."
+    },
     "totp": {
       "adminWarning": "Twoje konto ma uprawnienia administratora i jest słabo chronione, ponieważ uwierzytelnianie dwuskładnikowe jest wyłączone.",
       "enabled": "2FA włączone",
@@ -1848,7 +1869,7 @@
         "codeRequired": "Wprowadź 6-cyfrowy kod.",
         "invalidCode": "Nieprawidłowy kod uwierzytelniania dwuskładnikowego.",
         "alreadyEnabled": "2FA jest już włączone.",
-        "setupNotInitiated": "Konfiguracja 2FA nie została rozpoczęta. Najpierw wygeneruj kod QR.",
+        "setupNotInitiated": "Rozpocznij konfigurację ponownie, aby uzyskać nowy kod QR.",
         "disableFailed": "Nie udało się wyłączyć 2FA.",
         "invalidPassword": "Nieprawidłowe hasło."
       }
@@ -2052,6 +2073,7 @@
         "loadFailed": "Nie udało się załadować kluczy dostępu.",
         "notSupported": "Ta przeglądarka nie obsługuje kluczy dostępu.",
         "cancelled": "Tworzenie klucza dostępu anulowane.",
+        "factorsChanged": "Metody logowania uległy zmianie. Spróbuj ponownie.",
         "addFailed": "Nie udało się dodać klucza dostępu.",
         "deleteFailed": "Nie udało się usunąć klucza dostępu.",
         "renameFailed": "Nie udało się zmienić nazwy klucza dostępu."
@@ -2755,8 +2777,9 @@
         "switchToPreview": "Przełącz na podgląd"
       },
       "video": {
-        "transcodeNotice": "Przygotowywanie tego wideo do odtwarzania w przeglądarce. Pierwsze uruchomienie lub przewijanie może chwilę potrwać.",
-        "transcodeError": "Ta przeglądarka nie może odtworzyć przygotowanego strumienia wideo."
+        "hlsHelp": "Przeglądarka nie może bezpośrednio odtworzyć tego pliku. Cotton przygotowuje wideo w małych fragmentach, aby można je było tutaj obejrzeć.",
+        "transcodeError": "Cotton nie mógł przygotować filmu do odtwarzania strumieniowego.",
+        "playbackError": "Nie udało się odtworzyć filmu."
       },
       "errors": {
         "loadFailed": "Nie udało się załadować pliku{{error}}",
@@ -3100,7 +3123,7 @@
       "notificationsSettings": "Powiadomienia",
       "databaseBackup": "Kopia zapasowa bazy danych",
       "storageStatistics": "Statystyki magazynu",
-      "securityDiagnostics": "Przegląd bezpieczeństwa",
+      "securityDiagnostics": "Bezpieczeństwo",
       "identityProviders": "Dostawcy tożsamości"
     },
     "roles": {
@@ -3523,6 +3546,16 @@
         "triggerGcFailed": "Nie udało się uruchomić odśmiecania pamięci."
       }
     },
+    "authenticationPolicy": {
+      "title": "Zasady logowania",
+      "requireTwoFactor": "Wymagaj uwierzytelniania dwuskładnikowego",
+      "off": "Opcjonalne",
+      "required": "Wymagane",
+      "exceptOpenId": "Wymagane z wyjątkiem OpenID Connect",
+      "changeTitle": "Zmienić wymóg uwierzytelniania dwuskładnikowego?",
+      "httpsRequired": "Otwórz Cotton przez HTTPS, aby wymagać uwierzytelniania dwuskładnikowego.",
+      "sessionRequired": "Aby włączyć to ustawienie, zaloguj się kluczem dostępu lub kodem z aplikacji uwierzytelniającej."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Zaufany serwer proxy",
@@ -3530,7 +3563,7 @@
         "fix": "W ustawieniach ogólnych wybierz Bez proxy dla wdrożenia bezpośredniego albo użyj opcji Automatycznie lub wpisz adres bezpośredniego proxy, następnie sprawdź i zapisz. Proxy musi nadpisywać nagłówki przekazywane przez klienta.",
         "passed": "Tryb zaufania adresu klienta jest jawnie skonfigurowany"
       },
-      "title": "Przegląd bezpieczeństwa",
+      "title": "Bezpieczeństwo",
       "description": "Kontrole po stronie serwera dotyczące higieny konta, obsługi klucza głównego i ekspozycji pamięci procesu.",
       "errors": {
         "loadFailed": "Nie udało się załadować diagnostyki bezpieczeństwa."

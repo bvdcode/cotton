@@ -33,6 +33,8 @@ describe("settingsApi getters", () => {
           product: "Cotton",
           instanceIdHash: "server-fingerprint",
           canCreateInitialAdmin: true,
+          requireTwoFactor: true,
+      exemptOpenIdFromTwoFactor: false,
           isPublicInstance: false,
         },
       })
@@ -44,6 +46,8 @@ describe("settingsApi getters", () => {
       product: "Cotton",
       instanceIdHash: "server-fingerprint",
       canCreateInitialAdmin: true,
+      requireTwoFactor: true,
+      exemptOpenIdFromTwoFactor: false,
       isPublicInstance: false,
     });
     await expect(settingsApi.getIsSetupComplete()).resolves.toBe(false);

@@ -125,6 +125,23 @@ namespace Cotton.Previews.Tests
         }
 
         [Test]
+        public async Task GeneratePreviewWebPAsync_SvgWithScriptsAndTransitions_RendersInitialState()
+        {
+            using MemoryStream source = new(Encoding.UTF8.GetBytes("""
+                <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
+                  <style>rect { fill: red; transition: fill 1s; }</style>
+                  <script type="application/json">{}</script>
+                  <rect width="100" height="100" />
+                </svg>
+                """));
+
+            byte[] preview = await _generator.GeneratePreviewWebPAsync(source, 100);
+
+            using Image<Rgba32> image = Image.Load<Rgba32>(preview);
+            Assert.That(image[50, 50].R, Is.GreaterThan(200));
+        }
+
+        [Test]
         public async Task GeneratePreviewWebPAsync_UnsupportedFeature_IsRejected()
         {
             using MemoryStream source = new(Encoding.UTF8.GetBytes("""

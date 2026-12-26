@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
-using System.Net.Http.Headers;
+using Cotton.Server.Handlers.Auth.Passkeys;
+using Cotton.Server.Models.Results;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
+using System.Net.Http.Headers;
 
 namespace Cotton.Server.IntegrationTests
 {
@@ -33,6 +36,11 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(signedIn.User.Id, Is.EqualTo(login.User.Id));
             Assert.That(signedIn.AccessToken, Is.Not.Empty);
 
+            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", signedIn.AccessToken);
+            using HttpResponseMessage enable = await _client.PatchAsJsonAsync("https://localhost/api/v1/settings/authentication-policy/require-two-factor", new { enabled = true, exemptOpenIdFromTwoFactor = false });
+            Assert.That(enable.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            _client.DefaultRequestHeaders.Authorization = null;
+
             await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
             CottonDbContext db = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
             UserPasskeyCredential stored = await db.UserPasskeyCredentials.SingleAsync();
@@ -47,6 +55,40 @@ namespace Cotton.Server.IntegrationTests
             scope.ServiceProvider.GetRequiredService<IDatabaseIntegrityVerifier>().RequireValid(db, stored, "passkey.test");
             using HttpResponseMessage replay = await _client.PostAsJsonAsync("/api/v1/auth/passkeys/assertion/verify", request);
             Assert.That(replay.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        }
+
+        [Test]
+        public async Task SignIn_KeyRemovedWhileSavingAssertion_DoesNotIssueSession()
+        {
+            AuthSessionResponseDto login = await LoginAsync("passkey-user", "testpassword");
+            using PasskeyTestAuthenticator authenticator = new();
+            await RegisterAsync(login, authenticator);
+            using HttpResponseMessage start = await _client!.PostAsJsonAsync("/api/v1/auth/passkeys/assertion/options", new { });
+            start.EnsureSuccessStatusCode();
+            PasskeyAssertionOptionsResponseDto options = (await start.Content.ReadFromJsonAsync<PasskeyAssertionOptionsResponseDto>())!;
+            FinishPasskeyAssertionRequestDto assertion = new()
+            {
+                RequestId = options.RequestId,
+                Credential = authenticator.Assert(options.Options, login.User.Id.ToByteArray()),
+            };
+
+            await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
+            IServiceProvider services = scope.ServiceProvider;
+            CottonDbContext other = services.GetRequiredService<CottonDbContext>();
+            int sessions = await other.RefreshTokens.CountAsync();
+            SaveChangesProbe remove = new(async ct =>
+            {
+                other.UserPasskeyCredentials.Remove(await other.UserPasskeyCredentials.SingleAsync(ct));
+                await other.SaveChangesAsync(ct);
+            });
+            DbContextOptions<CottonDbContext> delayed = new DbContextOptionsBuilder<CottonDbContext>(
+                services.GetRequiredService<DbContextOptions<CottonDbContext>>()).AddInterceptors(remove).Options;
+            await using CottonDbContext db = ActivatorUtilities.CreateInstance<CottonDbContext>(services, delayed);
+            FinishPasskeySignInRequestHandler handler = ActivatorUtilities.CreateInstance<FinishPasskeySignInRequestHandler>(services, db);
+            ActionResult<AuthSessionResponseDto> response = await handler.Handle(new(assertion), TestContext.CurrentContext.CancellationToken);
+            Assert.That(remove.SaveCount, Is.EqualTo(1));
+            Assert.That(response.Result, Is.TypeOf<ApiProblemResult>());
+            Assert.That(await other.RefreshTokens.CountAsync(), Is.EqualTo(sessions));
         }
 
         [TestCase("origin")]

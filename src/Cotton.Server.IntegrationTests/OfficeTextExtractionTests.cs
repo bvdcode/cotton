@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Previews.Tests.TestInfrastructure;
 using Cotton.TextExtraction;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
@@ -9,11 +10,12 @@ using DocumentFormat.OpenXml.Spreadsheet;
 using DocumentFormat.OpenXml.Wordprocessing;
 using Microsoft.Extensions.Logging.Abstractions;
 using NUnit.Framework;
+using System.IO.Compression;
 using Drawing = DocumentFormat.OpenXml.Drawing;
 
 namespace Cotton.Server.IntegrationTests
 {
-    public class OfficeTextExtractionTests
+    public partial class OfficeTextExtractionTests
     {
         [Test]
         public async Task Extractors_LimitTextAcrossOfficeFormats()
@@ -46,6 +48,17 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
+        public async Task WordExtractor_StopsAtTheLimitForNonSeekableInput()
+        {
+            const long limit = 64 * 1024 * 1024;
+            using RepeatingReadStream source = new(limit + 2, 0);
+            WordDocumentTextExtractor extractor = new(NullLogger<WordDocumentTextExtractor>.Instance);
+
+            await Assert.ThrowsAsync<FileTextExtractionException>(() => extractor.ExtractAsync(source));
+            Assert.That(source.BytesRead, Is.EqualTo(limit + 1));
+        }
+
+        [Test]
         public async Task PresentationExtractor_ReadsSlidesInOrder()
         {
             using MemoryStream source = CreatePresentation("First slide", "Second slide");
@@ -73,6 +86,60 @@ namespace Cotton.Server.IntegrationTests
                 Assert.That(text, Is.EqualTo(string.Join(Environment.NewLine, "People", "Name Age", "Alice 42")));
                 Assert.That(source.CanRead, Is.True);
             });
+        }
+
+        [Test]
+        public async Task WordExtractor_SkipsLargeEmbeddedMedia()
+        {
+            using MemoryStream document = CreateWordDocument("Body text");
+            WordDocumentTextExtractor extractor = new(NullLogger<WordDocumentTextExtractor>.Instance);
+            await AssertSkipsMediaAsync(document, extractor, "word/media/image.png", "Body text");
+        }
+
+        [Test]
+        public async Task SpreadsheetExtractor_SkipsLargeEmbeddedMedia()
+        {
+            using MemoryStream workbook = CreateSpreadsheet();
+            SpreadsheetTextExtractor extractor = new(NullLogger<SpreadsheetTextExtractor>.Instance);
+            await AssertSkipsMediaAsync(workbook, extractor, "xl/media/image.png", "Alice 42");
+        }
+
+        private static async Task AssertSkipsMediaAsync(Stream package, FileTextExtractor extractor, string path, string expected)
+        {
+            await using FileStream file = new(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite,
+                FileShare.None, 4096, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+            await AddLargeMediaAsync(package, file, path);
+            using ReadTrackingStream source = new(file);
+            TextExtractionResult result = await extractor.ExtractAsync(source);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.Text, Does.Contain(expected));
+                Assert.That(source.BytesRead, Is.LessThan(1024 * 1024));
+                Assert.That(source.CanRead, Is.True);
+            });
+        }
+
+        private static async Task AddLargeMediaAsync(Stream input, Stream output, string path)
+        {
+            using ZipArchive original = new(input, ZipArchiveMode.Read, leaveOpen: true);
+            await using (ZipArchive archive = new(output, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                foreach (ZipArchiveEntry part in original.Entries)
+                {
+                    await using Stream source = await part.OpenAsync();
+                    await using Stream target = await archive.CreateEntry(part.FullName).OpenAsync();
+                    await source.CopyToAsync(target);
+                }
+                ZipArchiveEntry image = archive.CreateEntry(path, CompressionLevel.NoCompression);
+                await using Stream media = await image.OpenAsync();
+                byte[] block = new byte[1024 * 1024];
+                for (int i = 0; i < 65; i++)
+                {
+                    await media.WriteAsync(block);
+                }
+            }
+            output.Position = 0;
         }
 
         [Test]
@@ -146,7 +213,7 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
-        public async Task SpreadsheetExtractor_RejectsOversizedSharedStringTable()
+        public async Task SpreadsheetExtractor_RejectsReferencedOversizedSharedStringTable()
         {
             using MemoryStream source = new();
             using (SpreadsheetDocument document = SpreadsheetDocument.Create(
@@ -166,7 +233,11 @@ namespace Cotton.Server.IntegrationTests
                     writer.WriteEndElement();
                 }
                 WorksheetPart worksheetPart = workbookPart.AddNewPart<WorksheetPart>();
-                worksheetPart.Worksheet = new Worksheet(new SheetData());
+                worksheetPart.Worksheet = new Worksheet(new SheetData(new Row(new Cell
+                {
+                    DataType = CellValues.SharedString,
+                    CellValue = new CellValue("0"),
+                })));
                 workbookPart.Workbook = new Workbook(new Sheets(new Sheet
                 {
                     Id = workbookPart.GetIdOfPart(worksheetPart),

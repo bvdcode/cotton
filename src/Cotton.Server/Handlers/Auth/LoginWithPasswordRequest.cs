@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Auth;
+using Cotton.Server.Auth;
 using Cotton.Database.Models;
 using Cotton.Server.Abstractions;
 using Cotton.Server.Extensions;
@@ -27,6 +28,7 @@ namespace Cotton.Server.Handlers.Auth
         IPasswordHashService hasher,
         INotificationsProvider notifications,
         IGeoLookupService geoLookup,
+        SignInFactorChallenge challenge,
         AuthSessionIssuer sessionIssuer)
         : IRequestHandler<LoginWithPasswordRequest, ActionResult<AuthSessionResponseDto>>
     {
@@ -49,15 +51,22 @@ namespace Cotton.Server.Handlers.Auth
                     "Invalid username or password", "unauthorized");
             }
 
-            string? totpError = await mediator.Send(new ValidateLoginTotpRequest(
+            if (string.IsNullOrWhiteSpace(credentials.TwoFactorCode) || !user.IsTotpEnabled)
+            {
+                if (await challenge.BeginIfRequiredAsync(user, AuthType.Credentials, credentials.TrustDevice, "/", cancellationToken) is not null)
+                {
+                    return new ApiProblemResult(403, "Complete two-factor authentication.", "sign_in_factor_required");
+                }
+            }
+            ApiProblemResult? totpError = await mediator.Send(new ValidateLoginTotpRequest(
                 user, credentials.TwoFactorCode, request.ClientIpAddress, request.UserAgent), cancellationToken);
             if (totpError is not null)
             {
-                return new ApiProblemResult(StatusCodes.Status403Forbidden, totpError, "forbidden");
+                return totpError;
             }
 
-            return await sessionIssuer.SignInAsync(user, credentials.TrustDevice,
-                AuthType.Credentials, cancellationToken);
+            AuthType method = user.IsTotpEnabled ? AuthType.TimeBasedOneTimePassword : AuthType.Credentials;
+            return await sessionIssuer.SignInAsync(user, credentials.TrustDevice, method, cancellationToken);
         }
     }
 }

@@ -252,8 +252,8 @@
       },
       {
         "id": "security-diagnostics",
-        "title": "Revisión de seguridad",
-        "description": "Revisión de seguridad",
+        "title": "Seguridad",
+        "description": "Seguridad",
         "path": "/admin/security",
         "keywords": [
           "security checkup",
@@ -1403,6 +1403,10 @@
           "withoutDevice": "La autenticación de dos factores se activó para tu cuenta desde {{location}} ({{ip}}). Tu cuenta ahora es más segura."
         }
       },
+      "otpRecovered": {
+        "title": "Aplicación de autenticación actualizada",
+        "content": "Se ha utilizado un código de recuperación para configurar una nueva aplicación de autenticación en tu cuenta. Si no has sido tú, contacta de inmediato con tu administrador."
+      },
       "totpFailedAttempt": {
         "title": "Código de autenticación no válido",
         "content": {
@@ -1663,11 +1667,14 @@
     "passwordLabel": "Contraseña",
     "rememberMe": "Confiar en este dispositivo",
     "twoFactor": {
-      "title": "Autenticación de dos factores",
+      "setupTitle": "Configura un segundo factor",
+      "verifyTitle": "Confirma el acceso",
+      "setupRequired": "Para continuar, configura una aplicación de autenticación o una clave de acceso.",
       "caption": "Introduce el código de 6 dígitos de tu app de autenticación.",
       "digit": "Dígito",
       "required": "Se requiere el código de autenticación de dos factores.",
       "invalid": "Código de autenticación de dos factores no válido.",
+      "expired": "Se agotó el tiempo para iniciar sesión. Vuelve a iniciar sesión.",
       "locked": "Demasiados intentos. Inténtalo más tarde."
     },
     "loginButton": "Iniciar sesión",
@@ -1691,7 +1698,7 @@
     "firstRun": {
       "title": "Configuración inicial",
       "message": "Aún no existen usuarios. Las credenciales que introduzcas crearán la primera cuenta de administrador. Esto solo está disponible poco después del inicio. Reinicia la instancia si es necesario.",
-      "continueButton": "Continue",
+      "continueButton": "Continuar",
       "continuing": "Creando primer usuario..."
     },
     "passkey": {
@@ -1803,6 +1810,20 @@
       "neverExpiresDescription": "Use esta opción con cuidado: los enlaces sin uso nunca caducan. Revóquelos manualmente y revise periódicamente cuáles deben seguir activos.",
       "dismissWarning": "Ocultar"
     },
+    "recovery": {
+      "title": "Códigos de recuperación",
+      "save": "Guarda estos códigos ahora. Cada uno se usa una sola vez.",
+      "replace": "Generar nuevos códigos",
+      "invalidate": "Se reemplazarán todos los códigos anteriores.",
+      "signIn": "Vuelve a iniciar sesión con una clave de acceso o un código de tu aplicación de autenticación.",
+      "failed": "No se pudo completar la solicitud.",
+      "use": "Usar un código de recuperación",
+      "code": "Código de recuperación",
+      "invalid": "Comprueba tus credenciales y el código de recuperación.",
+      "expired": "La recuperación ha caducado. Vuelve a introducir un código de recuperación.",
+      "updatedSignInAgain": "Se ha actualizado la aplicación de autenticación. Vuelve a iniciar sesión.",
+      "confirmFailed": "Comprueba el código de autenticación. Si la configuración ha caducado, vuelve a empezar."
+    },
     "totp": {
       "adminWarning": "Su cuenta tiene permisos de administrador y está poco protegida porque la autenticación de dos factores está desactivada.",
       "enabled": "2FA activada",
@@ -1834,7 +1855,7 @@
         "codeRequired": "Introduce el código de 6 dígitos.",
         "invalidCode": "Código de autenticación de dos factores no válido.",
         "alreadyEnabled": "La 2FA ya está activada.",
-        "setupNotInitiated": "La configuración de 2FA no se ha iniciado. Primero genera un código QR.",
+        "setupNotInitiated": "Vuelve a iniciar la configuración para obtener un nuevo código QR.",
         "disableFailed": "No se pudo desactivar la 2FA.",
         "invalidPassword": "Contraseña no válida."
       },
@@ -2047,6 +2068,7 @@
         "loadFailed": "No se pudieron cargar las passkeys.",
         "notSupported": "Este navegador no admite passkeys.",
         "cancelled": "Se canceló la creación de passkey.",
+        "factorsChanged": "Los métodos de inicio de sesión han cambiado. Inténtalo de nuevo.",
         "addFailed": "No se pudo añadir la passkey.",
         "deleteFailed": "No se pudo eliminar la passkey.",
         "renameFailed": "No se pudo renombrar la passkey."
@@ -2734,8 +2756,9 @@
         "switchToPreview": "Cambiar a vista previa"
       },
       "video": {
-        "transcodeNotice": "Preparando este video para reproducirlo en el navegador. El primer inicio o la búsqueda pueden tardar un momento.",
-        "transcodeError": "Este navegador no puede reproducir el flujo de video preparado."
+        "hlsHelp": "Tu navegador no puede reproducir este archivo directamente. Cotton prepara el vídeo en partes pequeñas para que puedas verlo aquí.",
+        "transcodeError": "Cotton no pudo preparar el vídeo para la reproducción en línea.",
+        "playbackError": "No se pudo reproducir el vídeo."
       },
       "errors": {
         "loadFailed": "No se pudo cargar el archivo{{error}}",
@@ -3051,7 +3074,7 @@
       "users": "Usuarios",
       "databaseBackup": "Respaldo de base de datos",
       "storageStatistics": "Estadísticas de almacenamiento",
-      "securityDiagnostics": "Revisión de seguridad",
+      "securityDiagnostics": "Seguridad",
       "generalSettings": "Ajustes generales",
       "privacySettings": "Privacidad",
       "storageSettings": "Almacenamiento",
@@ -3226,6 +3249,16 @@
         "triggerGcFailed": "No se pudo ejecutar GC."
       }
     },
+    "authenticationPolicy": {
+      "title": "Política de inicio de sesión",
+      "requireTwoFactor": "Exigir autenticación de dos factores",
+      "off": "Opcional",
+      "required": "Obligatoria",
+      "exceptOpenId": "Obligatoria excepto para OpenID Connect",
+      "changeTitle": "¿Cambiar el requisito de autenticación de dos factores?",
+      "httpsRequired": "Abre Cotton mediante HTTPS para exigir la autenticación de dos factores.",
+      "sessionRequired": "Para activar este ajuste, inicia sesión con una clave de acceso o con un código de tu aplicación de autenticación."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Proxy de confianza",
@@ -3233,7 +3266,7 @@
         "fix": "En Configuración general, elige Sin proxy para una instalación directa, o usa Automático o introduce la dirección del proxy inmediato y después verifica y guarda. El proxy debe sobrescribir los encabezados reenviados por el cliente.",
         "passed": "El modo de confianza de la dirección del cliente está configurado explícitamente"
       },
-      "title": "Revisión de seguridad",
+      "title": "Seguridad",
       "description": "Comprobaciones del servidor para cuentas, manejo de la clave maestra y exposición de memoria del proceso.",
       "errors": {
         "loadFailed": "No se pudo cargar el diagnóstico de seguridad."

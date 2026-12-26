@@ -252,8 +252,8 @@
       },
       {
         "id": "security-diagnostics",
-        "title": "安全检查",
-        "description": "安全检查",
+        "title": "安全",
+        "description": "安全",
         "path": "/admin/security",
         "keywords": [
           "security checkup",
@@ -1413,6 +1413,10 @@
           "withoutDevice": "你的账户双重身份验证已从 {{city}}、{{region}}、{{country}}（{{ip}}）启用。账户现在更安全。"
         }
       },
+      "otpRecovered": {
+        "title": "身份验证器已更新",
+        "content": "有人使用恢复代码为你的账户设置了新的身份验证器。如果这不是你本人操作，请立即联系管理员。"
+      },
       "totpFailedAttempt": {
         "title": "身份验证代码无效",
         "content": {
@@ -1673,11 +1677,14 @@
     "passwordLabel": "密码",
     "rememberMe": "信任此设备",
     "twoFactor": {
-      "title": "双重认证",
+      "setupTitle": "设置第二个验证因素",
+      "verifyTitle": "确认登录",
+      "setupRequired": "请设置身份验证器或通行密钥以继续。",
       "caption": "请输入身份验证器应用中的 6 位验证码。",
       "digit": "数字",
       "required": "需要输入双重认证验证码。",
       "invalid": "双重认证验证码无效。",
+      "expired": "登录已超时。请重新登录。",
       "locked": "尝试次数过多，请稍后再试。"
     },
     "loginButton": "登录",
@@ -1811,6 +1818,20 @@
       "neverExpiresDescription": "请谨慎使用此选项：不再使用的链接也不会过期。请手动撤销链接，并定期检查哪些链接应保持有效。",
       "dismissWarning": "不再提示"
     },
+    "recovery": {
+      "title": "恢复码",
+      "save": "请立即保存这些恢复码，每个只能使用一次。",
+      "replace": "生成新的恢复码",
+      "invalidate": "此前的所有恢复码都将失效。",
+      "signIn": "请使用通行密钥或身份验证器中的验证码重新登录。",
+      "failed": "无法完成请求。",
+      "use": "使用恢复码",
+      "code": "恢复码",
+      "invalid": "请检查登录信息和恢复码。",
+      "expired": "恢复会话已过期，请重新输入恢复码。",
+      "updatedSignInAgain": "身份验证器已更新。请重新登录。",
+      "confirmFailed": "请检查验证码。如果设置已过期，请重新开始。"
+    },
     "totp": {
       "adminWarning": "您的账户拥有管理员权限，但由于未启用双重验证，保护不足。",
       "enabled": "2FA 已启用",
@@ -1851,7 +1872,7 @@
         "codeRequired": "请输入 6 位验证码。",
         "invalidCode": "双重认证验证码无效。",
         "alreadyEnabled": "2FA 已启用。",
-        "setupNotInitiated": "尚未启动 2FA 设置，请先生成 QR 码。",
+        "setupNotInitiated": "请重新开始设置以获取新的二维码。",
         "disableFailed": "禁用 2FA 失败。",
         "invalidPassword": "密码错误。"
       }
@@ -2055,6 +2076,7 @@
         "loadFailed": "无法加载通行密钥。",
         "notSupported": "此浏览器不支持通行密钥。",
         "cancelled": "已取消创建通行密钥。",
+        "factorsChanged": "登录方式已更改，请重试。",
         "addFailed": "无法添加通行密钥。",
         "deleteFailed": "无法删除通行密钥。",
         "renameFailed": "无法重命名通行密钥。"
@@ -2744,8 +2766,9 @@
         "switchToPreview": "切换到预览"
       },
       "video": {
-        "transcodeNotice": "正在为浏览器播放准备此视频。首次启动或拖动进度时可能需要稍候。",
-        "transcodeError": "此浏览器无法播放已准备的视频流。"
+        "hlsHelp": "浏览器无法直接播放此文件。Cotton 会将视频分成小段处理，让你可以在这里观看。",
+        "transcodeError": "Cotton 无法为此视频准备流式播放。",
+        "playbackError": "无法播放此视频。"
       },
       "errors": {
         "loadFailed": "加载文件失败{{error}}",
@@ -3065,7 +3088,7 @@
       "notificationsSettings": "通知",
       "databaseBackup": "数据库备份",
       "storageStatistics": "存储统计",
-      "securityDiagnostics": "安全检查",
+      "securityDiagnostics": "安全",
       "identityProviders": "身份提供商"
     },
     "roles": {
@@ -3488,6 +3511,16 @@
         "triggerGcFailed": "触发垃圾回收器失败。"
       }
     },
+    "authenticationPolicy": {
+      "title": "登录策略",
+      "requireTwoFactor": "要求双重身份验证",
+      "off": "可选",
+      "required": "必需",
+      "exceptOpenId": "除 OpenID Connect 外均必需",
+      "changeTitle": "更改双因素身份验证要求？",
+      "httpsRequired": "请通过 HTTPS 打开 Cotton，以启用强制双重身份验证。",
+      "sessionRequired": "请使用通行密钥或身份验证器代码登录，以启用此设置。"
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "受信任代理",
@@ -3495,7 +3528,7 @@
         "fix": "在常规设置中，直接部署请选择“无代理”；否则使用“自动”或输入直接连接代理的地址，然后验证并保存。代理必须覆盖客户端提供的转发标头。",
         "passed": "客户端地址信任模式已明确配置"
       },
-      "title": "安全检查",
+      "title": "安全",
       "description": "对账户卫生、主密钥处理以及进程内存暴露进行的服务端检查。",
       "errors": {
         "loadFailed": "加载安全诊断信息失败。"

@@ -154,3 +154,15 @@ export const serializeAssertionCredential = (
     },
   };
 };
+
+export async function createPasskey(
+  options: PublicKeyCredentialCreationOptionsJson,
+) {
+  const credential = await navigator.credentials.create({
+    publicKey: toCredentialCreationOptions(options),
+  });
+  if (!(credential instanceof PublicKeyCredential)) {
+    return null;
+  }
+  return serializeAttestationCredential(credential);
+}

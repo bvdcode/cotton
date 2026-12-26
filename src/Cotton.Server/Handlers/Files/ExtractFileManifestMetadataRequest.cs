@@ -108,7 +108,9 @@ namespace Cotton.Server.Handlers.Files
 
         private static bool HasExtractedMetadata(FileManifest manifest)
         {
-            return FileContentMetadataDictionary.HasCurrentVersion(manifest.Metadata);
+            return FileContentMetadataDictionary.HasCurrentVersion(manifest.Metadata, manifest.NodeFiles.Any(file =>
+                file.ContentType.StartsWith("audio/", StringComparison.Ordinal)
+                || file.ContentType.StartsWith("video/", StringComparison.Ordinal)));
         }
 
         private async Task<bool> ExtractAndStoreAsync(FileManifest manifest, CancellationToken cancellationToken)

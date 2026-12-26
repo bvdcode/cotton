@@ -77,6 +77,8 @@ namespace Cotton.Server.Providers
 
         public required Guid? DefaultUserTemplateNodeId { get; init; }
 
+        public required AuthenticationPolicy AuthenticationPolicy { get; init; }
+
         public required int TotpMaxFailedAttempts { get; init; }
 
         public required string? OidcClientId { get; init; }
@@ -140,6 +142,7 @@ namespace Cotton.Server.Providers
                 StorageSpaceMode = settings.StorageSpaceMode,
                 DefaultUserStorageQuotaBytes = settings.DefaultUserStorageQuotaBytes,
                 DefaultUserTemplateNodeId = settings.DefaultUserTemplateNodeId,
+                AuthenticationPolicy = settings.AuthenticationPolicy,
                 TotpMaxFailedAttempts = settings.TotpMaxFailedAttempts,
                 OidcClientId = settings.OidcClientId,
                 OidcClientSecret = settings.OidcClientSecretEncrypted,

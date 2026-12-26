@@ -44,6 +44,8 @@ export const geoIpLookupModeSchema = z.enum(geoIpLookupModeValues);
 export const serverUsageSchema = z.enum(serverUsageValues);
 
 export const publicServerInfoSchema = z.object({
+  requireTwoFactor: z.boolean(),
+  exemptOpenIdFromTwoFactor: z.boolean(),
   canCreateInitialAdmin: z.boolean(),
   isPublicInstance: z.boolean(),
   instanceIdHash: z.string(),

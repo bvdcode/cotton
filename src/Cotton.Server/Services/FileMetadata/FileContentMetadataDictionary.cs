@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Previews;
+using Cotton.Server.Helpers;
+
 namespace Cotton.Server.Services.FileMetadata
 {
     internal static class FileContentMetadataDictionary
@@ -35,16 +38,30 @@ namespace Cotton.Server.Services.FileMetadata
             Dictionary<string, string> result = ReplaceManagedValues(current, new Dictionary<string, string>());
             if (error is not null)
             {
-                result[FileContentMetadataKeys.ExtractionError] = error;
+                result[FileContentMetadataKeys.ExtractionError] = ProcessingErrorText.ForStorage(error);
             }
             return result;
         }
 
-        public static bool HasCurrentVersion(Dictionary<string, string>? metadata)
+        public static bool HasCurrentVersion(Dictionary<string, string>? metadata, bool isMedia = false)
         {
-            return metadata is not null
-                && metadata.TryGetValue(FileContentMetadataKeys.ExtractionVersion, out string? version)
-                && version == FileContentMetadataKeys.CurrentExtractionVersion;
+            if (metadata is null || !metadata.TryGetValue(FileContentMetadataKeys.ExtractionVersion, out string? version))
+            {
+                return false;
+            }
+            if (version == FileContentMetadataKeys.CurrentExtractionVersion)
+            {
+                return true;
+            }
+
+            string? format = metadata.GetValueOrDefault(MediaMetadataReader.FormatNameKey);
+            return version == FileContentMetadataKeys.PreviousExtractionVersion
+                && !FileContentMetadataKeys.UpdatedMediaFormats.Contains(format)
+                && !(FileContentMetadataKeys.FormatsWithNewVideoDimensions.Contains(format)
+                    && metadata.GetValueOrDefault(FileContentMetadataKeys.MediaVideoCodec) is not null
+                    && (metadata.GetValueOrDefault(FileContentMetadataKeys.MediaWidth) is null
+                        || metadata.GetValueOrDefault(FileContentMetadataKeys.MediaHeight) is null))
+                && !(isMedia && metadata.GetValueOrDefault(FileContentMetadataKeys.ExtractionError) is not null);
         }
 
         public static bool IsProjectionKey(string key)

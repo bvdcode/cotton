@@ -89,12 +89,13 @@ A file should not become an opaque blob you are afraid to touch once it enters t
 | Capability | Implementation |
 | --- | --- |
 | Raster images, resizing, and WebP encoding | SixLabors.ImageSharp |
-| HEIC/HEIF decoding | Heic.NET |
-| PDF thumbnails and searchable text | Render.NET.Pdf and PdfPig |
-| Word and PowerPoint thumbnails | OoxPDF → Render.NET.Pdf → ImageSharp |
-| Excel thumbnails | ExcelDataReader and an ImageSharp worksheet grid |
-| SVG/SVGZ and Telegram TGS posters | Render.NET.Svg and Render.NET.Tgs |
-| STL, OBJ, and 3MF thumbnails | Render.NET.Mesh, rendered on the CPU |
+| HEIC/HEIF decoding | Mediana.Images.Heif |
+| PDF thumbnails and searchable text | Mediana.Documents.Pdf |
+| Word thumbnails | Mediana.Documents.Word → ImageSharp |
+| PowerPoint thumbnails | Mediana.Documents.Presentation → ImageSharp |
+| Excel thumbnails | Mediana.Documents.Xls/Xlsx and Mediana.Drawing → ImageSharp |
+| SVG/SVGZ and Telegram TGS posters | Mediana.Images.Svg and Mediana.Images.Tgs |
+| STL, OBJ, and 3MF thumbnails | Mediana.Models.Mesh, rendered on the CPU |
 | Passkeys/WebAuthn | EasyExtensions.Passkeys |
 
 These rendering paths run without a separate renderer service, display server, or GPU. Supported document features and preview limits are described in [Previews and Media Processing](docs/technical/18-previews-media.md).
@@ -106,7 +107,7 @@ These rendering paths run without a separate renderer service, display server, o
 - **Lower memory use, measured.** In the published 200 MP HEIC comparison, Heic.NET peaked at **906 MB versus 1683 MB** for libheif/libde265: **46% less whole-process memory**, including the runtime. [Results and method](https://github.com/bvdcode/Heic.NET/blob/3eefb9ffa8c81b13ba6daef37851916fa19c409f/docs/benchmark.md#cross-decoder-results).
 - **Speed from purpose-built code.** Render.NET.Mesh completed the published Spot, Mug, and Robot 512 px preview runs in **509, 527, and 978 ms**, versus **641, 671, and 1235 ms** for F3D with Xvfb. Those full-process measurements include startup, rendering, and PNG output; the renderers produce different images, and the report includes workloads where F3D wins. [Results and method](https://github.com/bvdcode/Render.NET/blob/187f0db9c9a1e3ff272b263fe939b8a62ab05023/docs/benchmarks.md).
 
-Audio/video processing uses FFmpeg/ffprobe; database backup and restore use PostgreSQL client tools. Both ship in the official image. See [Deployment and Operations](docs/technical/27-deployment-operations.md#managed-libraries-and-system-dependencies).
+Mediana handles audio and video previews, metadata and HLS. The official image includes PostgreSQL client tools for database backup and restore. See [Deployment and Operations](docs/technical/27-deployment-operations.md#managed-libraries-and-system-dependencies).
 
 ---
 
@@ -320,7 +321,7 @@ Writes flow through the storage pipeline **compression → crypto → backend** 
 - `src/Cotton.Crypto` — in-repo streaming AES-GCM cipher (`AesGcmStreamCipher`) and HKDF key derivation (`KeyDerivation`).
 - `src/Cotton.Topology` — layout/tree manipulation services.
 - `src/Cotton.Previews` — image/SVG/HEIC/RAW, TGS, PDF, Office, text, audio, video, and 3D-model preview generators.
-- `src/Cotton.TextExtraction` — document text extraction for search, including PDF through PdfPig.
+- `src/Cotton.TextExtraction` — document text extraction for search, including PDF, DOCX, PPTX and XLSX through Mediana.
 - `src/Cotton.Autoconfig` — master-key derivation, environment scrubbing, unlock/bootstrap configuration.
 - `src/Cotton.Validators` — name/username validation (`NameValidator`, `NameKey` generation).
 - `src/Cotton.Localization` — server-side notification templates.
@@ -348,8 +349,6 @@ Writes flow through the storage pipeline **compression → crypto → backend** 
 
 - License: MIT (see [LICENSE](LICENSE)).
 - The "Cotton" name and marks are reserved; forks should use distinct names/marks.
-
-FFmpeg is shipped as a third-party utility for audio/video processing.
 
 ---
 

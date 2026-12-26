@@ -7,6 +7,7 @@ using Cotton.Database.Models.Enums;
 using Cotton.Server.Models.Dto;
 using Cotton.Server.Models.Enums;
 using Cotton.Server.Services.DatabaseIntegrity;
+using Cotton.Server.Services.Streaming;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +25,7 @@ namespace Cotton.Server.Handlers.Sharing
             List<DownloadToken> fileLinks = await db.DownloadTokens
                 .Include(link => link.NodeFile)
                 .Where(link => link.CreatedByUserId == request.UserId && link.NodeFile.OwnerId == request.UserId
+                    && !link.Token.StartsWith(HlsPlaybackTokenService.ConsumedShareTokenPrefix)
                     && (request.IncludeExpired || link.ExpiresAt == null || link.ExpiresAt > now))
                 .ToListAsync(ct);
             List<NodeShareToken> folderLinks = await db.NodeShareTokens

@@ -14,7 +14,7 @@ using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Cotton.Server.Handlers.Users
 {
@@ -34,6 +34,9 @@ namespace Cotton.Server.Handlers.Users
         RefreshTokenRevocationService _refreshTokenRevocations,
         SessionRevocationNotifier _sessionRevocationNotifier,
         IDatabaseIntegrityVerifier _integrity,
+        UserFactors _factors,
+        RecentFactorProof _proofs,
+        IMemoryCache _cache,
         INotificationsProvider _notifications,
         SettingsProvider _settings,
         ILogger<ConfirmPasswordResetRequestHandler> _logger) : IRequestHandler<ConfirmPasswordResetRequest>
@@ -67,25 +70,10 @@ namespace Cotton.Server.Handlers.Users
                 throw new BadRequestException<User>("Token has expired");
             }
 
-            await using IDbContextTransaction tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
-
-            user.PasswordPhc = _hasher.Hash(request.NewPassword);
-            user.PasswordResetToken = null;
-            user.PasswordResetTokenSentAt = null;
-
-            user.IsTotpEnabled = false;
-            user.TotpSecretEncrypted = null;
-            user.TotpEnabledAt = null;
-            user.TotpFailedAttempts = 0;
-
-            await _dbContext.SaveChangesAsync(cancellationToken);
-
-            RefreshTokenRevocationResult revocation = await _refreshTokenRevocations.RevokeUserSessionsAsync(
-                user.Id,
-                DateTime.UtcNow,
-                cancellationToken);
-
-            await tx.CommitAsync(cancellationToken);
+            PasswordChangeTransaction transaction = new(
+                _dbContext, _refreshTokenRevocations, _integrity, _factors, _proofs, _cache);
+            RefreshTokenRevocationResult revocation = await transaction.ApplyAsync(
+                user, _hasher.Hash(request.NewPassword), reset: true, cancellationToken);
 
             await _sessionRevocationNotifier.NotifyRevokedAsync(
                 user.Id,

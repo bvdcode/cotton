@@ -2,16 +2,23 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Database;
+using Cotton.Server.Handlers.Auth.Recovery;
+using Microsoft.EntityFrameworkCore.Storage;
+using System.Data;
 using Cotton.Database.Models;
 using Cotton.Localization;
 using Cotton.Server.Abstractions;
+using Cotton.Server.Auth;
+using Cotton.Server.Services.DatabaseIntegrity;
 using Cotton.Server.Extensions;
 using Cotton.Server.Models.Dto;
 using Cotton.Server.Providers;
+using Cotton.Server.Services;
 using Cotton.Server.Services.Passkeys;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Passkeys;
 using EasyExtensions.Passkeys.Models;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using EasyExtensions.Mediator;
@@ -19,21 +26,27 @@ using EasyExtensions.Mediator.Contracts;
 
 namespace Cotton.Server.Handlers.Auth.Passkeys
 {
-    public record FinishPasskeyRegistrationRequest(Guid UserId, FinishPasskeyRegistrationRequestDto Credential) : IRequest<PasskeyCredentialDto>;
+    public record FinishPasskeyRegistrationRequest(
+        Guid UserId,
+        FinishPasskeyRegistrationRequestDto Credential,
+        bool FirstFactorOnly = false,
+        string? SessionId = null) : IRequest<ActionResult<PasskeyCredentialDto>>;
 
     public class FinishPasskeyRegistrationRequestHandler(
         CottonDbContext _dbContext,
         IMemoryCache _cache,
         IPasskeyServerFactory _factory,
         SettingsProvider _settings,
+        UserFactors _factors,
+        RecentFactorProof _proof,
         INotificationsProvider _notifications,
+        IDatabaseIntegrityVerifier _integrity,
         ILogger<FinishPasskeyRegistrationRequestHandler> _logger)
-        : IRequestHandler<FinishPasskeyRegistrationRequest, PasskeyCredentialDto>
+        : IRequestHandler<FinishPasskeyRegistrationRequest, ActionResult<PasskeyCredentialDto>>
     {
-        public async Task<PasskeyCredentialDto> Handle(FinishPasskeyRegistrationRequest command, CancellationToken ct)
+        private async Task<UserPasskeyCredential> VerifyCredentialAsync(
+            Guid userId, FinishPasskeyRegistrationRequestDto request, CancellationToken ct)
         {
-            Guid userId = command.UserId;
-            FinishPasskeyRegistrationRequestDto request = command.Credential;
             if (!_cache.TryGetValue(PasskeyChallenges.RegistrationCacheKey(request.RequestId), out PasskeyRegistrationState? state)
                 || state is null
                 || state.UserId != userId)
@@ -61,7 +74,7 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
             }
 
             string[] transports = PasskeyProtocolMapper.NormalizeTransports(result.Transports);
-            UserPasskeyCredential credential = new UserPasskeyCredential
+            return new UserPasskeyCredential
             {
                 UserId = userId,
                 CredentialId = result.CredentialId,
@@ -75,9 +88,44 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
                 IsBackedUp = result.IsBackedUp,
                 AttestationFormat = result.AttestationFormat
             };
+        }
 
-            await _dbContext.UserPasskeyCredentials.AddAsync(credential, ct);
-            await _dbContext.SaveChangesAsync(ct);
+        public async Task<ActionResult<PasskeyCredentialDto>> Handle(FinishPasskeyRegistrationRequest command, CancellationToken ct)
+        {
+            Guid userId = command.UserId;
+            UserPasskeyCredential credential;
+            string[]? codes;
+            try
+            {
+                await using IAsyncDisposable lease = await _factors.EnterAsync(userId, ct);
+                if (!command.FirstFactorOnly && !_proof.Has(userId, command.SessionId))
+                {
+                    return RequireFactorProofAttribute.ProofRequired();
+                }
+
+                credential = await VerifyCredentialAsync(userId, command.Credential, ct);
+                await using IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+                User user = await UserFactors.LoadCurrentUserAsync(_dbContext, userId, ct)
+                    ?? throw new SignInFactorExpiredException();
+                _integrity.RequireValid(_dbContext, user, "passkey.registration-user");
+                bool firstFactor = !user.IsTotpEnabled
+                    && !await _dbContext.UserPasskeyCredentials.AnyAsync(key => key.UserId == userId, ct);
+                if (command.FirstFactorOnly && !firstFactor)
+                {
+                    return FactorEnrollmentConflict.FactorsChanged();
+                }
+                codes = firstFactor ? await RecoveryCodeBatch.ReplaceAsync(_dbContext, userId, ct) : null;
+                await _dbContext.UserPasskeyCredentials.AddAsync(credential, ct);
+                await _dbContext.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+                _factors.InvalidateEnrollment(userId);
+            }
+            catch (Exception ex) when (FactorEnrollmentConflict.IsConcurrentUpdate(ex))
+            {
+                _logger.LogInformation("Concurrent passkey registration for user {UserId}.", userId);
+                return FactorEnrollmentConflict.FactorsChanged();
+            }
+
             await _notifications.SendSecurityEmailAsync(
                 _settings,
                 _logger,
@@ -86,7 +134,9 @@ namespace Cotton.Server.Handlers.Auth.Passkeys
                 NotificationTemplates.PasskeyAddedContent(PasskeyProtocolMapper.GetAuditName(credential)),
                 DateTime.UtcNow);
 
-            return PasskeyProtocolMapper.ToDto(credential);
+            PasskeyCredentialDto response = PasskeyProtocolMapper.ToDto(credential);
+            response.RecoveryCodes = codes;
+            return response;
         }
     }
 }

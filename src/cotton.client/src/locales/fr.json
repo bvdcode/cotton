@@ -252,8 +252,8 @@
       },
       {
         "id": "security-diagnostics",
-        "title": "Audit de sécurité",
-        "description": "Audit de sécurité",
+        "title": "Sécurité",
+        "description": "Sécurité",
         "path": "/admin/security",
         "keywords": [
           "security checkup",
@@ -1404,6 +1404,10 @@
           "withoutDevice": "L’authentification à deux facteurs a été activée pour votre compte depuis {{location}} ({{ip}}). Votre compte est maintenant mieux sécurisé."
         }
       },
+      "otpRecovered": {
+        "title": "Application d’authentification mise à jour",
+        "content": "Un code de récupération a servi à configurer une nouvelle application d’authentification pour votre compte. Si vous n’êtes pas à l’origine de cette action, contactez immédiatement votre administrateur."
+      },
       "totpFailedAttempt": {
         "title": "Code d’authentification invalide",
         "content": {
@@ -1664,11 +1668,14 @@
     "passwordLabel": "Mot de passe",
     "rememberMe": "Faire confiance à cet appareil",
     "twoFactor": {
-      "title": "Authentification à deux facteurs",
+      "setupTitle": "Configurer un second facteur",
+      "verifyTitle": "Confirmer la connexion",
+      "setupRequired": "Configurez une application d’authentification ou une clé d’accès pour continuer.",
       "caption": "Saisissez le code à 6 chiffres de votre application d'authentification.",
       "digit": "Chiffre",
       "required": "Le code d'authentification à deux facteurs est requis.",
       "invalid": "Code d'authentification à deux facteurs invalide.",
+      "expired": "Le délai de connexion a expiré. Veuillez vous reconnecter.",
       "locked": "Trop de tentatives. Veuillez réessayer plus tard."
     },
     "loginButton": "Se connecter",
@@ -1804,6 +1811,20 @@
       "neverExpiresDescription": "Utilisez cette option avec prudence : les liens inutilisés n’expirent jamais. Révoquez-les manuellement et vérifiez régulièrement lesquels doivent rester actifs.",
       "dismissWarning": "Masquer"
     },
+    "recovery": {
+      "title": "Codes de récupération",
+      "save": "Enregistrez ces codes maintenant. Chacun est à usage unique.",
+      "replace": "Générer de nouveaux codes",
+      "invalidate": "Tous les anciens codes seront remplacés.",
+      "signIn": "Reconnectez-vous avec une clé d’accès ou un code de votre application d’authentification.",
+      "failed": "La demande a échoué.",
+      "use": "Utiliser un code de récupération",
+      "code": "Code de récupération",
+      "invalid": "Vérifiez vos identifiants et le code de récupération.",
+      "expired": "La récupération a expiré. Saisissez à nouveau un code de récupération.",
+      "updatedSignInAgain": "Application d’authentification mise à jour. Reconnectez-vous.",
+      "confirmFailed": "Vérifiez le code d’authentification. Si le délai a expiré, recommencez."
+    },
     "totp": {
       "adminWarning": "Votre compte dispose de droits administrateur et est insuffisamment protégé car l’authentification à deux facteurs est désactivée.",
       "enabled": "2FA activée",
@@ -1844,7 +1865,7 @@
         "codeRequired": "Veuillez saisir le code à 6 chiffres.",
         "invalidCode": "Code d'authentification à deux facteurs invalide.",
         "alreadyEnabled": "La 2FA est déjà activée.",
-        "setupNotInitiated": "La configuration 2FA n'a pas été initiée. Générez d'abord un code QR.",
+        "setupNotInitiated": "Relancez la configuration pour obtenir un nouveau code QR.",
         "disableFailed": "Échec de la désactivation de la 2FA.",
         "invalidPassword": "Mot de passe invalide."
       }
@@ -2048,6 +2069,7 @@
         "loadFailed": "Impossible de charger les passkeys.",
         "notSupported": "Ce navigateur ne prend pas en charge les passkeys.",
         "cancelled": "La création de passkey a été annulée.",
+        "factorsChanged": "Les méthodes de connexion ont changé. Réessayez.",
         "addFailed": "Impossible d’ajouter la passkey.",
         "deleteFailed": "Impossible de supprimer la passkey.",
         "renameFailed": "Impossible de renommer la passkey."
@@ -2735,8 +2757,9 @@
         "switchToPreview": "Passer à l'aperçu"
       },
       "video": {
-        "transcodeNotice": "Préparation de cette vidéo pour la lecture dans le navigateur. Le premier démarrage ou la recherche peut prendre un instant.",
-        "transcodeError": "Ce navigateur ne peut pas lire le flux vidéo préparé."
+        "hlsHelp": "Votre navigateur ne peut pas lire ce fichier directement. Cotton prépare la vidéo par petits morceaux pour que vous puissiez la regarder ici.",
+        "transcodeError": "Cotton n’a pas pu préparer la vidéo pour la diffusion en continu.",
+        "playbackError": "Impossible de lire cette vidéo."
       },
       "errors": {
         "loadFailed": "Échec du chargement du fichier{{error}}",
@@ -3056,7 +3079,7 @@
       "notificationsSettings": "Notifications",
       "databaseBackup": "Sauvegarde de la base de données",
       "storageStatistics": "Statistiques de stockage",
-      "securityDiagnostics": "Audit de sécurité",
+      "securityDiagnostics": "Sécurité",
       "identityProviders": "Fournisseurs d’identité"
     },
     "roles": {
@@ -3479,6 +3502,16 @@
         "triggerGcFailed": "Échec du déclenchement du ramasse-miettes."
       }
     },
+    "authenticationPolicy": {
+      "title": "Politique de connexion",
+      "requireTwoFactor": "Exiger l’authentification à deux facteurs",
+      "off": "Facultatif",
+      "required": "Obligatoire",
+      "exceptOpenId": "Obligatoire sauf pour OpenID Connect",
+      "changeTitle": "Modifier l’exigence d’authentification à deux facteurs ?",
+      "httpsRequired": "Ouvrez Cotton en HTTPS pour rendre l’authentification à deux facteurs obligatoire.",
+      "sessionRequired": "Pour activer ce réglage, connectez-vous avec une clé d’accès ou un code de votre application d’authentification."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Proxy de confiance",
@@ -3486,7 +3519,7 @@
         "fix": "Dans les paramètres généraux, choisissez Sans proxy pour un déploiement direct, ou utilisez Auto ou saisissez l’adresse du proxy directement connecté, puis vérifiez et enregistrez. Le proxy doit remplacer les en-têtes transmis par le client.",
         "passed": "Le mode de confiance de l’adresse client est explicitement configuré"
       },
-      "title": "Audit de sécurité",
+      "title": "Sécurité",
       "description": "Vérifications côté serveur pour l'hygiène des comptes, la gestion de la clé maître et l'exposition de la mémoire des processus.",
       "errors": {
         "loadFailed": "Échec du chargement du diagnostic de sécurité."

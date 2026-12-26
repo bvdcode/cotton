@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Server.Handlers.Auth.Passkeys;
+using Cotton.Server.Services;
 using Cotton.Server.Services.Passkeys;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Passkeys;
@@ -39,7 +40,8 @@ namespace Cotton.Server.IntegrationTests
             using MemoryCache cache = new(new MemoryCacheOptions());
             ExceptionRecordingLogger<FinishPasskeyRegistrationRequestHandler> logger = new();
             FinishPasskeyRegistrationRequest request = CreateRequest(cache);
-            FinishPasskeyRegistrationRequestHandler handler = new(null!, cache, new FailingPasskeyServer(cause), null!, null!, logger);
+            FinishPasskeyRegistrationRequestHandler handler = new(null!, cache, new FailingPasskeyServer(cause), null!,
+                new UserFactors(cache), null!, null!, null!, logger);
 
             await Assert.ThrowsAsync<BadRequestException<UserPasskeyCredential>>(() => handler.Handle(request, CancellationToken.None));
             Assert.That(logger.Exceptions, Is.EqualTo(new[] { cause }));
@@ -61,7 +63,8 @@ namespace Cotton.Server.IntegrationTests
             using MemoryCache cache = new(new MemoryCacheOptions());
             ExceptionRecordingLogger<FinishPasskeyRegistrationRequestHandler> logger = new();
             FinishPasskeyRegistrationRequest request = CreateRequest(cache);
-            FinishPasskeyRegistrationRequestHandler handler = new(null!, cache, new FailingPasskeyServer(cause), null!, null!, logger);
+            FinishPasskeyRegistrationRequestHandler handler = new(null!, cache, new FailingPasskeyServer(cause), null!,
+                new UserFactors(cache), null!, null!, null!, logger);
 
             Exception? result = await Assert.CatchAsync(() => handler.Handle(request, CancellationToken.None));
             Assert.That(result, Is.SameAs(cause));
@@ -84,7 +87,7 @@ namespace Cotton.Server.IntegrationTests
                     Id = "AQ", RawId = "AQ", Type = "public-key",
                     Response = new PasskeyAttestationResponseDto { AttestationObject = "AQ", ClientDataJson = "AQ" },
                 },
-            });
+            }, FirstFactorOnly: true);
         }
     }
 }

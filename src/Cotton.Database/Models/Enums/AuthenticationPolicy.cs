@@ -8,5 +8,6 @@ namespace Cotton.Database.Models.Enums
         Optional = 0,
         RequireTwoFactor = 1,
         RequireHardwareKey = 2,
+        RequireTwoFactorExceptOpenId = 3,
     }
 }

@@ -20,6 +20,9 @@ import {
 } from "../shared/api/startupApi";
 import { HomePage } from "../pages/home";
 import { FilesPage } from "../pages/files";
+import { SignInFactorPage } from "../pages/login/SignInFactorPage";
+import { RequiredFactorsPage } from "../pages/profile/RequiredFactorsPage";
+import { RecoverFactorPage } from "../pages/login/RecoverFactorPage";
 import { LoginPage } from "../pages/login/LoginPage";
 import { NotFoundPage } from "../pages/not-found/NotFoundPage";
 import { OnboardingPage } from "../pages/onboarding/OnboardingPage";
@@ -54,6 +57,8 @@ const RedirectSToShare = () => {
 };
 
 const publicRoutes: RouteConfig[] = [
+  { path: "/login/factor", element: <SignInFactorPage /> },
+  { path: "/login/recover", element: <RecoverFactorPage /> },
   {
     path: "/unlock",
     element: <UnlockPage />,
@@ -261,6 +266,7 @@ export function AppRoutes() {
         <Route path="/trash/:nodeId" element={<TrashPage />} />
       </Route>
 
+      <Route path="/settings/factors" element={<RequireAuth><RequiredFactorsPage /></RequireAuth>} />
       <Route
         path="/setup"
         element={

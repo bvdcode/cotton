@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Microsoft.AspNetCore.Hosting;
+using System.IdentityModel.Tokens.Jwt;
 using CottonLoginRequestDto = Cotton.Auth.LoginRequestDto;
 
 namespace Cotton.Server.IntegrationTests.Abstractions
@@ -101,6 +102,27 @@ namespace Cotton.Server.IntegrationTests.Abstractions
             AuthSessionResponseDto? payload = await response.Content.ReadFromJsonAsync<AuthSessionResponseDto>();
             Assert.That(payload, Is.Not.Null);
             return payload!;
+        }
+
+        private protected static string ReadSessionId(string accessToken) =>
+            new JwtSecurityTokenHandler().ReadJwtToken(accessToken)
+                .Claims.Single(claim => claim.Type == JwtRegisteredClaimNames.Sid).Value;
+
+        private protected static string ReadAuthenticationMethod(TokenPairResponseDto session)
+        {
+            return new JwtSecurityTokenHandler().ReadJwtToken(session.AccessToken)
+                .Claims.Single(claim => claim.Type == AuthSessionIssuer.AuthenticationMethodClaim).Value;
+        }
+
+        private protected string UseSignInAttempt(HttpResponseMessage challenge)
+        {
+            string cookie = challenge.Headers.GetValues("Set-Cookie").Last().Split(';')[0];
+            HttpClient client = _client!;
+            client.DefaultRequestHeaders.Remove("Cookie");
+            client.DefaultRequestHeaders.Remove(CottonClientHeaders.SignInAttempt);
+            client.DefaultRequestHeaders.Add("Cookie", cookie);
+            client.DefaultRequestHeaders.Add(CottonClientHeaders.SignInAttempt, challenge.Headers.GetValues(CottonClientHeaders.SignInAttempt).Single());
+            return cookie;
         }
 
         private protected Task<HttpResponseMessage> PostLoginAsync(

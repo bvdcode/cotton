@@ -5,6 +5,7 @@ using Cotton.Database.Models;
 using EasyExtensions.AspNetCore.Exceptions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Primitives;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
@@ -105,6 +106,20 @@ namespace Cotton.Server.Services
         public static string CreateCodeChallenge(string codeVerifier)
         {
             return WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(codeVerifier)));
+        }
+
+        internal static string? GetRecoveryDestination(string returnUrl)
+        {
+            string[] parts = returnUrl.Split('?', 2);
+            if (parts[0] != "/login/recover")
+            {
+                return null;
+            }
+            if (parts.Length == 2 && QueryHelpers.ParseQuery(parts[1]).TryGetValue("from", out StringValues from))
+            {
+                return NormalizeReturnUrl(from.ToString());
+            }
+            return "/settings";
         }
 
         public static string NormalizeReturnUrl(string? returnUrl)

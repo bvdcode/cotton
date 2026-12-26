@@ -1,8 +1,6 @@
 ﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
-using Cotton.Database.Models;
-
 namespace Cotton.Server.Services.WebDav
 {
     public interface IWebDavPathResolver
@@ -12,5 +10,7 @@ namespace Cotton.Server.Services.WebDav
         Task<WebDavResolveResult> ResolveMetadataAsync(Guid userId, string path, CancellationToken ct = default);
 
         Task<WebDavParentResult> GetParentNodeAsync(Guid userId, string path, CancellationToken ct = default);
+
+        Task<Guid> GetLayoutIdAsync(WebDavResolveResult resource, CancellationToken ct = default);
     }
 }

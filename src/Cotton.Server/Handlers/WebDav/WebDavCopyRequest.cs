@@ -11,7 +11,6 @@ using Cotton.Server.Handlers.Nodes;
 using Cotton.Server.Services;
 using Cotton.Server.Extensions;
 using Cotton.Server.Services.WebDav;
-using Cotton.Validators;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
@@ -39,195 +38,82 @@ namespace Cotton.Server.Handlers.WebDav
     {
         public async Task<WebDavCopyResult> Handle(WebDavCopyRequest request, CancellationToken ct)
         {
-            PreTransactionCopyOutcome preTransaction = await ResolvePreTransactionPreconditionsAsync(request, ct);
-            if (preTransaction.Failure is not null)
+            WebDavResolveResult source = await _pathResolver.ResolveMetadataAsync(request.UserId, request.SourcePath, ct);
+            if (GetSourceError(request, source) is WebDavCopyError sourceError)
             {
-                return preTransaction.Failure;
+                return Fail(sourceError);
             }
 
-            await using IAsyncDisposable layoutGate = await _layoutGate.EnterAsync(preTransaction.LayoutId!.Value, ct);
-            CopyPreparationOutcome preparedCopy;
-            CopyOperationOutcome copyResult;
-            await using (IAsyncDisposable quotaGate = await _quota.EnterMutationAsync(request.UserId, ct))
-            await using (IDbContextTransaction tx = await _dbContext.Database.BeginTransactionAsync(ct))
+            WebDavParentResult destination = await _pathResolver.GetParentNodeAsync(request.UserId, request.DestinationPath, ct);
+            if (destination is not { Found: true, ParentNode: Node parent, ResourceName: not null })
             {
-                preparedCopy = await PrepareCopyInTransactionAsync(request, preTransaction.LayoutId.Value, ct);
-                if (preparedCopy.Failure is not null)
-                {
-                    return preparedCopy.Failure;
-                }
-
-                copyResult = await TryPerformCopyAsync(request, preparedCopy.Source!, preparedCopy.DestinationParent!, ct);
-                if (copyResult.Failure is not null)
-                {
-                    return copyResult.Failure;
-                }
-
-                await _dbContext.SaveChangesAsync(ct);
-                await tx.CommitAsync(ct);
-                _quota.RecordLogicalBytesAdded(request.UserId, copyResult.AddedBytes);
-            }
-
-            await NotifyCopyCompletedAsync(request, copyResult.NodeId, copyResult.NodeFileId, ct);
-            return Ok(preparedCopy.Created, copyResult.NodeId, copyResult.NodeFileId);
-        }
-
-        private async Task<PreTransactionCopyOutcome> ResolvePreTransactionPreconditionsAsync(WebDavCopyRequest request, CancellationToken ct)
-        {
-            WebDavResolveResult source = await ResolveSourceAsync(request, ct);
-            WebDavCopyResult? sourceFailure = ValidateSourceOrGetFailure(request, source);
-            if (sourceFailure is not null)
-            {
-                return PreTransactionCopyOutcome.Failed(sourceFailure);
-            }
-
-            WebDavParentResult destinationParent = await GetAndValidateDestinationParentAsync(request, ct);
-            WebDavCopyResult? destinationFailure = TryGetDestinationParentFailure(destinationParent);
-            return destinationFailure is null
-                ? PreTransactionCopyOutcome.Success(destinationParent.ParentNode!.LayoutId)
-                : PreTransactionCopyOutcome.Failed(destinationFailure);
-        }
-
-        private async Task<CopyPreparationOutcome> PrepareCopyInTransactionAsync(
-            WebDavCopyRequest request,
-            Guid expectedLayoutId,
-            CancellationToken ct)
-        {
-            WebDavResolveResult source = await ResolveSourceAsync(request, ct);
-            WebDavCopyResult? sourceFailure = await ValidateSourceInTransactionAsync(request, source, expectedLayoutId, ct);
-            if (sourceFailure is not null)
-            {
-                return CopyPreparationOutcome.Failed(sourceFailure);
-            }
-
-            WebDavParentResult destinationParent = await GetAndValidateDestinationParentAsync(request, ct);
-            WebDavCopyResult? destinationFailure = ValidateDestinationInTransaction(destinationParent, request, expectedLayoutId);
-            if (destinationFailure is not null)
-            {
-                return CopyPreparationOutcome.Failed(destinationFailure);
-            }
-
-            (bool Created, bool Allowed) overwriteResult = await HandleDestinationOverwriteAsync(request, ct);
-            return overwriteResult.Allowed
-                ? CopyPreparationOutcome.Success(source, destinationParent, overwriteResult.Created)
-                : CopyPreparationOutcome.Failed(Fail(WebDavCopyError.DestinationExists));
-        }
-
-        private async Task<WebDavCopyResult?> ValidateSourceInTransactionAsync(
-            WebDavCopyRequest request,
-            WebDavResolveResult source,
-            Guid expectedLayoutId,
-            CancellationToken ct)
-        {
-            WebDavCopyResult? sourceFailure = ValidateSourceOrGetFailure(request, source);
-            if (sourceFailure is not null)
-            {
-                return sourceFailure;
-            }
-
-            if (await GetSourceLayoutIdAsync(source, ct) == expectedLayoutId)
-            {
-                return null;
-            }
-
-            _logger.LogDebug("WebDAV COPY: Source layout changed during copy preparation: {Path}", request.SourcePath);
-            return Fail(WebDavCopyError.SourceNotFound);
-        }
-
-        private WebDavCopyResult? ValidateDestinationInTransaction(
-            WebDavParentResult destinationParent,
-            WebDavCopyRequest request,
-            Guid expectedLayoutId)
-        {
-            WebDavCopyResult? destinationFailure = TryGetDestinationParentFailure(destinationParent);
-            if (destinationFailure is not null)
-            {
-                return destinationFailure;
-            }
-
-            if (destinationParent.ParentNode!.LayoutId == expectedLayoutId)
-            {
-                return null;
-            }
-
-            _logger.LogDebug("WebDAV COPY: Destination parent layout changed during copy preparation: {Path}", request.DestinationPath);
-            return Fail(WebDavCopyError.DestinationParentNotFound);
-        }
-
-        private async Task<CopyOperationOutcome> TryPerformCopyAsync(
-            WebDavCopyRequest request,
-            WebDavResolveResult source,
-            WebDavParentResult destinationParent,
-            CancellationToken ct)
-        {
-            try
-            {
-                var (nodeId, nodeFileId, addedBytes) = await PerformCopyAsync(
-                    request,
-                    source,
-                    destinationParent,
-                    destinationParent.ParentNode!.LayoutId,
-                    ct);
-                return CopyOperationOutcome.Success(nodeId, nodeFileId, addedBytes);
-            }
-            catch (StorageQuotaExceededException<User>)
-            {
-                return CopyOperationOutcome.Failed(Fail(WebDavCopyError.QuotaExceeded));
-            }
-        }
-
-        private record PreTransactionCopyOutcome(Guid? LayoutId, WebDavCopyResult? Failure)
-        {
-            public static PreTransactionCopyOutcome Success(Guid layoutId) => new(layoutId, null);
-
-            public static PreTransactionCopyOutcome Failed(WebDavCopyResult failure) => new(null, failure);
-        }
-
-        private record CopyPreparationOutcome(
-            WebDavResolveResult? Source,
-            WebDavParentResult? DestinationParent,
-            bool Created,
-            WebDavCopyResult? Failure)
-        {
-            public static CopyPreparationOutcome Success(
-                WebDavResolveResult source,
-                WebDavParentResult destinationParent,
-                bool created) => new(source, destinationParent, created, null);
-
-            public static CopyPreparationOutcome Failed(WebDavCopyResult failure) => new(null, null, false, failure);
-        }
-
-        private record CopyOperationOutcome(
-            Guid? NodeId,
-            Guid? NodeFileId,
-            long AddedBytes,
-            WebDavCopyResult? Failure)
-        {
-            public static CopyOperationOutcome Success(Guid? nodeId, Guid? nodeFileId, long addedBytes) =>
-                new(nodeId, nodeFileId, addedBytes, null);
-
-            public static CopyOperationOutcome Failed(WebDavCopyResult failure) => new(null, null, 0, failure);
-        }
-
-        private static WebDavCopyResult Fail(WebDavCopyError error)
-        {
-            return new WebDavCopyResult(false, false, error);
-        }
-
-        private static WebDavCopyResult Ok(bool created, Guid? copiedNodeId, Guid? copiedNodeFileId)
-        {
-            return new WebDavCopyResult(true, created, null, copiedNodeId, copiedNodeFileId);
-        }
-
-        private static WebDavCopyResult? TryGetDestinationParentFailure(WebDavParentResult destParentResult)
-        {
-            if (!destParentResult.Found || destParentResult.ParentNode is null || destParentResult.ResourceName is null)
-            {
+                _logger.LogDebug("WebDAV COPY: Destination parent not found: {Path}", request.DestinationPath);
                 return Fail(WebDavCopyError.DestinationParentNotFound);
             }
 
-            return null;
+            Guid layoutId = parent.LayoutId;
+            await using IAsyncDisposable layoutGate = await _layoutGate.EnterAsync(layoutId, ct);
+            WebDavCopyResult result = await CopyAsync(request, layoutId, ct);
+            if (result.Success)
+            {
+                await NotifyCopyCompletedAsync(request, result.CopiedNodeId, result.CopiedNodeFileId, ct);
+            }
+            return result;
         }
+
+        private async Task<WebDavCopyResult> CopyAsync(WebDavCopyRequest request, Guid layoutId, CancellationToken ct)
+        {
+            await using IAsyncDisposable quotaGate = await _quota.EnterMutationAsync(request.UserId, ct);
+            await using IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(ct);
+
+            WebDavResolveResult source = await _pathResolver.ResolveMetadataAsync(request.UserId, request.SourcePath, ct);
+            if (GetSourceError(request, source) is WebDavCopyError sourceError)
+            {
+                return Fail(sourceError);
+            }
+            if (await _pathResolver.GetLayoutIdAsync(source, ct) != layoutId)
+            {
+                _logger.LogDebug("WebDAV COPY: Source layout changed during copy preparation: {Path}", request.SourcePath);
+                return Fail(WebDavCopyError.SourceNotFound);
+            }
+
+            WebDavParentResult destination = await _pathResolver.GetParentNodeAsync(request.UserId, request.DestinationPath, ct);
+            if (destination is not { Found: true, ParentNode: Node parent, ResourceName: string name }
+                || parent.LayoutId != layoutId)
+            {
+                _logger.LogDebug("WebDAV COPY: Destination parent is unavailable in the locked layout: {Path}", request.DestinationPath);
+                return Fail(WebDavCopyError.DestinationParentNotFound);
+            }
+
+            WebDavResolveResult existing = await _pathResolver.ResolveMetadataAsync(request.UserId, request.DestinationPath, ct);
+            if (existing.Found)
+            {
+                if (!request.Overwrite)
+                {
+                    _logger.LogDebug("WebDAV COPY: Destination exists and overwrite is false: {Path}", request.DestinationPath);
+                    return Fail(WebDavCopyError.DestinationExists);
+                }
+                await DeleteExistingDestinationAsync(request.UserId, existing, ct);
+            }
+
+            (Guid? NodeId, Guid? FileId, long AddedBytes) copied;
+            try
+            {
+                copied = await PerformCopyAsync(request, source, parent, name, ct);
+            }
+            catch (StorageQuotaExceededException<User> ex)
+            {
+                _logger.LogDebug(ex, "WebDAV COPY: Quota exceeded for user {UserId}", request.UserId);
+                return Fail(WebDavCopyError.QuotaExceeded);
+            }
+
+            await _dbContext.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            _quota.RecordLogicalBytesAdded(request.UserId, copied.AddedBytes);
+            return new WebDavCopyResult(true, !existing.Found, CopiedNodeId: copied.NodeId, CopiedNodeFileId: copied.FileId);
+        }
+
+        private static WebDavCopyResult Fail(WebDavCopyError error) => new(false, false, error);
 
         private async Task NotifyCopyCompletedAsync(
             WebDavCopyRequest request,
@@ -251,80 +137,20 @@ namespace Cotton.Server.Handlers.WebDav
             }
         }
 
-        private WebDavCopyResult? ValidateSourceOrGetFailure(WebDavCopyRequest request, WebDavResolveResult sourceResult)
+        private WebDavCopyError? GetSourceError(WebDavCopyRequest request, WebDavResolveResult source)
         {
-            if (!sourceResult.Found)
+            if (!source.Found)
             {
-                return Fail(WebDavCopyError.SourceNotFound);
+                _logger.LogDebug("WebDAV COPY: Source not found: {Path}", request.SourcePath);
+                return WebDavCopyError.SourceNotFound;
             }
-
-            if (sourceResult.IsCollection && sourceResult.Node?.ParentId is null)
+            if (source.IsCollection && source.Node?.ParentId is null)
             {
                 _logger.LogWarning("WebDAV COPY: Attempted to copy root node for user {UserId}", request.UserId);
-                return Fail(WebDavCopyError.CannotCopyRoot);
+                return WebDavCopyError.CannotCopyRoot;
             }
 
             return null;
-        }
-
-        private async Task<Guid> GetSourceLayoutIdAsync(WebDavResolveResult sourceResult, CancellationToken ct)
-        {
-            if (sourceResult.IsCollection)
-            {
-                return sourceResult.Node!.LayoutId;
-            }
-
-            return await _dbContext.Nodes
-                .AsNoTracking()
-                .Where(n => n.Id == sourceResult.NodeFile!.NodeId)
-                .Select(n => n.LayoutId)
-                .SingleAsync(ct);
-        }
-
-        private async Task<WebDavResolveResult> ResolveSourceAsync(WebDavCopyRequest request, CancellationToken ct)
-        {
-            WebDavResolveResult sourceResult = await _pathResolver.ResolveMetadataAsync(request.UserId, request.SourcePath, ct);
-            if (!sourceResult.Found)
-            {
-                _logger.LogDebug("WebDAV COPY: Source not found: {Path}", request.SourcePath);
-            }
-            return sourceResult;
-        }
-
-        private async Task<WebDavParentResult> GetAndValidateDestinationParentAsync(WebDavCopyRequest request, CancellationToken ct)
-        {
-            WebDavParentResult destParentResult = await _pathResolver.GetParentNodeAsync(request.UserId, request.DestinationPath, ct);
-            if (!destParentResult.Found || destParentResult.ParentNode is null || destParentResult.ResourceName is null)
-            {
-                _logger.LogDebug("WebDAV COPY: Destination parent not found: {Path}", request.DestinationPath);
-                return destParentResult;
-            }
-
-            if (!NameValidator.TryNormalizeAndValidate(destParentResult.ResourceName, out _, out string? errorMessage))
-            {
-                _logger.LogDebug("WebDAV COPY: Invalid name: {Name}, Error: {Error}", destParentResult.ResourceName, errorMessage);
-                return destParentResult with { Found = false };
-            }
-
-            return destParentResult;
-        }
-
-        private async Task<(bool Created, bool Allowed)> HandleDestinationOverwriteAsync(WebDavCopyRequest request, CancellationToken ct)
-        {
-            WebDavResolveResult destExists = await _pathResolver.ResolveMetadataAsync(request.UserId, request.DestinationPath, ct);
-            if (destExists.Found && !request.Overwrite)
-            {
-                _logger.LogDebug("WebDAV COPY: Destination exists and overwrite is false: {Path}", request.DestinationPath);
-                return (false, false);
-            }
-
-            bool created = !destExists.Found;
-            if (destExists.Found && request.Overwrite)
-            {
-                await DeleteExistingDestinationAsync(request.UserId, destExists, ct);
-            }
-
-            return (created, true);
         }
 
         private async Task DeleteExistingDestinationAsync(Guid userId, WebDavResolveResult destination, CancellationToken ct)
@@ -344,18 +170,18 @@ namespace Cotton.Server.Handlers.WebDav
         private async Task<(Guid? NodeId, Guid? NodeFileId, long AddedBytes)> PerformCopyAsync(
             WebDavCopyRequest request,
             WebDavResolveResult sourceResult,
-            WebDavParentResult destParentResult,
-            Guid layoutId,
+            Node destination,
+            string name,
             CancellationToken ct)
         {
             if (sourceResult.IsCollection && sourceResult.Node is not null)
             {
                 var (newNodeId, addedBytes) = await CopyNodeRecursivelyAsync(
                     sourceResult.Node.Id,
-                    destParentResult.ParentNode!,
-                    destParentResult.ResourceName!,
+                    destination,
+                    name,
                     request.UserId,
-                    layoutId,
+                    destination.LayoutId,
                     ct);
                 return (newNodeId, null, addedBytes);
             }
@@ -367,10 +193,10 @@ namespace Cotton.Server.Handlers.WebDav
                 NodeFile newNodeFile = new NodeFile
                 {
                     OwnerId = request.UserId,
-                    NodeId = destParentResult.ParentNode!.Id,
+                    NodeId = destination.Id,
                     FileManifestId = sourceResult.NodeFile.FileManifestId,
                 };
-                newNodeFile.SetName(destParentResult.ResourceName!);
+                newNodeFile.SetName(name);
                 FileManifest manifest = await _dbContext.FileManifests.SingleAsync(
                     item => item.Id == newNodeFile.FileManifestId, ct);
                 manifest.ResetFailedPreview();
@@ -381,7 +207,7 @@ namespace Cotton.Server.Handlers.WebDav
                 _syncChanges.StageFileChange(
                     SyncChangeKind.FileCreated,
                     newNodeFile,
-                    destParentResult.ParentNode.LayoutId);
+                    destination.LayoutId);
                 return (null, newNodeFile.Id, addedBytes);
             }
 

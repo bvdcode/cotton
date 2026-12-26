@@ -87,6 +87,10 @@ namespace Cotton.Localization
                    $"Your account is now more secure.";
         }
 
+        public static string OtpRecoveredTitle => "Authenticator updated";
+
+        public static string OtpRecoveredContent => "A recovery code was used to set up a new authenticator for your account. If this wasn't you, contact your administrator immediately.";
+
         public static string TotpFailedAttemptTitle => "Invalid authentication code";
 
         public static string TotpFailedAttemptContentNoDevice(

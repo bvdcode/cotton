@@ -54,11 +54,14 @@ export const passkeysApi = {
     requestId: string,
     label: string | null,
     credential: SerializedAttestationCredential,
-  ): Promise<PasskeyCredential> => {
-    const response = await httpClient.post<PasskeyCredential>(
-      "auth/passkeys/registration/verify",
-      { requestId, label: label?.trim() || null, credential },
-    );
+  ): Promise<PasskeyCredential & { recoveryCodes?: string[] }> => {
+    const response = await httpClient.post<
+      PasskeyCredential & { recoveryCodes?: string[] }
+    >("auth/passkeys/registration/verify", {
+      requestId,
+      label: label?.trim() || null,
+      credential,
+    });
     return response.data;
   },
 

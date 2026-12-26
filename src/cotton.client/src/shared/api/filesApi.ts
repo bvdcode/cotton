@@ -7,6 +7,7 @@ import type {
   RestoreOutcomeDto,
 } from "./nodesApi";
 import { nodeFileManifestSchema } from "./schemas/node";
+import { z } from "zod";
 
 const downloadLinkInFlight = new Map<string, Promise<string>>();
 
@@ -48,6 +49,12 @@ export interface MoveFileRequest {
   metadata?: Record<string, string>;
 }
 
+export interface DuplicateFilePair {
+  sourceId: Guid;
+  targetId: Guid;
+  fileManifestId: Guid;
+}
+
 export interface FileVersionDto {
   id: Guid;
   nodeFileId: Guid;
@@ -63,6 +70,21 @@ export interface FileVersionDto {
 }
 
 export const filesApi = {
+  mergeDuplicates: async (request: {
+    sourceParentId: Guid;
+    targetParentId: Guid;
+    files: DuplicateFilePair[];
+    removeSource: boolean;
+  }): Promise<number> => {
+    const url = "/files/merge-duplicates";
+    const response = await httpClient.post<JsonValue>(url, request);
+    return parseValidated(
+      url,
+      response.data,
+      z.number().int().min(0).max(request.files.length),
+    );
+  },
+
   copyFile: async (
     fileId: Guid,
     request: MoveFileRequest,

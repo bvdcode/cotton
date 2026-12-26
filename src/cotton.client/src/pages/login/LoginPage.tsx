@@ -13,7 +13,7 @@ import {
 import { KeyboardArrowRight, KeyOutlined } from "@mui/icons-material";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../features/auth";
 import { clearOidcSignInPending } from "../../features/auth/oidcSignInSession";
 import { useServerInfoStore } from "../../shared/store/serverInfoStore";
@@ -30,10 +30,10 @@ import { readStringProperty } from "../../shared/utils/typeGuards";
 type LoginFormState = ReturnType<typeof useLoginForm>;
 
 export const LoginPage = () => {
+  const { t } = useTranslation("profile");
   const location = useLocation();
-  const returnUrl = getSafeAuthReturnPath(
-    readStringProperty(location.state, "from") ?? "/",
-  );
+  const from = readStringProperty(location.state, "from");
+  const returnUrl = getSafeAuthReturnPath(from ?? "/");
   const auth = useAuth();
   const form = useLoginForm({ disabled: auth.phase === "booting" });
   const serverInfo = useServerInfoStore((s) => s.data);
@@ -73,6 +73,17 @@ export const LoginPage = () => {
           {showDemoAlert && <DemoInstanceNotice />}
           {showFirstRunAlert && <FirstRunNotice />}
           <LoginActions form={form} isFirstRunMode={isFirstRunMode} />
+          {!showFirstRunAlert && (
+            <Button
+              component={Link}
+              to="/login/recover"
+              state={from && { from: returnUrl }}
+              size="small"
+              color="inherit"
+            >
+              {t("recovery.use")}
+            </Button>
+          )}
           <OidcProviderButtons
             disabled={form.loading || form.disabled}
             returnUrl={returnUrl}
@@ -127,11 +138,16 @@ const LoginHeader = ({ form }: LoginHeaderProps) => {
         display: "flex",
         justifyContent: "space-between",
         alignItems: "center",
+        gap: 1.5,
         mb: 3,
       }}
     >
-      <Typography variant="h4" component="h1">
-        {form.requiresTwoFactor ? t("twoFactor.title") : t("title")}
+      <Typography
+        variant="h4"
+        component="h1"
+        sx={{ minWidth: 0, overflowWrap: "anywhere" }}
+      >
+        {form.requiresTwoFactor ? t("twoFactor.verifyTitle") : t("title")}
       </Typography>
       <Avatar src="/assets/icons/icon.svg" alt="App Logo" />
     </Box>
@@ -158,7 +174,9 @@ const LoginFormFields = ({ form, isFirstRunMode }: LoginFormFieldsProps) => {
     <CredentialsFields
       username={form.username}
       password={form.password}
-      passwordAutoComplete={isFirstRunMode ? "new-password" : "current-password"}
+      passwordAutoComplete={
+        isFirstRunMode ? "new-password" : "current-password"
+      }
       onUsernameChange={form.setUsername}
       onUsernameBlur={form.markUsernameBlurred}
       onPasswordChange={form.setPassword}

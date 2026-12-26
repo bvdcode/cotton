@@ -1,7 +1,6 @@
 import React from "react";
 import {
   Box,
-  Fade,
   Divider,
   IconButton,
   Menu,
@@ -19,11 +18,10 @@ import {
   getTilesIconScale,
 } from "@shared/utils/viewMode";
 import { useOverflowActionKeys } from "../hooks/useOverflowActionKeys";
-import { useTransitionActionItems } from "../hooks/useTransitionActionItems";
 import { useLongPress } from "@shared/hooks/useLongPress";
 import { formatBytes } from "@shared/utils/formatBytes";
 
-import type { PageHeaderActionItem, PageHeaderProps } from "./PageHeaderTypes";
+import type { PageHeaderProps } from "./PageHeaderTypes";
 export type { PageHeaderActionItem, PageHeaderProps } from "./PageHeaderTypes";
 
 import {
@@ -150,28 +148,6 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
     setMenuAnchorEl(null);
   }, [setMenuAnchorEl]);
 
-  const visibleActions: PageHeaderActionItem[] = actionTabs.filter((action) =>
-    visibleActionKeys.includes(action.key),
-  );
-  if (overflowActions.length > 0) {
-    visibleActions.push({
-      key: "overflow",
-      icon: <MoreVert />,
-      title: t("common:actions.more"),
-      onClick: (event) => {
-        if (event) {
-          setMenuAnchorEl(event.currentTarget);
-        }
-      },
-    });
-  }
-  const transitionDuration = reducedMotion ? 0 : duration.shorter;
-  const transition = useTransitionActionItems(
-    visibleActions,
-    actionButtonRefs,
-    transitionDuration,
-  );
-
   return (
     <Box
       sx={{
@@ -211,21 +187,20 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
             overflow: "hidden",
           }}
         >
-          {transition.actions.map((action) => {
-            const isVisible = visibleActions.some(
-              (item) => item.key === action.key,
-            );
+          {actionTabs.map((action) => {
+            const isVisible = visibleActionKeys.includes(action.key);
             return (
-              <Fade
+              <Box
                 key={action.key}
-                in={isVisible}
-                appear
-                timeout={transitionDuration}
-                onExited={() => transition.handleExited(action.key)}
+                component="span"
+                aria-hidden={!isVisible}
+                sx={{
+                  display: isVisible ? "inline-flex" : "none",
+                  flexShrink: 0,
+                }}
               >
                 <Box
                   component="span"
-                  aria-hidden={!isVisible}
                   sx={{
                     display: "inline-flex",
                     flexShrink: 0,
@@ -248,7 +223,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                         aria-label={getActionTitle(action)}
                         aria-pressed={action.active}
                         color={action.color ?? "primary"}
-                        disabled={action.disabled || !isVisible}
+                        disabled={action.disabled}
                         onClick={action.onClick}
                         {...action.hold?.handlers}
                         onDragOver={action.onDragOver}
@@ -268,36 +243,49 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                     </Box>
                   </Tooltip>
                 </Box>
-              </Fade>
+              </Box>
             );
           })}
           {overflowActions.length > 0 && (
-            <Menu
-              anchorEl={menuAnchorEl}
-              open={Boolean(menuAnchorEl)}
-              onClose={closeMenu}
-              anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-              transformOrigin={{ vertical: "top", horizontal: "right" }}
-            >
-              {overflowActions.map((action) => (
-                <MenuItem
-                  key={action.key}
-                  disabled={action.disabled}
-                  {...action.hold?.handlers}
-                  onPointerUp={buildHoldReleaseHandler(action, closeMenu)}
-                  onClick={() => {
-                    closeMenu();
-                    action.onClick();
+            <>
+              <Tooltip title={t("common:actions.more")} disableInteractive>
+                <IconButton
+                  ref={(el) => {
+                    actionButtonRefs.current.overflow = el;
                   }}
-                  sx={{ gap: 1 }}
+                  aria-label={t("common:actions.more")}
+                  onClick={(event) => setMenuAnchorEl(event.currentTarget)}
                 >
-                  {buildActionIcon(action, iconTransitionDuration)}
-                  <Typography variant="body2">
-                    {getActionTitle(action)}
-                  </Typography>
-                </MenuItem>
-              ))}
-            </Menu>
+                  <MoreVert />
+                </IconButton>
+              </Tooltip>
+              <Menu
+                anchorEl={menuAnchorEl}
+                open={Boolean(menuAnchorEl)}
+                onClose={closeMenu}
+                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+                transformOrigin={{ vertical: "top", horizontal: "right" }}
+              >
+                {overflowActions.map((action) => (
+                  <MenuItem
+                    key={action.key}
+                    disabled={action.disabled}
+                    {...action.hold?.handlers}
+                    onPointerUp={buildHoldReleaseHandler(action, closeMenu)}
+                    onClick={() => {
+                      closeMenu();
+                      action.onClick();
+                    }}
+                    sx={{ gap: 1 }}
+                  >
+                    {buildActionIcon(action, iconTransitionDuration)}
+                    <Typography variant="body2">
+                      {getActionTitle(action)}
+                    </Typography>
+                  </MenuItem>
+                ))}
+              </Menu>
+            </>
           )}
         </Box>
 

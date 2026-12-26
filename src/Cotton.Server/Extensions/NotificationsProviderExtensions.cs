@@ -27,12 +27,14 @@ namespace Cotton.Server.Extensions
             Dictionary<string, string> metadata)
         {
             DateTime occurredAt = DateTime.UtcNow;
-            await notifications.SendNotificationAsync(
-                userId,
-                title,
-                notificationContent,
-                priority,
-                metadata);
+            try
+            {
+                await notifications.SendNotificationAsync(userId, title, notificationContent, priority, metadata);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "In-app security notification failed for user {UserId}.", userId);
+            }
             await notifications.SendSecurityEmailAsync(
                 settings,
                 logger,
@@ -165,6 +167,19 @@ namespace Cotton.Server.Extensions
                 NotificationPriority.Medium,
                 NotificationTemplateMetadata.Create(NotificationTemplateKeys.OtpEnabledTitle, contentKey, metadata));
         }
+
+        public static Task SendOtpRecoveredAsync(
+            this INotificationsProvider notifications, SettingsProvider settings, ILogger logger, Guid userId) =>
+            SendSecurityEventAsync(
+                notifications,
+                settings,
+                logger,
+                userId,
+                NotificationTemplates.OtpRecoveredTitle,
+                NotificationTemplates.OtpRecoveredContent,
+                NotificationTemplates.OtpRecoveredContent,
+                NotificationPriority.High,
+                NotificationTemplateMetadata.Create(NotificationTemplateKeys.OtpRecoveredTitle, NotificationTemplateKeys.OtpRecoveredContent));
 
         public static async Task SendSuccessfulLoginAsync(
             this INotificationsProvider notifications,

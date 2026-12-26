@@ -11,6 +11,7 @@ using Cotton.Server.Models.Configuration;
 using Cotton.Server.Providers;
 using Cotton.Server.Services;
 using Cotton.Server.Services.Passkeys;
+using Cotton.Server.Services.Streaming;
 using Cotton.Storage.Abstractions;
 using Cotton.Storage.Pipelines;
 using Cotton.Storage.Processors;
@@ -133,7 +134,10 @@ namespace Cotton.Server.Extensions
                 .AddScoped<SecurityDiagnosticsService>()
                 .AddScoped<StoragePipelineProbeService>()
                 .AddScoped<IPasskeyServerFactory, PasskeyServerFactory>()
+                .AddSingleton<RecentFactorProof>()
+                .AddScoped<Cotton.Server.Auth.SignInFactorChallenge>()
                 .AddScoped<AuthSessionIssuer>()
+                .AddSingleton<UserFactors>()
                 .AddScoped(sp => new OidcDiscoveryService(sp.GetRequiredService<IHttpClientFactory>().CreateClient(OidcDiscoveryService.HttpClientName)))
                 .AddScoped<RefreshTokenRevocationService>()
                 .AddScoped<SessionRevocationNotifier>()
@@ -151,15 +155,19 @@ namespace Cotton.Server.Extensions
                 .AddSingleton<ArchiveDownloadTicketStore>()
                 .AddSingleton(TimeProvider.System)
                 .AddSingleton<FileDownloadTokenService>()
+                .AddSingleton<HlsPlaybackTokenService>()
                 .AddSingleton<StoredZipArchiveWriter>()
                 .AddScoped<ArchiveDownloadResultExecutor>()
                 .AddScoped<StoragePressureGuard>()
                 .AddScoped<DefaultUserContentSeeder>()
                 .AddScoped<ChunkUsageService>()
                 .AddScoped<StorageUsageStatsService>()
-                .AddScoped<VideoTranscoder>()
-                .AddSingleton<HlsTranscodeCoordinator>()
-                .AddSingleton<HlsSegmentCache>()
+                .AddSingleton(sp =>
+                {
+                    ResourceConcurrencyOptions limits = sp.GetRequiredService<IOptions<ResourceConcurrencyOptions>>().Value;
+                    return new HlsPlayback(limits.HlsTranscodes, limits.HlsProbes,
+                        sp.GetRequiredService<IOptions<HlsSegmentCacheOptions>>().Value, sp.GetRequiredService<ILoggerFactory>());
+                })
                 .AddSingleton<DatabaseBackupKeyProvider>()
                 .AddScoped<IS3Provider, S3Provider>()
                 .AddScoped<INotificationsProvider, CottonNotifications>()

@@ -231,8 +231,8 @@
       },
       {
         "id": "security-diagnostics",
-        "title": "Security checkup",
-        "description": "Security checkup",
+        "title": "Security",
+        "description": "Security",
         "path": "/admin/security",
         "keywords": [
           "security checkup",
@@ -1201,6 +1201,10 @@
           "withoutDevice": "Two-factor authentication has been enabled for your account from {{location}} ({{ip}}). Your account is now more secure."
         }
       },
+      "otpRecovered": {
+        "title": "Authenticator updated",
+        "content": "A recovery code was used to set up a new authenticator for your account. If this wasn't you, contact your administrator immediately."
+      },
       "totpFailedAttempt": {
         "title": "Invalid authentication code",
         "content": {
@@ -1461,11 +1465,14 @@
     "passwordLabel": "Password",
     "rememberMe": "Trust this device",
     "twoFactor": {
-      "title": "Two-factor authentication",
+      "setupTitle": "Set up a sign-in factor",
+      "verifyTitle": "Confirm sign-in",
+      "setupRequired": "Set up an authenticator or passkey to continue.",
       "caption": "Enter the 6-digit code from your authenticator app.",
       "digit": "Digit",
       "required": "Two-factor authentication code is required.",
       "invalid": "Invalid two-factor authentication code.",
+      "expired": "Sign-in expired. Sign in again.",
       "locked": "Too many attempts. Please try again later."
     },
     "loginButton": "Login",
@@ -1601,6 +1608,20 @@
       "neverExpiresDescription": "Use this option carefully: unused links never expire. Revoke links manually and regularly review which ones should remain active.",
       "dismissWarning": "Dismiss"
     },
+    "recovery": {
+      "title": "Recovery codes",
+      "save": "Save these codes now. Each works once.",
+      "replace": "Generate new recovery codes",
+      "invalidate": "This replaces all previous recovery codes.",
+      "signIn": "Sign in again with a passkey or an authenticator code.",
+      "failed": "Could not complete the request.",
+      "use": "Use a recovery code",
+      "code": "Recovery code",
+      "invalid": "Check your sign-in details and recovery code.",
+      "expired": "Recovery expired. Enter a recovery code again.",
+      "updatedSignInAgain": "Authenticator updated. Sign in again.",
+      "confirmFailed": "Check the authenticator code. If setup expired, start again."
+    },
     "totp": {
       "adminWarning": "Your account has administrator access and is poorly protected because two-factor authentication is disabled.",
       "enabled": "2FA enabled",
@@ -1641,7 +1662,7 @@
         "codeRequired": "Please enter the 6-digit code.",
         "invalidCode": "Invalid two-factor authentication code.",
         "alreadyEnabled": "2FA is already enabled.",
-        "setupNotInitiated": "2FA setup has not been initiated. Generate a QR code first.",
+        "setupNotInitiated": "Start setup again to get a new QR code.",
         "disableFailed": "Failed to disable 2FA.",
         "invalidPassword": "Invalid password."
       }
@@ -1845,6 +1866,7 @@
         "loadFailed": "Failed to load passkeys.",
         "notSupported": "This browser does not support passkeys.",
         "cancelled": "Passkey creation was cancelled.",
+        "factorsChanged": "Sign-in methods changed. Try again.",
         "addFailed": "Failed to add passkey.",
         "deleteFailed": "Failed to delete passkey.",
         "renameFailed": "Failed to rename passkey."
@@ -2547,8 +2569,9 @@
         "switchToPreview": "Switch to preview"
       },
       "video": {
-        "transcodeNotice": "Preparing this video for browser playback. First start or seeking may take a moment.",
-        "transcodeError": "This browser cannot play the prepared video stream."
+        "hlsHelp": "Your browser can’t play this file directly. Cotton prepares it in small parts so you can watch it here.",
+        "transcodeError": "Cotton couldn’t prepare this video for streaming.",
+        "playbackError": "Couldn’t play this video."
       },
       "errors": {
         "loadFailed": "Failed to load file{{error}}",
@@ -2853,7 +2876,7 @@
       "notificationsSettings": "Notifications",
       "databaseBackup": "Database backup",
       "storageStatistics": "Storage statistics",
-      "securityDiagnostics": "Security checkup",
+      "securityDiagnostics": "Security",
       "identityProviders": "Identity providers"
     },
     "roles": {
@@ -3276,6 +3299,16 @@
         "triggerGcFailed": "Failed to trigger garbage collector."
       }
     },
+    "authenticationPolicy": {
+      "title": "Sign-in policy",
+      "requireTwoFactor": "Require two-factor authentication",
+      "off": "Optional",
+      "required": "Required",
+      "exceptOpenId": "Required except for OpenID Connect",
+      "changeTitle": "Change the two-factor requirement?",
+      "httpsRequired": "Open Cotton over HTTPS to require two-factor authentication.",
+      "sessionRequired": "Sign in with a passkey or an authenticator code to enable this setting."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Trusted proxy",
@@ -3283,7 +3316,7 @@
         "fix": "In General settings, choose No proxy for a direct deployment, or use Auto or enter the immediate proxy address and then verify and save it. Ensure a proxy overwrites client-supplied forwarding headers.",
         "passed": "Client-address trust mode is explicitly configured"
       },
-      "title": "Security checkup",
+      "title": "Security",
       "description": "Server-side checks for account hygiene, master-key handling, and process-memory exposure.",
       "errors": {
         "loadFailed": "Failed to load security diagnostics."

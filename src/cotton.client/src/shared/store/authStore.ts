@@ -11,6 +11,8 @@ type AuthStoreState = {
   user: User | null;
   phase: AuthPhase;
   refreshEnabled: boolean;
+  needsFactorSetup: boolean;
+  setNeedsFactorSetup: (required: boolean) => void;
   setAuthenticated: (user: User) => void;
   setBooting: () => void;
   setUnauthenticated: () => void;
@@ -58,6 +60,8 @@ export const useAuthStore = create<AuthStoreState>()(
   persist(
     (set) => ({
       user: null,
+      needsFactorSetup: false,
+      setNeedsFactorSetup: (required) => set({ needsFactorSetup: required }),
       phase: "booting",
       refreshEnabled: true,
 
@@ -77,6 +81,7 @@ export const useAuthStore = create<AuthStoreState>()(
         set({
           user: null,
           phase: "anonymous",
+          needsFactorSetup: false,
         }),
 
       setUnavailable: () =>
@@ -88,6 +93,7 @@ export const useAuthStore = create<AuthStoreState>()(
         set({
           user: null,
           phase: "anonymous",
+          needsFactorSetup: false,
           refreshEnabled: false,
         }),
     }),

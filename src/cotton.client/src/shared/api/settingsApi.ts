@@ -95,6 +95,16 @@ export const settingsApi = {
   getPublicInfo: (): Promise<PublicServerInfo> =>
     getValidated("server/info", publicServerInfoSchema),
 
+  setTwoFactorRequirement: async (requirement: {
+    enabled: boolean;
+    exemptOpenIdFromTwoFactor: boolean;
+  }): Promise<void> => {
+    await httpClient.patch(
+      "settings/authentication-policy/require-two-factor",
+      requirement,
+    );
+  },
+
   getIsSetupComplete: async (): Promise<boolean> => {
     const response = await getValidated(
       "server/settings/is-setup-complete",

@@ -252,8 +252,8 @@
       },
       {
         "id": "security-diagnostics",
-        "title": "Verificação de segurança",
-        "description": "Verificação de segurança",
+        "title": "Segurança",
+        "description": "Segurança",
         "path": "/admin/security",
         "keywords": [
           "security checkup",
@@ -1407,6 +1407,10 @@
           "withoutDevice": "A autenticação de dois fatores foi ativada para a sua conta a partir de {{location}} ({{ip}}). A sua conta está agora mais segura."
         }
       },
+      "otpRecovered": {
+        "title": "Aplicativo de autenticação atualizado",
+        "content": "Um código de recuperação foi usado para configurar um novo aplicativo de autenticação na sua conta. Se não foi você, entre em contato com o administrador imediatamente."
+      },
       "totpFailedAttempt": {
         "title": "Código de autenticação inválido",
         "content": {
@@ -1667,11 +1671,14 @@
     "passwordLabel": "Senha",
     "rememberMe": "Confiar neste dispositivo",
     "twoFactor": {
-      "title": "Autenticação de dois fatores",
+      "setupTitle": "Configure um segundo fator",
+      "verifyTitle": "Confirme o acesso",
+      "setupRequired": "Para continuar, configure um aplicativo autenticador ou uma chave de acesso.",
       "caption": "Digite o código de 6 dígitos do seu aplicativo autenticador.",
       "digit": "Dígito",
       "required": "O código de autenticação de dois fatores é obrigatório.",
       "invalid": "Código de autenticação de dois fatores inválido.",
+      "expired": "O tempo para fazer login expirou. Faça login novamente.",
       "locked": "Muitas tentativas. Tente novamente mais tarde."
     },
     "loginButton": "Entrar",
@@ -1805,6 +1812,20 @@
       "neverExpiresDescription": "Use esta opção com cuidado: links não utilizados nunca expiram. Revogue-os manualmente e verifique regularmente quais devem permanecer ativos.",
       "dismissWarning": "Dispensar"
     },
+    "recovery": {
+      "title": "Códigos de recuperação",
+      "save": "Guarde estes códigos agora. Cada um só funciona uma vez.",
+      "replace": "Gerar novos códigos de recuperação",
+      "invalidate": "Todos os códigos anteriores serão substituídos.",
+      "signIn": "Entre novamente com uma chave de acesso ou um código do aplicativo autenticador.",
+      "failed": "Não foi possível concluir o pedido.",
+      "use": "Usar um código de recuperação",
+      "code": "Código de recuperação",
+      "invalid": "Verifique os dados de acesso e o código de recuperação.",
+      "expired": "A recuperação expirou. Introduza novamente um código de recuperação.",
+      "updatedSignInAgain": "Aplicativo de autenticação atualizado. Entre novamente.",
+      "confirmFailed": "Verifique o código de autenticação. Se a configuração expirou, comece novamente."
+    },
     "totp": {
       "adminWarning": "Sua conta tem acesso de administrador e está pouco protegida porque a autenticação de dois fatores está desativada.",
       "enabled": "2FA ativado",
@@ -1845,7 +1866,7 @@
         "codeRequired": "Digite o código de 6 dígitos.",
         "invalidCode": "Código de autenticação de dois fatores inválido.",
         "alreadyEnabled": "O 2FA já está ativado.",
-        "setupNotInitiated": "A configuração do 2FA não foi iniciada. Gere um QR code primeiro.",
+        "setupNotInitiated": "Reinicie a configuração para obter um novo código QR.",
         "disableFailed": "Falha ao desativar o 2FA.",
         "invalidPassword": "Senha inválida."
       }
@@ -2049,6 +2070,7 @@
         "loadFailed": "Falha ao carregar passkeys.",
         "notSupported": "Este navegador não suporta passkeys.",
         "cancelled": "Criação da passkey cancelada.",
+        "factorsChanged": "Os métodos de início de sessão mudaram. Tente novamente.",
         "addFailed": "Falha ao adicionar passkey.",
         "deleteFailed": "Falha ao excluir passkey.",
         "renameFailed": "Falha ao renomear passkey."
@@ -2738,8 +2760,9 @@
         "switchToPreview": "Alternar para prévia"
       },
       "video": {
-        "transcodeNotice": "Preparando este vídeo para reprodução no navegador. O primeiro início ou avanço pode demorar um pouco.",
-        "transcodeError": "Este navegador não consegue reproduzir o fluxo de vídeo preparado."
+        "hlsHelp": "O navegador não consegue reproduzir este ficheiro diretamente. O Cotton prepara o vídeo em pequenos trechos para que o possa ver aqui.",
+        "transcodeError": "O Cotton não conseguiu preparar o vídeo para transmissão.",
+        "playbackError": "Não foi possível reproduzir o vídeo."
       },
       "errors": {
         "loadFailed": "Falha ao carregar o arquivo{{error}}",
@@ -3059,7 +3082,7 @@
       "notificationsSettings": "Notificações",
       "databaseBackup": "Backup do banco de dados",
       "storageStatistics": "Estatísticas de armazenamento",
-      "securityDiagnostics": "Verificação de segurança",
+      "securityDiagnostics": "Segurança",
       "identityProviders": "Fornecedores de identidade"
     },
     "roles": {
@@ -3482,6 +3505,16 @@
         "triggerGcFailed": "Falha ao acionar o coletor de lixo."
       }
     },
+    "authenticationPolicy": {
+      "title": "Política de início de sessão",
+      "requireTwoFactor": "Exigir autenticação de dois fatores",
+      "off": "Opcional",
+      "required": "Obrigatória",
+      "exceptOpenId": "Obrigatória exceto para OpenID Connect",
+      "changeTitle": "Alterar o requisito de autenticação de dois fatores?",
+      "httpsRequired": "Abra o Cotton por HTTPS para exigir a autenticação de dois fatores.",
+      "sessionRequired": "Para ativar esta definição, inicie sessão com uma chave de acesso ou um código da aplicação de autenticação."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Proxy confiável",
@@ -3489,7 +3522,7 @@
         "fix": "Nas definições gerais, escolha Sem proxy para uma instalação direta, ou use Automático ou introduza o endereço do proxy ligado diretamente; depois verifique e guarde. O proxy deve substituir os cabeçalhos encaminhados pelo cliente.",
         "passed": "O modo de confiança do endereço do cliente está configurado explicitamente"
       },
-      "title": "Verificação de segurança",
+      "title": "Segurança",
       "description": "Verificações no servidor sobre a higiene das contas, manuseio da chave-mestra e exposição da memória do processo.",
       "errors": {
         "loadFailed": "Falha ao carregar o diagnóstico de segurança."

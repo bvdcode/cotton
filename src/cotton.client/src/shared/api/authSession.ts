@@ -24,6 +24,7 @@ const userInfoResponseSchema = z.object({
 export const authSessionResponseSchema = z.object({
   accessToken: z.string().min(1),
   refreshToken: z.string().min(1),
+  recoveryCodes: z.array(z.string()).optional(),
   user: userInfoResponseSchema,
 });
 

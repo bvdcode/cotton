@@ -8,5 +8,6 @@ namespace Cotton.Server.Handlers.Auth
     public record TotpOperationResult(
         TotpOperationStatus Status,
         string? Error = null,
-        TotpSetup? Setup = null);
+        TotpSetup? Setup = null,
+        string[]? RecoveryCodes = null);
 }

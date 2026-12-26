@@ -5,7 +5,7 @@ import {
   type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from "axios";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useLoginForm } from "./useLoginForm";
 
@@ -38,9 +38,11 @@ vi.mock("react-i18next", () => ({
 
 const LoginFormProbe = () => {
   const form = useLoginForm();
+  const location = useLocation();
 
   return (
     <form onSubmit={form.handleSubmit}>
+      <output>{location.pathname + location.hash}</output>
       <input
         aria-label="username"
         value={form.username}
@@ -92,10 +94,41 @@ describe("useLoginForm", () => {
     mocks.toastError.mockReset();
   });
 
-  it("shows the localized message when login is rejected", async () => {
-    mocks.login.mockRejectedValue(
-      buildLoginError("Invalid username or password"),
+  it("opens the factor page for the attempt returned with the password challenge", async () => {
+    const attempt = "0123456789abcdef0123456789abcdef";
+    mocks.login.mockRejectedValue({
+      isAxiosError: true,
+      response: {
+        status: 403,
+        headers: new AxiosHeaders({ "x-cotton-sign-in-attempt": attempt }),
+        data: { code: "sign_in_factor_required" },
+      },
+    });
+    render(
+      <MemoryRouter>
+        <LoginFormProbe />
+      </MemoryRouter>,
     );
+    fireEvent.change(screen.getByLabelText("username"), {
+      target: { value: "alice" },
+    });
+    fireEvent.change(screen.getByLabelText("password"), {
+      target: { value: "password" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "submit" }));
+    expect(
+      await screen.findByText("/login/factor#" + attempt),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    [buildLoginError("Invalid username or password"), "errorMessage"],
+    [
+      new AxiosError("Network Error"),
+      "common:errors.serverUnavailableDescription",
+    ],
+  ] as const)("shows the localized message for %s", async (failure, key) => {
+    mocks.login.mockRejectedValue(failure);
     render(
       <MemoryRouter>
         <LoginFormProbe />
@@ -111,8 +144,8 @@ describe("useLoginForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "submit" }));
 
     await waitFor(() => {
-      expect(mocks.toastError).toHaveBeenCalledWith("errorMessage", {
-        toastId: "login:error:errorMessage",
+      expect(mocks.toastError).toHaveBeenCalledWith(key, {
+        toastId: `login:error:${key}`,
       });
     });
     expect(mocks.toastError).not.toHaveBeenCalledWith(

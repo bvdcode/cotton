@@ -9,6 +9,7 @@ using EasyExtensions.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using System.IdentityModel.Tokens.Jwt;
 
 namespace Cotton.Server.Controllers
 {
@@ -17,6 +18,7 @@ namespace Cotton.Server.Controllers
     public class AuthPasskeyController(IMediator mediator) : ControllerBase
     {
         [Authorize]
+        [SkipTwoFactorRequirement]
         [HttpGet("passkeys")]
         public async Task<IActionResult> Get(CancellationToken cancellationToken)
         {
@@ -24,6 +26,8 @@ namespace Cotton.Server.Controllers
         }
 
         [Authorize]
+        [SkipTwoFactorRequirement]
+        [RequireFactorProof(allowFirstEnrollment: true)]
         [HttpPost("passkeys/registration/options")]
         public async Task<IActionResult> BeginRegistration(
             [FromBody] BeginPasskeyRegistrationRequestDto request, CancellationToken cancellationToken)
@@ -32,11 +36,16 @@ namespace Cotton.Server.Controllers
         }
 
         [Authorize]
+        [SkipTwoFactorRequirement]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        [RequireFactorProof(allowFirstEnrollment: true)]
         [HttpPost("passkeys/registration/verify")]
-        public async Task<IActionResult> FinishRegistration(
+        public Task<ActionResult<PasskeyCredentialDto>> FinishRegistration(
             [FromBody] FinishPasskeyRegistrationRequestDto request, CancellationToken cancellationToken)
         {
-            return Ok(await mediator.Send(new FinishPasskeyRegistrationRequest(User.GetUserId(), request), cancellationToken));
+            return mediator.Send(new FinishPasskeyRegistrationRequest(User.GetUserId(), request,
+                FirstFactorOnly: RequireFactorProofAttribute.IsFirstEnrollment(HttpContext),
+                SessionId: User.FindFirst(JwtRegisteredClaimNames.Sid)?.Value), cancellationToken);
         }
 
         [Authorize]
@@ -48,20 +57,16 @@ namespace Cotton.Server.Controllers
         }
 
         [Authorize]
+        [RequireFactorProof]
         [HttpDelete("passkeys/{credentialId:guid}")]
-        public async Task<IActionResult> Delete([FromRoute] Guid credentialId, CancellationToken cancellationToken)
-        {
-            await mediator.Send(new DeletePasskeyRequest(User.GetUserId(), credentialId), cancellationToken);
-            return Ok();
-        }
+        public Task<ActionResult> Delete([FromRoute] Guid credentialId, CancellationToken cancellationToken) =>
+            mediator.Send(new DeletePasskeyRequest(User.GetUserId(), credentialId, User.FindFirst(JwtRegisteredClaimNames.Sid)?.Value), cancellationToken);
 
         [EnableRateLimiting(AuthRateLimitPolicies.Interactive)]
         [HttpPost("passkeys/assertion/options")]
-        public async Task<IActionResult> BeginAssertion(
-            [FromBody] BeginPasskeyAssertionRequestDto request, CancellationToken cancellationToken)
-        {
-            return Ok(await mediator.Send(new BeginPasskeySignInRequest(request.Username), cancellationToken));
-        }
+        public Task<ActionResult<PasskeyAssertionOptionsResponseDto>> BeginAssertion(
+            [FromBody] BeginPasskeyAssertionRequestDto request, CancellationToken cancellationToken) =>
+            mediator.Send(new BeginPasskeySignInRequest(request.Username), cancellationToken);
 
         [EnableRateLimiting(AuthRateLimitPolicies.Interactive)]
         [HttpPost("passkeys/assertion/verify")]

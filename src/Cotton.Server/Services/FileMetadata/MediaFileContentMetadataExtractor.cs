@@ -2,13 +2,16 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Previews;
-using Cotton.Previews.Http;
+using Mediana.Core.Memory;
+using Mediana.IO;
 using System.Globalization;
 
 namespace Cotton.Server.Services.FileMetadata
 {
     internal class MediaFileContentMetadataExtractor(ILogger<MediaFileContentMetadataExtractor> _logger) : IFileContentMetadataExtractor
     {
+        private const int MaxConcurrentProbes = 2;
+        private static readonly SemaphoreSlim ProbeSlots = new(MaxConcurrentProbes, MaxConcurrentProbes);
         private static readonly string[] TitleAliases = ["title"];
         private static readonly string[] ArtistAliases = ["artist", "album_artist", "album artist", "albumartist", "composer", "performer"];
         private static readonly string[] AlbumAliases = ["album"];
@@ -18,6 +21,8 @@ namespace Cotton.Server.Services.FileMetadata
         private static readonly string[] DateAliases = ["date", "creation_time"];
         private static readonly string[] YearAliases = ["year"];
         private static readonly string[] GenreAliases = ["genre"];
+
+        internal TimeSpan ProbeTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
         public bool Supports(string contentType) =>
             contentType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase)
@@ -31,40 +36,39 @@ namespace Cotton.Server.Services.FileMetadata
             ArgumentNullException.ThrowIfNull(stream);
             ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
 
-            if (!stream.CanSeek)
-            {
-                throw new InvalidOperationException("Media metadata extraction requires a seekable stream.");
-            }
-
-            stream.Position = 0;
-
-            await using RangeStreamServer server = new(stream, _logger);
-            MediaMetadataInfo? metadata;
+            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(ProbeTimeout);
+            MediaMetadataInfo metadata;
+            bool probeSlotAcquired = false;
             try
             {
-                metadata = await FfmpegBinary.TryGetMediaMetadataAsync(
-                    server.Url,
-                    timeout: TimeSpan.FromSeconds(30),
-                    cancellationToken: cancellationToken);
+                await ProbeSlots.WaitAsync(timeout.Token);
+                probeSlotAcquired = true;
+                metadata = await MediaMetadataReader.ReadAsync(stream, timeout.Token);
             }
-            catch (FfprobeOutputLimitExceededException ex)
+            catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested && timeout.IsCancellationRequested)
             {
-                throw new FileMetadataUnavailableException("ffprobe did not produce bounded media metadata.", ex);
+                _logger.LogDebug("Media metadata extraction timed out.");
+                throw new TimeoutException("Media metadata extraction timed out.", ex);
             }
-            catch (MediaMetadataLimitExceededException ex)
+            catch (Exception ex) when (MediaReadErrors.Classify(ex) is MediaReadErrorKind.InvalidData or MediaReadErrorKind.Unsupported
+                || ex is MediaMetadataLimitExceededException or MediaMemoryLimitException)
             {
-                throw new FileMetadataUnavailableException("ffprobe produced media metadata above the configured limits.", ex);
+                _logger.LogDebug("The media metadata reader rejected the input ({ErrorType}).", ex.GetType().Name);
+                throw new FileMetadataUnavailableException(ex.Message, ex);
             }
-
-            if (metadata is null)
+            finally
             {
-                throw new FileMetadataUnavailableException("ffprobe did not produce valid media metadata.");
+                if (probeSlotAcquired)
+                {
+                    ProbeSlots.Release();
+                }
             }
 
             Dictionary<string, string> result = new(metadata.Properties, StringComparer.Ordinal);
             AddNumber(result, FileContentMetadataKeys.MediaDurationSeconds, metadata.DurationSeconds);
-            AddValue(result, FileContentMetadataKeys.MediaAudioCodec, metadata.AudioCodec);
-            AddValue(result, FileContentMetadataKeys.MediaVideoCodec, metadata.VideoCodec);
+            FlatMetadataWriter.WriteText(result, FileContentMetadataKeys.MediaAudioCodec, metadata.AudioCodec?.Trim(), int.MaxValue);
+            FlatMetadataWriter.WriteText(result, FileContentMetadataKeys.MediaVideoCodec, metadata.VideoCodec?.Trim(), int.MaxValue);
             AddInt(result, FileContentMetadataKeys.MediaWidth, metadata.Width);
             AddInt(result, FileContentMetadataKeys.MediaHeight, metadata.Height);
             AddTag(result, FileContentMetadataKeys.MediaTitle, metadata.Tags, TitleAliases);
@@ -90,7 +94,7 @@ namespace Cotton.Server.Services.FileMetadata
             {
                 if (tags.TryGetValue(alias, out string? value))
                 {
-                    AddValue(target, targetKey, value);
+                    FlatMetadataWriter.WriteText(target, targetKey, value?.Trim(), int.MaxValue);
                     return;
                 }
             }
@@ -114,14 +118,6 @@ namespace Cotton.Server.Services.FileMetadata
             }
 
             target[key] = value.Value.ToString(CultureInfo.InvariantCulture);
-        }
-
-        private static void AddValue(Dictionary<string, string> target, string key, string? value)
-        {
-            if (!string.IsNullOrWhiteSpace(value))
-            {
-                target[key] = value.Trim();
-            }
         }
     }
 }

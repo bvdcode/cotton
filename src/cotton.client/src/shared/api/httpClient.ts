@@ -87,6 +87,12 @@ export const extractApiErrorMessage = (
   );
 };
 
+export function getApiErrorCode<T>(error: T): string | undefined {
+  if (axios.isAxiosError<{ code?: string }>(error)) {
+    return error.response?.data?.code;
+  }
+}
+
 export const getApiErrorMessage = <T>(error: T): string | null => {
   if (!axios.isAxiosError<JsonValue>(error)) {
     return null;
@@ -194,7 +200,7 @@ const isMissingRefreshSession = <T>(error: T): boolean => {
     return false;
   }
 
-  return error.response?.status === 404;
+  return error.response?.status === 404 || error.response?.status === 401;
 };
 
 const disableRefreshAndLogout = (): void => {
@@ -388,6 +394,17 @@ httpClient.interceptors.response.use(
       return Promise.reject(error);
     }
     const url = originalRequest.url || "";
+
+    const problem = error.response?.data;
+    if (error.response?.status === 403 && problem && isJsonObject(problem)) {
+      if (problem.code === "mfa_setup_required") {
+        useAuthStore.getState().setNeedsFactorSetup(true);
+        return Promise.reject(error);
+      }
+      if (problem.code === "sign_in_factor_required") {
+        return Promise.reject(error);
+      }
+    }
 
     if (isServerLockedResponse(error)) {
       redirectToUnlockOnce();

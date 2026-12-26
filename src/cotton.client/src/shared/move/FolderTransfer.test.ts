@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   copyNode: vi.fn(),
   moveFile: vi.fn(),
   copyFile: vi.fn(),
+  mergeDuplicates: vi.fn(),
   deleteNode: vi.fn(),
 }));
 vi.mock("../api/nodesApi", () => ({ nodesApi: mocks }));
@@ -78,8 +79,8 @@ describe("folder merging", () => {
     expect(fixture.files.get("second")?.nodeId).toBe("destination");
     expect(fixture.files.get("untouched")?.nodeId).toBe("destination");
     expect(mocks.deleteNode.mock.calls).toEqual([
-      ["source-child", false, true],
-      ["source", false, true],
+      ["source-child", true, true],
+      ["source", true, true],
     ]);
     expect(confirm.mock.calls).toEqual([
       [
@@ -130,6 +131,75 @@ describe("folder merging", () => {
       canApplyToAll: true,
     });
   });
+
+  it.each(["move", "copy"] as const)(
+    "continues merging sibling folders after skipping all file conflicts during %s",
+    async (operation) => {
+      for (const name of ["A", "B"]) {
+        fixture.folder(name, "source");
+        fixture.folder(`dest-${name}`, "destination", name);
+        fixture.file(`book-${name}`, name, "book.pdf");
+        fixture.file(`old-${name}`, `dest-${name}`, "book.pdf");
+      }
+      fixture.file("unique", "B");
+      const confirm = vi
+        .fn()
+        .mockResolvedValueOnce(ConflictAction.Merge)
+        .mockResolvedValue(ConflictAction.SkipAll);
+      const result = await moveCandidatesToTarget({
+        ...options(confirm),
+        operation,
+      });
+      expect(result.failed).toEqual([]);
+      expect(result.notMoved).toEqual([item]);
+      expect(confirm).toHaveBeenCalledTimes(2);
+      expect(fixture.files.get("book-B")?.nodeId).toBe("B");
+      expect(fixture.files.get("old-B")?.nodeId).toBe("dest-B");
+      const destination = await fixture.getChildren("dest-B");
+      expect(destination.content.files.map((file) => file.name)).toContain(
+        "unique",
+      );
+      expect(mocks.deleteNode).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["move", "copy"] as const)(
+    "consolidates duplicates without replacing destination files during %s",
+    async (operation) => {
+      const files = ["a", "b"].map((name) => {
+        fixture.file(name, "source").fileManifestId = name;
+        fixture.file(`old-${name}`, "destination", name).fileManifestId = name;
+        return {
+          sourceId: name,
+          targetId: `old-${name}`,
+          fileManifestId: name,
+        };
+      });
+      mocks.mergeDuplicates.mockImplementation(async () => {
+        if (operation === "move") {
+          fixture.files.delete("a");
+          fixture.files.delete("b");
+        }
+        return files.length;
+      });
+      const confirm = vi.fn(async () => ConflictAction.Merge);
+      const result = await moveCandidatesToTarget({
+        ...options(confirm),
+        operation,
+      });
+      expect(result.succeeded).toHaveLength(1);
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(mocks.mergeDuplicates).toHaveBeenCalledWith({
+        sourceParentId: "source",
+        targetParentId: "destination",
+        files,
+        removeSource: operation === "move",
+      });
+      expect(mocks.moveFile).not.toHaveBeenCalled();
+      expect(mocks.copyFile).not.toHaveBeenCalled();
+      expect(fixture.folders.has("source")).toBe(operation === "copy");
+    },
+  );
 
   it("cancels nested processing and keeps remaining clipboard roots", async () => {
     fixture.file("conflicting", "source", "same.txt");

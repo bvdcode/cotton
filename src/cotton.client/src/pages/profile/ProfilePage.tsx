@@ -59,7 +59,10 @@ export const SettingsPage = () => {
         <EditProfileCard user={user} onUserUpdate={handleUserUpdate} />
         <AppearanceSettingsCard />
         <TotpSettingsCard user={user} onUserUpdate={handleUserUpdate} />
-        <PasskeysCard />
+        <PasskeysCard
+          username={user.username}
+          totpEnabled={Boolean(user.isTotpEnabled)}
+        />
         <ConnectedAccountsCard />
         <ClientEncryptionCard user={user} onUserUpdate={handleUserUpdate} />
         <SessionsCard />

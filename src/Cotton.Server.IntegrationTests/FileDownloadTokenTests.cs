@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Server.IntegrationTests.Helpers;
+using Cotton.Server.Services.Streaming;
 using Microsoft.AspNetCore.WebUtilities;
 
 namespace Cotton.Server.IntegrationTests
@@ -9,6 +10,38 @@ namespace Cotton.Server.IntegrationTests
     public class FileDownloadTokenTests
     {
         private static readonly DateTimeOffset Now = new(2026, 11, 12, 12, 0, 0, TimeSpan.Zero);
+
+        [TestCase(null)]
+        [TestCase(5)]
+        [TestCase(2880)]
+        public void HlsPlayback_IsLimitedToOriginalFileAndEarlierDeadline(int? shareMinutes)
+        {
+            AdjustableTimeProvider clock = new(Now);
+            CottonEncryptionSettings settings = CreateSettings();
+            using HlsPlaybackTokenService playback = new(settings, clock, NullLogger<HlsPlaybackTokenService>.Instance);
+            DownloadToken share = new()
+            {
+                CreatedByUserId = Guid.NewGuid(),
+                NodeFileId = Guid.NewGuid(),
+                DeleteAfterUse = true,
+                ExpiresAt = shareMinutes.HasValue ? Now.UtcDateTime.AddMinutes(shareMinutes.Value) : null,
+            };
+            Guid manifest = Guid.NewGuid();
+            string token = playback.Create(share, manifest);
+            Assert.That(playback.TryRead(token, Guid.NewGuid(), out _, out _, out _), Is.False);
+            using FileDownloadTokenService downloads = CreateService(settings, clock);
+            Assert.That(downloads.TryRead(token, out _), Is.False);
+
+            int maximum = Cotton.Server.Models.ShareLinkExpiration.DefaultMinutes;
+            clock.Advance(TimeSpan.FromMinutes(Math.Min(shareMinutes ?? maximum, maximum)) - TimeSpan.FromTicks(1));
+            Assert.That(playback.TryRead(token, share.NodeFileId, out Guid shareId,
+                out Guid owner, out Guid version), Is.True);
+            Assert.That(shareId, Is.EqualTo(share.Id));
+            Assert.That(owner, Is.EqualTo(share.CreatedByUserId));
+            Assert.That(version, Is.EqualTo(manifest));
+            clock.Advance(TimeSpan.FromTicks(1));
+            Assert.That(playback.TryRead(token, share.NodeFileId, out _, out _, out _), Is.False);
+        }
 
         [Test]
         public void Token_IsSelfContainedAcrossInstances_AndBoundToMasterKey()

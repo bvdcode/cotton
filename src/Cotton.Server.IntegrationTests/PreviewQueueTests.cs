@@ -65,6 +65,32 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
+        public async Task PreviewQueue_EscapesNullCharactersInErrorsAndContinues()
+        {
+            Pipeline.SetBearer(await Pipeline.LoginAsync());
+            NodeDto root = await Pipeline.GetRootNodeAsync();
+            NodeFileManifestDto next = await Pipeline.UploadAndCreateFileAsync(
+                root.Id, "photo.png", "image/png", CreateGradientPngBytes(48, 32));
+            NodeFileManifestDto invalid = await Pipeline.UploadAndCreateFileAsync(
+                root.Id, "invalid.mp4", "video/mp4", "Invalid video content"u8.ToArray());
+
+            await using AsyncServiceScope scope = _factory!.Services.CreateAsyncScope();
+            CallbackStoragePipeline storage = new(scope.ServiceProvider.GetRequiredService<IStoragePipeline>(),
+                read => read == 1 ? throw new InvalidDataException("Invalid box 'a\0\0b'.") : Task.CompletedTask);
+
+            await PreviewTestPipeline.ExecutePreviewWithStorageAsync(scope.ServiceProvider, storage);
+
+            FileManifestPreviewState failed = await Pipeline.GetFileManifestByNodeFileIdAsync(invalid.Id);
+            FileManifestPreviewState generated = await Pipeline.GetFileManifestByNodeFileIdAsync(next.Id);
+            Assert.Multiple(() =>
+            {
+                Assert.That(failed.PreviewGenerationError, Does.Contain(@"Invalid box 'a\0\0b'."));
+                Assert.That(generated.PreviewGenerationError, Is.Null);
+                Assert.That(generated.SmallFilePreviewHash, Is.Not.Null);
+            });
+        }
+
+        [Test]
         public async Task PreviewQueue_SupportedAlias_IgnoresClientEncryptionMetadata()
         {
             Pipeline.SetBearer(await Pipeline.LoginAsync());

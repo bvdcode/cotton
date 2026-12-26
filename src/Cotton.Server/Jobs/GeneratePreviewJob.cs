@@ -5,6 +5,7 @@ using Cotton.Crypto;
 using Cotton.Database;
 using Cotton.Database.Models;
 using Cotton.Previews;
+using Cotton.Server.Helpers;
 using Cotton.Server.Hubs;
 using Cotton.Server.Providers;
 using Cotton.Server.Services;
@@ -230,7 +231,7 @@ namespace Cotton.Server.Jobs
                 return;
             }
 
-            item.PreviewGenerationError = error;
+            item.PreviewGenerationError = ProcessingErrorText.ForStorage(error);
             item.PreviewGeneratorId = null;
             item.PreviewGeneratorVersion = PreviewGeneratorProvider.FailedAttemptVersion;
             try

@@ -215,6 +215,11 @@ describe("nodesApi mutations", () => {
     expect(del).toHaveBeenCalledWith(`/layouts/nodes/${nodeId}`, {
       params: { onlyIfEmpty: true },
     });
+
+    await nodesApi.deleteNode(nodeId, true, true);
+    expect(del).toHaveBeenLastCalledWith(`/layouts/nodes/${nodeId}`, {
+      params: { skipTrash: true, onlyIfEmpty: true },
+    });
   });
 
   it("renames, moves, and restores nodes through the expected endpoints", async () => {

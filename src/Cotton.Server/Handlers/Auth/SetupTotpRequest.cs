@@ -1,23 +1,26 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
-using Cotton.Crypto;
 using Cotton.Database;
 using Cotton.Database.Models;
+using Cotton.Server.Auth;
 using Cotton.Server.Helpers;
 using Cotton.Server.Models;
 using Cotton.Server.Providers;
+using Cotton.Server.Services;
 using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Cotton.Server.Handlers.Auth
 {
-    public record SetupTotpRequest(Guid UserId, string? Host) : IRequest<TotpOperationResult>;
+    public record SetupTotpRequest(TotpEnrollment Enrollment, string? Host) : IRequest<TotpOperationResult>;
 
     public class SetupTotpRequestHandler(
         CottonDbContext _dbContext,
-        IStreamCipher _crypto,
+        IMemoryCache _cache,
+        UserFactors factors,
         IDatabaseIntegrityVerifier _integrity,
         SettingsProvider _settings) : IRequestHandler<SetupTotpRequest, TotpOperationResult>
     {
@@ -25,7 +28,8 @@ namespace Cotton.Server.Handlers.Auth
             SetupTotpRequest request,
             CancellationToken cancellationToken)
         {
-            User? user = await _dbContext.Users.FindAsync([request.UserId], cancellationToken);
+            await using IAsyncDisposable lease = await factors.EnterAsync(request.Enrollment.UserId, cancellationToken);
+            User? user = await UserFactors.LoadCurrentUserAsync(_dbContext, request.Enrollment.UserId, cancellationToken);
             if (user is null)
             {
                 return new TotpOperationResult(TotpOperationStatus.Unauthorized, "User not found");
@@ -44,14 +48,8 @@ namespace Cotton.Server.Handlers.Auth
             Uri imageUri = new(
                 new Uri(publicBaseUrl + '/', UriKind.Absolute),
                 "assets/icons/icon-192.png");
-            TotpSetup setup = TotpHelpers.CreateSetup(
-                Constants.ShortProductName,
-                account,
-                imageUri);
-            user.TotpSecretEncrypted = await _crypto.EncryptStringAsync(
-                setup.SecretBase32,
-                cancellationToken: cancellationToken);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            TotpSetup setup = request.Enrollment.Begin(_cache, () =>
+                TotpHelpers.CreateSetup(Constants.ShortProductName, account, imageUri));
             return new TotpOperationResult(TotpOperationStatus.Success, Setup: setup);
         }
     }

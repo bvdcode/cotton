@@ -6,9 +6,12 @@ import {
   type FormEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "@shared/ui/notifications";
 import { useAuth } from "@features/auth";
+import { getSafeAuthReturnPath } from "@shared/utils/authReturnPath";
+import { readStringProperty } from "@shared/utils/typeGuards";
+import { signInAttemptHeader } from "@shared/api/signInFactorApi";
 import { authApi } from "@shared/api/authApi";
 import { passkeysApi } from "@shared/api/passkeysApi";
 import {
@@ -17,15 +20,14 @@ import {
   toCredentialRequestOptions,
 } from "@shared/passkeys/webauthn";
 import {
-  getApiErrorMessage,
   hasApiErrorToastBeenDispatched,
   isAxiosError,
 } from "@shared/api/httpClient";
 import { getUsernameError } from "@shared/validation/username";
 import {
+  getTotpErrorKey,
   isEmail,
   normalizeTwoFactorCode,
-  tryGetTwoFactorHint,
   type ToastSeverity,
 } from "./loginUtils";
 import {
@@ -63,7 +65,11 @@ export const useLoginForm = ({
   disabled = false,
 }: UseLoginFormOptions = {}): UseLoginFormResult => {
   const navigate = useNavigate();
-  const { t } = useTranslation("login");
+  const location = useLocation();
+  const returnPath = getSafeAuthReturnPath(
+    readStringProperty(location.state, "from") ?? "/",
+  );
+  const { t } = useTranslation(["login", "common"]);
   const { setAuthenticated } = useAuth();
   const [searchParams] = useSearchParams();
   const [initialDemoCredentials] = useState<DemoCredentials | null>(() =>
@@ -135,28 +141,36 @@ export const useLoginForm = ({
       });
 
       setAuthenticated(true, user);
-      navigate("/");
+      navigate(returnPath);
     } catch (e) {
-      if (isAxiosError(e)) {
-        const status = e.response?.status;
-        const serverMessage = getApiErrorMessage(e) ?? undefined;
-        const hint = tryGetTwoFactorHint({ status, serverMessage });
-
-        if (hint === "required") {
-          setRequiresTwoFactor(true);
-          setTwoFactorCode("");
+      if (isAxiosError<{ code?: string }>(e)) {
+        if (!e.response) {
+          showToast(t("common:errors.serverUnavailableDescription"), "error");
           return;
         }
-
-        if (hint === "invalid") {
-          setRequiresTwoFactor(true);
-          showToast(t("twoFactor.invalid"), "error");
+        if (e.response.data?.code === "sign_in_factor_required") {
+          const attempt = readStringProperty(
+            e.response.headers,
+            signInAttemptHeader,
+          );
+          if (!attempt) {
+            showToast(t("twoFactor.expired"), "error");
+            return;
+          }
+          navigate(
+            { pathname: "/login/factor", hash: attempt },
+            { state: location.state },
+          );
           return;
         }
-
-        if (hint === "locked") {
+        const errorKey = getTotpErrorKey(e.response);
+        if (errorKey) {
           setRequiresTwoFactor(true);
-          showToast(t("twoFactor.locked"), "error");
+          if (errorKey === "twoFactor.required") {
+            setTwoFactorCode("");
+          } else {
+            showToast(t(errorKey), "error");
+          }
           return;
         }
 
@@ -176,9 +190,11 @@ export const useLoginForm = ({
     password,
     trustDevice,
     initialDemoCredentials,
+    location.state,
     t,
     showToast,
     setAuthenticated,
+    returnPath,
     navigate,
     disabled,
   ]);
@@ -219,7 +235,7 @@ export const useLoginForm = ({
       );
 
       setAuthenticated(true, user);
-      navigate("/");
+      navigate(returnPath);
     } catch (e) {
       if (isAxiosError(e) && hasApiErrorToastBeenDispatched(e)) {
         return;
@@ -235,6 +251,7 @@ export const useLoginForm = ({
     t,
     showToast,
     setAuthenticated,
+    returnPath,
     navigate,
     disabled,
   ]);

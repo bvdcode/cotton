@@ -7,7 +7,7 @@ namespace Cotton.Server.Services
         where TKey : notnull
     {
         private readonly Lock _gateLock = new();
-        private readonly Dictionary<TKey, KeyedAsyncGateEntry> _gates = new(comparer);
+        private readonly Dictionary<TKey, (SemaphoreSlim Semaphore, int Users)> _gates = new(comparer);
 
         public int Count
         {
@@ -24,52 +24,52 @@ namespace Cotton.Server.Services
             TKey key,
             CancellationToken cancellationToken)
         {
-            KeyedAsyncGateEntry entry;
+            SemaphoreSlim semaphore;
             lock (_gateLock)
             {
-                if (!_gates.TryGetValue(key, out entry!))
+                if (!_gates.TryGetValue(key, out (SemaphoreSlim Semaphore, int Users) entry))
                 {
-                    entry = new KeyedAsyncGateEntry();
-                    _gates.Add(key, entry);
+                    entry = (new SemaphoreSlim(1, 1), 0);
                 }
-
-                entry.ReferenceCount++;
+                semaphore = entry.Semaphore;
+                _gates[key] = (semaphore, entry.Users + 1);
             }
 
             bool acquired = false;
             try
             {
-                await entry.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
                 acquired = true;
-                return new AsyncGateLease(() => Release(key, entry));
+                return new AsyncGateLease(() => Release(key, semaphore));
             }
             finally
             {
                 if (!acquired)
                 {
-                    ReleaseReference(key, entry);
+                    ReleaseReference(key);
                 }
             }
         }
 
-        private void Release(TKey key, KeyedAsyncGateEntry entry)
+        private void Release(TKey key, SemaphoreSlim semaphore)
         {
-            entry.Gate.Release();
-            ReleaseReference(key, entry);
+            semaphore.Release();
+            ReleaseReference(key);
         }
 
-        private void ReleaseReference(TKey key, KeyedAsyncGateEntry entry)
+        private void ReleaseReference(TKey key)
         {
             lock (_gateLock)
             {
-                entry.ReferenceCount--;
-                if (entry.ReferenceCount != 0)
+                (SemaphoreSlim semaphore, int users) = _gates[key];
+                if (users == 1)
                 {
+                    _gates.Remove(key);
+                    semaphore.Dispose();
                     return;
                 }
 
-                _gates.Remove(key);
-                entry.Gate.Dispose();
+                _gates[key] = (semaphore, users - 1);
             }
         }
     }

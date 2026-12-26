@@ -29,7 +29,9 @@ export const AuthActionShell = ({
       height: fullScreenOnMobile ? { xs: "100%", sm: "auto" } : undefined,
       minHeight: "100%",
       display: "flex",
-      alignItems: "center",
+      alignItems: fullScreenOnMobile
+        ? { xs: "flex-start", sm: "center" }
+        : "center",
       justifyContent: "center",
       py: fullScreenOnMobile ? { xs: 0, sm: 4 } : 4,
       px: fullScreenOnMobile ? { xs: 0, sm: 3 } : undefined,

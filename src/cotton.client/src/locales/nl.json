@@ -252,8 +252,8 @@
       },
       {
         "id": "security-diagnostics",
-        "title": "Beveiligingscontrole",
-        "description": "Beveiligingscontrole",
+        "title": "Beveiliging",
+        "description": "Beveiliging",
         "path": "/admin/security",
         "keywords": [
           "security checkup",
@@ -1405,6 +1405,10 @@
           "withoutDevice": "Tweefactorauthenticatie is ingeschakeld voor je account vanuit {{location}} ({{ip}}). Je account is nu beter beveiligd."
         }
       },
+      "otpRecovered": {
+        "title": "Authenticator-app bijgewerkt",
+        "content": "Er is een herstelcode gebruikt om een nieuwe authenticator-app in te stellen voor je account. Heb je dit niet zelf gedaan? Neem dan direct contact op met je beheerder."
+      },
       "totpFailedAttempt": {
         "title": "Ongeldige authenticatiecode",
         "content": {
@@ -1665,11 +1669,14 @@
     "passwordLabel": "Wachtwoord",
     "rememberMe": "Dit apparaat vertrouwen",
     "twoFactor": {
-      "title": "Tweestapsverificatie",
+      "setupTitle": "Stel een tweede factor in",
+      "verifyTitle": "Bevestig je aanmelding",
+      "setupRequired": "Stel een authenticator-app of passkey in om door te gaan.",
       "caption": "Voer de 6-cijferige code uit uw authenticator-app in.",
       "digit": "Cijfer",
       "required": "Code voor tweestapsverificatie is vereist.",
       "invalid": "Ongeldige code voor tweestapsverificatie.",
+      "expired": "De tijd om in te loggen is verstreken. Log opnieuw in.",
       "locked": "Te veel pogingen. Probeer het later opnieuw."
     },
     "loginButton": "Inloggen",
@@ -1803,6 +1810,20 @@
       "neverExpiresDescription": "Gebruik deze optie zorgvuldig: ongebruikte links verlopen nooit. Trek links handmatig in en controleer regelmatig welke actief moeten blijven.",
       "dismissWarning": "Verbergen"
     },
+    "recovery": {
+      "title": "Herstelcodes",
+      "save": "Bewaar deze codes nu. Elke code werkt één keer.",
+      "replace": "Nieuwe herstelcodes maken",
+      "invalidate": "Alle eerdere herstelcodes worden vervangen.",
+      "signIn": "Meld je opnieuw aan met een passkey of een code uit je authenticator-app.",
+      "failed": "Het verzoek is mislukt.",
+      "use": "Een herstelcode gebruiken",
+      "code": "Herstelcode",
+      "invalid": "Controleer je inloggegevens en herstelcode.",
+      "expired": "De herstelsessie is verlopen. Voer opnieuw een herstelcode in.",
+      "updatedSignInAgain": "Authenticator-app bijgewerkt. Meld je opnieuw aan.",
+      "confirmFailed": "Controleer de authenticatiecode. Begin opnieuw als de tijd is verstreken."
+    },
     "totp": {
       "adminWarning": "Uw account heeft beheerdersrechten en is onvoldoende beveiligd omdat tweefactorauthenticatie is uitgeschakeld.",
       "enabled": "2FA ingeschakeld",
@@ -1843,7 +1864,7 @@
         "codeRequired": "Voer de 6-cijferige code in.",
         "invalidCode": "Ongeldige code voor tweestapsverificatie.",
         "alreadyEnabled": "2FA is al ingeschakeld.",
-        "setupNotInitiated": "De 2FA-installatie is niet gestart. Genereer eerst een QR-code.",
+        "setupNotInitiated": "Start de configuratie opnieuw voor een nieuwe QR-code.",
         "disableFailed": "2FA uitschakelen mislukt.",
         "invalidPassword": "Ongeldig wachtwoord."
       }
@@ -2047,6 +2068,7 @@
         "loadFailed": "Passkeys konden niet worden geladen.",
         "notSupported": "Deze browser ondersteunt geen passkeys.",
         "cancelled": "Passkey aanmaken is geannuleerd.",
+        "factorsChanged": "De aanmeldmethoden zijn gewijzigd. Probeer het opnieuw.",
         "addFailed": "Passkey toevoegen is mislukt.",
         "deleteFailed": "Passkey verwijderen is mislukt.",
         "renameFailed": "Passkey hernoemen is mislukt."
@@ -2736,8 +2758,9 @@
         "switchToPreview": "Wissel naar voorvertoning"
       },
       "video": {
-        "transcodeNotice": "Deze video wordt voorbereid voor weergave in de browser. De eerste start of het terugspoelen kan even duren.",
-        "transcodeError": "Deze browser kan de voorbereide videostream niet afspelen."
+        "hlsHelp": "Je browser kan dit bestand niet rechtstreeks afspelen. Cotton bereidt de video in kleine delen voor, zodat je hem hier kunt bekijken.",
+        "transcodeError": "Cotton kon deze video niet voorbereiden voor streaming.",
+        "playbackError": "De video kon niet worden afgespeeld."
       },
       "errors": {
         "loadFailed": "Laden van bestand mislukt{{error}}",
@@ -3057,7 +3080,7 @@
       "notificationsSettings": "Meldingen",
       "databaseBackup": "Databaseback-up",
       "storageStatistics": "Opslagstatistieken",
-      "securityDiagnostics": "Beveiligingscontrole",
+      "securityDiagnostics": "Beveiliging",
       "identityProviders": "Identiteitsproviders"
     },
     "roles": {
@@ -3480,6 +3503,16 @@
         "triggerGcFailed": "Starten van garbage collector mislukt."
       }
     },
+    "authenticationPolicy": {
+      "title": "Aanmeldbeleid",
+      "requireTwoFactor": "Tweefactorauthenticatie verplichten",
+      "off": "Optioneel",
+      "required": "Verplicht",
+      "exceptOpenId": "Verplicht behalve voor OpenID Connect",
+      "changeTitle": "Vereiste voor tweefactorauthenticatie wijzigen?",
+      "httpsRequired": "Open Cotton via HTTPS om tweefactorauthenticatie te verplichten.",
+      "sessionRequired": "Meld je aan met een passkey of een code uit je authenticator-app om deze instelling in te schakelen."
+    },
     "securityDiagnostics": {
       "trustedProxy": {
         "field": "Vertrouwde proxy",
@@ -3487,7 +3520,7 @@
         "fix": "Kies bij Algemene instellingen Zonder proxy voor een directe installatie, of gebruik Automatisch of voer het adres van de direct verbonden proxy in en controleer en bewaar dit. Een proxy moet doorgestuurde clientheaders overschrijven.",
         "passed": "De vertrouwensmodus voor clientadressen is expliciet ingesteld"
       },
-      "title": "Beveiligingscontrole",
+      "title": "Beveiliging",
       "description": "Controles aan de serverzijde voor accounthygiëne, behandeling van de hoofdsleutel en blootstelling van procesgeheugen.",
       "errors": {
         "loadFailed": "Laden van beveiligingsdiagnostiek mislukt."

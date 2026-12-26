@@ -1,3 +1,5 @@
+import { getApiErrorCode } from "@shared/api/httpClient";
+import { needsRecentFactor } from "@shared/api/recoveryCodesApi";
 import {
   Alert,
   Box,
@@ -24,58 +26,35 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   passkeysApi,
-  type PasskeyAuthenticatorKind,
   type PasskeyCredential,
 } from "../../../shared/api/passkeysApi";
 import {
+  createPasskey,
   isPasskeySupported,
-  serializeAttestationCredential,
-  toCredentialCreationOptions,
 } from "../../../shared/passkeys/webauthn";
-import { resolvePasskeyDisplayName } from "../../../shared/passkeys/passkeyDisplay";
+import {
+  formatPasskeyDateTime,
+  isPasskeyCreationCancelled,
+  type PasskeyDefaultNames,
+  resolvePasskeyDisplayName,
+} from "../../../shared/passkeys/passkeyDisplay";
+import { RecoveryCodeSettings } from "./RecoveryCodeSettings";
+import { RecoveryCodesDialog } from "./RecoveryCodesDialog";
 import { ProfileAccordionCard } from "./ProfileAccordionCard";
+import { useRecentFactor } from "./useRecentFactor";
 
-const passkeyCancellationErrorNames = new Set([
-  "AbortError",
-  "NotAllowedError",
-]);
-
-const isPasskeyCreationCancelled = <T,>(error: T): boolean => {
-  return (
-    typeof DOMException !== "undefined" &&
-    error instanceof DOMException &&
-    passkeyCancellationErrorNames.has(error.name)
-  );
-};
-
-const formatDateTime = (iso: string): string => {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return iso;
-  }
-
-  return new Intl.DateTimeFormat(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-};
-
-const defaultNameKeys: Record<
-  PasskeyAuthenticatorKind,
-  | "passkeys.defaultNames.passkey"
-  | "passkeys.defaultNames.securityKey"
-  | "passkeys.defaultNames.device"
-> = {
-  Unknown: "passkeys.defaultNames.passkey",
-  SecurityKey: "passkeys.defaultNames.securityKey",
-  Device: "passkeys.defaultNames.device",
-};
-
-export const PasskeysCard = () => {
+export const PasskeysCard = ({
+  showRecovery = true,
+  totpEnabled,
+  username,
+}: {
+  showRecovery?: boolean;
+  totpEnabled: boolean;
+  username: string;
+}) => {
   const { t } = useTranslation("profile");
+  const [revision, setRevision] = useState(0);
+  const [codes, setCodes] = useState<string[]>([]);
   const theme = useTheme();
   const fullScreenRenameDialog = useMediaQuery(theme.breakpoints.down("sm"));
   const [credentials, setCredentials] = useState<PasskeyCredential[]>([]);
@@ -87,10 +66,11 @@ export const PasskeysCard = () => {
   const [renameName, setRenameName] = useState("");
   const [renaming, setRenaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const localizedDefaultNames: Record<PasskeyAuthenticatorKind, string> = {
-    Unknown: t(defaultNameKeys.Unknown),
-    SecurityKey: t(defaultNameKeys.SecurityKey),
-    Device: t(defaultNameKeys.Device),
+  const withRecentFactor = useRecentFactor(totpEnabled, username, setError);
+  const localizedDefaultNames: PasskeyDefaultNames = {
+    Unknown: t("passkeys.defaultNames.passkey"),
+    SecurityKey: t("passkeys.defaultNames.securityKey"),
+    Device: t("passkeys.defaultNames.device"),
   };
 
   useEffect(() => {
@@ -98,7 +78,6 @@ export const PasskeysCard = () => {
 
     const load = async () => {
       setLoading(true);
-      setError(null);
       try {
         const response = await passkeysApi.list();
         if (mounted) {
@@ -120,7 +99,7 @@ export const PasskeysCard = () => {
     return () => {
       mounted = false;
     };
-  }, [t]);
+  }, [revision, t]);
 
   const openRenameDialog = (credential: PasskeyCredential) => {
     setRenameCredential(credential);
@@ -133,6 +112,11 @@ export const PasskeysCard = () => {
     setRenameName("");
   };
 
+  const refreshChangedFactors = () => {
+    setRevision((current) => current + 1);
+    setError(t("passkeys.errors.factorsChanged"));
+  };
+
   const handleAdd = async () => {
     if (!isPasskeySupported()) {
       setError(t("passkeys.errors.notSupported"));
@@ -142,29 +126,43 @@ export const PasskeysCard = () => {
     setAdding(true);
     setError(null);
     try {
-      const optionsResponse = await passkeysApi.beginRegistration(null);
-      const credential = await navigator.credentials.create({
-        publicKey: toCredentialCreationOptions(optionsResponse.options),
-      });
-
-      if (!(credential instanceof PublicKeyCredential)) {
+      const optionsResponse = await withRecentFactor(() =>
+        passkeysApi.beginRegistration(null),
+      );
+      if (!optionsResponse) {
+        return;
+      }
+      const credential = await createPasskey(optionsResponse.options);
+      if (!credential) {
         setError(t("passkeys.errors.cancelled"));
         return;
       }
 
-      const serializedCredential = serializeAttestationCredential(credential);
-      const saved = await passkeysApi.finishRegistration(
-        optionsResponse.requestId,
-        null,
-        serializedCredential,
+      const saved = await withRecentFactor(() =>
+        passkeysApi.finishRegistration(
+          optionsResponse.requestId,
+          null,
+          credential,
+        ),
       );
-      setCredentials((current) => [saved, ...current]);
+      if (!saved) {
+        return;
+      }
+      const { recoveryCodes, ...credentialInfo } = saved;
+      setCodes(recoveryCodes ?? []);
+      setCredentials((current) => [credentialInfo, ...current]);
     } catch (caught) {
-      setError(
-        isPasskeyCreationCancelled(caught)
-          ? t("passkeys.errors.cancelled")
-          : t("passkeys.errors.addFailed"),
-      );
+      if (getApiErrorCode(caught) === "sign_in_factors_changed") {
+        refreshChangedFactors();
+        return;
+      }
+      if (isPasskeyCreationCancelled(caught)) {
+        setError(t("passkeys.errors.cancelled"));
+      } else if (needsRecentFactor(caught)) {
+        setError(t("recovery.signIn"));
+      } else {
+        setError(t("passkeys.errors.addFailed"));
+      }
     } finally {
       setAdding(false);
     }
@@ -198,12 +196,24 @@ export const PasskeysCard = () => {
     setDeletingId(credentialId);
     setError(null);
     try {
-      await passkeysApi.delete(credentialId);
-      setCredentials((current) =>
-        current.filter((credential) => credential.id !== credentialId),
+      await withRecentFactor(async () => {
+        await passkeysApi.delete(credentialId);
+        setCredentials((current) =>
+          current.filter((credential) => credential.id !== credentialId),
+        );
+      });
+    } catch (caught) {
+      if (getApiErrorCode(caught) === "sign_in_factors_changed") {
+        refreshChangedFactors();
+        return;
+      }
+      setError(
+        t(
+          needsRecentFactor(caught)
+            ? "recovery.signIn"
+            : "passkeys.errors.deleteFailed",
+        ),
       );
-    } catch {
-      setError(t("passkeys.errors.deleteFailed"));
     } finally {
       setDeletingId(null);
     }
@@ -211,6 +221,7 @@ export const PasskeysCard = () => {
 
   return (
     <>
+      <RecoveryCodesDialog codes={codes} onClose={() => setCodes([])} />
       <ProfileAccordionCard
         id="passkeys-header"
         ariaControls="passkeys-content"
@@ -245,23 +256,12 @@ export const PasskeysCard = () => {
           {error && <Alert severity="error">{error}</Alert>}
 
           {loading ? (
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: 1.5,
-              }}
-            >
+            <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
               <CircularProgress size={18} />
-              <Typography
-                variant="body2"
-                sx={{
-                  color: "text.secondary",
-                }}
-              >
+              <Typography variant="body2" color="text.secondary">
                 {t("passkeys.loading")}
               </Typography>
-            </Box>
+            </Stack>
           ) : credentials.length === 0 ? (
             <Alert severity="info">{t("passkeys.empty")}</Alert>
           ) : (
@@ -289,28 +289,18 @@ export const PasskeysCard = () => {
                   >
                     <PhonelinkLockOutlinedIcon color="action" />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography
-                        noWrap
-                        title={title}
-                        sx={{
-                          fontWeight: 600,
-                        }}
-                      >
+                      <Typography noWrap title={title} sx={{ fontWeight: 600 }}>
                         {title}
                       </Typography>
-                      <Typography
-                        variant="body2"
-                        noWrap
-                        sx={{
-                          color: "text.secondary",
-                        }}
-                      >
+                      <Typography variant="body2" noWrap color="text.secondary">
                         {credential.lastUsedAt
                           ? t("passkeys.lastUsed", {
-                              date: formatDateTime(credential.lastUsedAt),
+                              date: formatPasskeyDateTime(
+                                credential.lastUsedAt,
+                              ),
                             })
                           : t("passkeys.created", {
-                              date: formatDateTime(credential.createdAt),
+                              date: formatPasskeyDateTime(credential.createdAt),
                             })}
                       </Typography>
                     </Box>
@@ -331,7 +321,7 @@ export const PasskeysCard = () => {
                           aria-label={t("passkeys.delete")}
                           color="error"
                           onClick={() => void handleDelete(credential.id)}
-                          disabled={deletingId === credential.id}
+                          disabled={Boolean(deletingId)}
                         >
                           {deletingId === credential.id ? (
                             <CircularProgress color="inherit" size={18} />
@@ -347,6 +337,9 @@ export const PasskeysCard = () => {
             </Stack>
           )}
         </Stack>
+        {showRecovery && !totpEnabled && credentials.length > 0 && (
+          <RecoveryCodeSettings username={username} />
+        )}
       </ProfileAccordionCard>
 
       <Dialog
@@ -369,12 +362,7 @@ export const PasskeysCard = () => {
           }}
         >
           <DialogContent>
-            <Stack
-              spacing={2}
-              sx={{
-                pt: 1,
-              }}
-            >
+            <Stack spacing={2} sx={{ pt: 1 }}>
               <Typography
                 id="passkey-rename-dialog-description"
                 variant="body2"

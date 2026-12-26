@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  isEmail,
-  normalizeTwoFactorCode,
-  tryGetTwoFactorHint,
-} from "./loginUtils";
+import { getTotpErrorKey, isEmail, normalizeTwoFactorCode } from "./loginUtils";
 
 describe("loginUtils", () => {
   it("normalizes two-factor codes to six digits", () => {
@@ -16,33 +12,19 @@ describe("loginUtils", () => {
     expect(isEmail("user@example")).toBe(false);
   });
 
-  it("detects two-factor server hints from 403 messages", () => {
-    expect(
-      tryGetTwoFactorHint({
-        status: 403,
-        serverMessage: "Two-factor code required",
-      }),
-    ).toBe("required");
-    expect(
-      tryGetTwoFactorHint({
-        status: 403,
-        serverMessage: "Invalid two-factor code",
-      }),
-    ).toBe("invalid");
-    expect(
-      tryGetTwoFactorHint({
-        status: 403,
-        serverMessage: "Maximum attempts reached",
-      }),
-    ).toBe("locked");
+  it.each([
+    ["totp_required", "twoFactor.required"],
+    ["invalid_totp", "twoFactor.invalid"],
+    ["totp_locked", "twoFactor.locked"],
+    ["forbidden", null],
+  ])("maps the 403 error code %s", (code, key) => {
+    expect(getTotpErrorKey({ status: 403, data: { code } })).toBe(key);
   });
 
-  it("ignores non-403 messages", () => {
+  it("ignores unrelated errors", () => {
     expect(
-      tryGetTwoFactorHint({
-        status: 401,
-        serverMessage: "Two-factor code required",
-      }),
+      getTotpErrorKey({ status: 401, data: { code: "totp_required" } }),
     ).toBeNull();
+    expect(getTotpErrorKey()).toBeNull();
   });
 });

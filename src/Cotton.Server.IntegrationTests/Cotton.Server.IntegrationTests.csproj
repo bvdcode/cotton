@@ -13,6 +13,7 @@
 		<ProjectReference Include="..\Cotton.Server\Cotton.Server.csproj" />
 		<ProjectReference Include="..\Cotton.Storage\Cotton.Storage.csproj" />
 		<ProjectReference Include="..\Cotton.TextExtraction\Cotton.TextExtraction.csproj" />
+		<PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
 		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
 		<PackageReference Include="NUnit" Version="5.0.0" />
 		<PackageReference Include="NUnit3TestAdapter" Version="6.3.1" />
@@ -21,8 +22,15 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<Compile Include="..\Cotton.Previews.Tests\TestInfrastructure\ReadTrackingStream.cs" Link="Common\ReadTrackingStream.cs" />
+		<Compile Include="..\Cotton.Previews.Tests\TestInfrastructure\RepeatingReadStream.cs" Link="Common\RepeatingReadStream.cs" />
 		<None Update="Fixtures\vector-backup.dump" CopyToOutputDirectory="PreserveNewest" />
 		<None Update="Fixtures\passkey-credentials.json" CopyToOutputDirectory="PreserveNewest" />
-		<None Update="Fixtures\short-video.mkv" CopyToOutputDirectory="PreserveNewest" />
+		<None Update="Fixtures\short-video.mkv;Fixtures\hls-huffyuv.avi" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\Cotton.Streaming.Tests\Fixtures\hls-mjpeg.avi;..\Cotton.Streaming.Tests\Fixtures\hls-h264.avi;..\Cotton.Streaming.Tests\Fixtures\hls-avc-aac.mkv" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+		<None Update="Fixtures\hevc.mp4" CopyToOutputDirectory="PreserveNewest" />
+		<None Update="Fixtures\numbers.mp4;Fixtures\numbers.m4a;Fixtures\info.wav" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\Cotton.Previews.Tests\Fixtures\Media\video-1.webm" Link="Fixtures\video-1.webm" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\Cotton.Previews.Tests\Fixtures\Media\audio.mp3" Link="Fixtures\audio.mp3" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 </Project>
