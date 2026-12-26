@@ -156,6 +156,24 @@ namespace Cotton.Server.IntegrationTests
             Assert.That((await _client.GetFromJsonAsync<Cotton.Models.PublicServerInfo>(info))!.RequireTwoFactor, Is.False);
         }
 
+        [Test]
+        public async Task ChangingTwoFactorRequirement_RequiresRecentFactorProof()
+        {
+            const string requirement = "/api/v1/settings/authentication-policy/require-two-factor";
+            AuthSessionResponseDto session = await LoginAsync("totpuser", "testpassword");
+            _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+            await SetUpTotpAsync();
+
+            await using AsyncServiceScope scope = _customFactory!.Services.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<RecentFactorProof>().Invalidate(session.User.Id);
+
+            using HttpResponseMessage response = await _client.PatchAsJsonAsync(
+                "https://localhost" + requirement, new { enabled = true, exemptOpenIdFromTwoFactor = false });
+            await AssertProblemAsync(response, HttpStatusCode.Forbidden,
+                "Sign in with a passkey or an authenticator code to enable this setting.",
+                "two_factor_session_required", requirement);
+        }
+
         private async Task<Totp> SetUpTotpAsync()
         {
             using HttpResponseMessage setupResponse = await _client!.PostAsync("/api/v1/auth/totp/setup", null);

@@ -6,11 +6,13 @@ using Cotton.Server.Models;
 using Cotton.Server.Models.Requests;
 using Cotton.Server.Providers;
 using Cotton.Server.Services;
+using EasyExtensions;
 using EasyExtensions.Mediator;
 using EasyExtensions.Models.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
+using System.IdentityModel.Tokens.Jwt;
 
 namespace Cotton.Server.Controllers
 {
@@ -25,7 +27,7 @@ namespace Cotton.Server.Controllers
         {
             return await mediator.Send(new SetTwoFactorRequirementCommand(
                 request.Enabled, request.ExemptOpenIdFromTwoFactor,
-                User.FindFirstValue(AuthSessionIssuer.AuthenticationMethodClaim),
+                User.GetUserId(), User.FindFirstValue(JwtRegisteredClaimNames.Sid),
                 AuthSessionIssuer.HasOpenIdAuthentication(User), GetFallbackPublicBaseUrl()), cancellationToken);
         }
     }
