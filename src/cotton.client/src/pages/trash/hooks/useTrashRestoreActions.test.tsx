@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileSelectionState } from "@shared/hooks/useFileSelection";
 import type { FileSystemTile } from "@shared/types/FileListViewTypes";
 import type { BatchItem, BatchItemResult } from "@shared/api/batchItemsApi";
+import { queryClient } from "@shared/api/queries/queryClient";
+import { queryKeys } from "@shared/api/queries/queryKeys";
 
 const mocks = vi.hoisted(() => ({
   restore: vi.fn<(items: BatchItem[]) => Promise<BatchItemResult[]>>(),
@@ -117,6 +119,36 @@ describe("useTrashRestoreActions", () => {
         overwrite: false,
       },
     ]);
+  });
+
+  it("makes folders opened earlier reload after a restore", async () => {
+    const listing = queryKeys.nodeChildren.overview("docs", "user-1", 25_000);
+    queryClient.setQueryData(listing, "without the restored folder");
+    const { result } = renderHook(() =>
+      useTrashRestoreActions({
+        fileSelection: makeSelection(),
+        tiles: [folderTile],
+        refreshContent: mocks.refreshContent,
+      }),
+    );
+
+    let restorePromise: Promise<void> | undefined;
+    act(() => {
+      restorePromise = result.current.restoreItem({
+        id: "folder-1",
+        kind: "folder",
+        name: "Reports",
+      });
+    });
+    await waitFor(() => expect(result.current.activePrompt).not.toBeNull());
+    expect(queryClient.getQueryState(listing)?.isInvalidated).toBe(false);
+
+    await act(async () => {
+      result.current.handlePromptAnswer({ action: "apply" });
+      await restorePromise;
+    });
+    expect(queryClient.getQueryState(listing)?.isInvalidated).toBe(true);
+    queryClient.clear();
   });
 
   it("skips restore when the confirmation is rejected", async () => {

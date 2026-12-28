@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearFolderListingRefresh,
   FOLDER_REFRESH_DELAY_MS,
+  invalidateAllFolderListings,
   refreshFolderListings,
 } from "./folderRefresh";
 import { queryKeys } from "./queryKeys";
@@ -127,6 +128,23 @@ describe("folder listing refresh", () => {
     expect(otherUser).not.toHaveBeenCalled();
     expect(otherFolder).not.toHaveBeenCalled();
     expect(stats).not.toHaveBeenCalled();
+  });
+
+  it("marks every folder listing stale and keeps recursive statistics", async () => {
+    const listings = [
+      key,
+      queryKeys.nodeChildren.tiles("other", "user"),
+      queryKeys.nodeChildren.complete("third", "user"),
+    ];
+    const stats = queryKeys.nodeChildren.folderInfo("folder", "user");
+    for (const queryKey of [...listings, stats]) {
+      client.setQueryData(queryKey, 0);
+    }
+    await invalidateAllFolderListings(client);
+    expect(
+      listings.map((queryKey) => client.getQueryState(queryKey)?.isInvalidated),
+    ).toEqual([true, true, true]);
+    expect(client.getQueryState(stats)?.isInvalidated).toBe(false);
   });
 
   it.each([false, true])(

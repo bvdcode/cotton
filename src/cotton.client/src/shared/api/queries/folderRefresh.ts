@@ -1,4 +1,4 @@
-import type { Query, QueryClient } from "@tanstack/react-query";
+import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 import { queryKeys } from "./queryKeys";
 
 export const FOLDER_REFRESH_DELAY_MS = 1000;
@@ -12,6 +12,18 @@ interface RefreshBatch {
 
 const pending = new WeakMap<QueryClient, Map<string, RefreshBatch>>();
 
+const isFolderListing = ({ queryKey }: { queryKey: QueryKey }): boolean =>
+  queryKey[3] !== "folderInfo" && queryKey[3] !== "folderSizes";
+
+export function invalidateAllFolderListings(
+  client: QueryClient,
+): Promise<void> {
+  return client.invalidateQueries({
+    queryKey: ["nodeChildren"],
+    predicate: isFolderListing,
+  });
+}
+
 export function refreshFolderListings(
   client: QueryClient,
   nodeId: string,
@@ -19,10 +31,9 @@ export function refreshFolderListings(
 ): Promise<void> {
   const queries = client.getQueryCache().findAll({
     queryKey: queryKeys.nodeChildren.all(nodeId),
-    predicate: ({ queryKey }) =>
-      (userId === undefined || queryKey[2] === userId) &&
-      queryKey[3] !== "folderInfo" &&
-      queryKey[3] !== "folderSizes",
+    predicate: (query) =>
+      (userId === undefined || query.queryKey[2] === userId) &&
+      isFolderListing(query),
   });
   if (queries.length === 0) {
     return Promise.resolve();

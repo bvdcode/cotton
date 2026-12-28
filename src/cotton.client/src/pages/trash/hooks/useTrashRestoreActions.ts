@@ -17,6 +17,8 @@ import {
   type RestoreConflictKind,
   type RestoreOutcomeDto,
 } from "../../../shared/api/nodesApi";
+import { invalidateAllFolderListings } from "@shared/api/queries/folderRefresh";
+import { queryClient } from "@shared/api/queries/queryClient";
 import type { FileSelectionState } from "@shared/hooks/useFileSelection";
 import type { FileSystemTile } from "@shared/types/FileListViewTypes";
 
@@ -353,6 +355,7 @@ export const useTrashRestoreActions = ({
         setRequestInFlight(false);
         setProgress({ current: items.length, total: items.length });
         fileSelection.deselectAll();
+        void invalidateAllFolderListings(queryClient);
         await refreshContent();
       }
     },
