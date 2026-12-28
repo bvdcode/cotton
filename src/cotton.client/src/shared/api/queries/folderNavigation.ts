@@ -18,10 +18,11 @@ export function findCachedChildFolder(
     );
   const pages = client.getQueriesData<NodeResponse>({
     queryKey: [...queryKeys.nodeChildren.all(parentId), userId],
-    predicate: ({ queryKey }) =>
-      queryKey[3] === "overview" ||
-      queryKey[3] === "page" ||
-      queryKey[3] === "complete",
+    predicate: ({ queryKey, state }) =>
+      !state.isInvalidated &&
+      (queryKey[3] === "overview" ||
+        queryKey[3] === "page" ||
+        queryKey[3] === "complete"),
   });
   for (const [, page] of pages) {
     const node = page && findNode(page);
@@ -29,9 +30,12 @@ export function findCachedChildFolder(
       return node;
     }
   }
-  const tiles = client.getQueryData<InfiniteData<NodeResponse, number>>(
-    queryKeys.nodeChildren.tiles(parentId, userId),
-  );
+  const tilesKey = queryKeys.nodeChildren.tiles(parentId, userId);
+  if (client.getQueryState(tilesKey)?.isInvalidated) {
+    return undefined;
+  }
+  const tiles =
+    client.getQueryData<InfiniteData<NodeResponse, number>>(tilesKey);
   for (const page of tiles?.pages ?? []) {
     const node = findNode(page);
     if (node) {

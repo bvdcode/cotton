@@ -59,8 +59,7 @@ export const queryKeys = {
     all: () => layoutsRoot,
     root: () => [...layoutsRoot, "root"] as const,
     stats: (layoutId: string) => [...layoutsRoot, "stats", layoutId] as const,
-    recentAll: (layoutId: string) =>
-      [...layoutsRoot, "recent", layoutId] as const,
+    recentAll: () => [...layoutsRoot, "recent"] as const,
     recentFiltered: (
       layoutId: string,
       count: number,
@@ -69,7 +68,8 @@ export const queryKeys = {
       excludeClientEncrypted: boolean,
     ) =>
       [
-        ...queryKeys.layouts.recentAll(layoutId),
+        ...queryKeys.layouts.recentAll(),
+        layoutId,
         count,
         contentTypes,
         excludedContentTypes,

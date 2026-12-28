@@ -1,15 +1,11 @@
 import { useEffect, useRef } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { updateFolderFilePreviews } from "../../../shared/api/queries/folderPreviews";
 import {
-  HUB_METHODS,
-  subscribeToPreviewGenerated,
+  getAffectedNodeIds,
   type HubMethod,
   useFileTreeRealtimeInvalidation,
 } from "../../../shared/signalr";
 import { useAuth } from "../../../features/auth";
-import { isJsonObject, type JsonValue } from "../../../shared/types/json";
-import { isGuidString } from "../../../shared/utils/guid";
+import type { JsonValue } from "../../../shared/types/json";
 
 interface UseFilesRealtimeEventsOptions {
   nodeId: string | null;
@@ -29,84 +25,11 @@ export const shouldInvalidateCurrentNode = (
   return affectedNodeIds.has(currentNodeId);
 };
 
-const getAffectedNodeIds = (
-  method: HubMethod,
-  args: JsonValue[],
-): Set<string> => {
-  const payload = args[0];
-  const affected = new Set<string>();
-
-  if (!isJsonObject(payload)) {
-    return affected;
-  }
-
-  const addPayloadGuid = (key: string): void => {
-    const value = payload[key];
-    if (typeof value === "string" && isGuidString(value)) {
-      affected.add(value);
-    }
-  };
-
-  const addNestedGuid = (objectKey: string, nestedKey: string): void => {
-    const nested = payload[objectKey];
-    if (!isJsonObject(nested)) {
-      return;
-    }
-
-    const value = nested[nestedKey];
-    if (typeof value === "string" && isGuidString(value)) {
-      affected.add(value);
-    }
-  };
-
-  switch (method) {
-    case HUB_METHODS.FileCreated:
-    case HUB_METHODS.FileUpdated:
-    case HUB_METHODS.FileRenamed:
-    case HUB_METHODS.FileRestored:
-      addPayloadGuid("nodeId");
-      break;
-
-    case HUB_METHODS.FileDeleted:
-      addPayloadGuid("parentNodeId");
-      break;
-
-    case HUB_METHODS.FileMoved:
-      addPayloadGuid("oldParentId");
-      addPayloadGuid("newParentId");
-      addNestedGuid("file", "nodeId");
-      break;
-
-    case HUB_METHODS.NodeCreated:
-    case HUB_METHODS.NodeMetadataUpdated:
-    case HUB_METHODS.NodeRenamed:
-    case HUB_METHODS.NodeRestored:
-      addPayloadGuid("id");
-      addPayloadGuid("parentId");
-      break;
-
-    case HUB_METHODS.NodeDeleted:
-      addPayloadGuid("nodeId");
-      addPayloadGuid("parentNodeId");
-      break;
-
-    case HUB_METHODS.NodeMoved:
-      addPayloadGuid("oldParentId");
-      addPayloadGuid("newParentId");
-      addNestedGuid("node", "id");
-      addNestedGuid("node", "parentId");
-      break;
-  }
-
-  return affected;
-};
-
 export function useFilesRealtimeEvents({
   nodeId,
   onInvalidate,
 }: UseFilesRealtimeEventsOptions): void {
   const { isAuthenticated } = useAuth();
-  const queryClient = useQueryClient();
 
   const nodeIdRef = useRef<string | null>(nodeId);
   useEffect(() => {
@@ -119,16 +42,4 @@ export function useFilesRealtimeEvents({
     shouldInvalidate: (method, args) =>
       shouldInvalidateCurrentNode(method, args, nodeIdRef.current),
   });
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      return;
-    }
-
-    return subscribeToPreviewGenerated((previews) => {
-      for (const [folderId, files] of previews) {
-        updateFolderFilePreviews(queryClient, folderId, files);
-      }
-    });
-  }, [isAuthenticated, queryClient]);
 }

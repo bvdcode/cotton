@@ -15,6 +15,7 @@ import {
   useUserPreferencesStore,
 } from "../shared/store/userPreferencesStore";
 import { useUserPreferencesRealtimeEvents } from "../shared/store/useUserPreferencesRealtimeEvents";
+import { useFileTreeCacheSync } from "../shared/api/queries/useFileTreeCacheSync";
 import { useFolderSizeInvalidation } from "../shared/api/queries/useFolderSizeInvalidation";
 
 export const AppBootstrap = () => {
@@ -23,6 +24,7 @@ export const AppBootstrap = () => {
 
   const { isAuthenticated } = useAuth();
   useFolderSizeInvalidation(isAuthenticated);
+  useFileTreeCacheSync(isAuthenticated);
   const preferredLanguage = useUserPreferencesStore(selectUiLanguage);
   const preferencesLoaded = useUserPreferencesStore((state) => state.loaded);
   const lockClientEncryptionOnRefresh = useUserPreferencesStore(

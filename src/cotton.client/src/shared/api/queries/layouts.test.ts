@@ -57,7 +57,7 @@ describe("layout query cache helpers", () => {
     ).toBe(3);
   });
 
-  it("invalidates stats and every recent-file count for one layout", async () => {
+  it("invalidates stats and every recent-file count without reloading the root", async () => {
     const queryClient = createQueryClient();
 
     queryClient.setQueryData(queryKeys.layouts.stats("layout-1"), {
@@ -71,11 +71,9 @@ describe("layout query cache helpers", () => {
       queryKeys.layouts.recentFiltered("layout-1", 15, [], ["image/*"], false),
       [],
     );
-    queryClient.setQueryData(queryKeys.layouts.stats("layout-2"), {
-      fileCount: 2,
-    });
+    queryClient.setQueryData(queryKeys.layouts.root(), { id: "root" });
 
-    await invalidateLayoutOverview(queryClient, "layout-1");
+    await invalidateLayoutOverview(queryClient);
 
     expect(
       queryClient.getQueryState(queryKeys.layouts.stats("layout-1"))
@@ -98,8 +96,7 @@ describe("layout query cache helpers", () => {
       )?.isInvalidated,
     ).toBe(true);
     expect(
-      queryClient.getQueryState(queryKeys.layouts.stats("layout-2"))
-        ?.isInvalidated,
+      queryClient.getQueryState(queryKeys.layouts.root())?.isInvalidated,
     ).toBe(false);
   });
 
@@ -111,7 +108,7 @@ describe("layout query cache helpers", () => {
     queryClient.setQueryData(queryKeys.layouts.pinnedFolders(["node-a"]), []);
     queryClient.setQueryData(queryKeys.layouts.pinnedFolders(["node-b"]), []);
 
-    await invalidateLayoutOverview(queryClient, "layout-1");
+    await invalidateLayoutOverview(queryClient);
 
     expect(
       queryClient.getQueryState(queryKeys.storageQuota.current())

@@ -6,16 +6,13 @@ import {
   useLayoutStatsQuery,
   useRootNodeQuery,
 } from "../../shared/api/queries/layouts";
-import { useAuth } from "../../features/auth";
 import { usePinnedFolders } from "../../shared/dashboard/usePinnedFolders";
 import { useDashboardLayout } from "./useDashboardLayout";
-import { useHomeRealtimeEvents } from "./useHomeRealtimeEvents";
 import { DashboardWidgetLibrary } from "./components/DashboardWidgetLibrary";
 import { HomeDashboard } from "./HomeDashboard";
 
 export const HomePage: React.FC = () => {
   const { t } = useTranslation(["home", "common"]);
-  const { isAuthenticated } = useAuth();
   const [customizing, setCustomizing] = useState(false);
   const dashboard = useDashboardLayout();
   const pinnedFolders = usePinnedFolders();
@@ -25,7 +22,6 @@ export const HomePage: React.FC = () => {
   const statsQuery = useLayoutStatsQuery(layoutId);
 
   const stats = statsQuery.data;
-  useHomeRealtimeEvents(isAuthenticated, layoutId);
   const error = rootQuery.error
     ? "Failed to resolve root layout"
     : statsQuery.error

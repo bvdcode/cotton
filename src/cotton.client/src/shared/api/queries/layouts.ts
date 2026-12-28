@@ -2,6 +2,7 @@ import { useDecryptedNodes } from "../../crypto/useDecryptedNodes";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { layoutsApi, type LayoutStatsDto, type NodeDto } from "../layoutsApi";
 import type { NodeFileManifestDto } from "../nodesApi";
+import type { PreviewUpdates } from "../../signalr";
 import { queryKeys } from "./queryKeys";
 
 const DEFAULT_RECENT_COUNT = 15;
@@ -77,23 +78,41 @@ export const usePinnedFoldersQuery = (
 
 const EMPTY_NODES: NodeDto[] = [];
 
+export const updateRecentFilePreviews = (
+  queryClient: QueryClient,
+  previews: PreviewUpdates,
+): void => {
+  queryClient.setQueriesData<NodeFileManifestDto[]>(
+    { queryKey: queryKeys.layouts.recentAll() },
+    (files) => {
+      let changed = false;
+      const updated = files?.map((file) => {
+        const previewHashEncryptedHex = previews.get(file.nodeId)?.get(file.id);
+        if (
+          previewHashEncryptedHex === undefined ||
+          file.previewHashEncryptedHex === previewHashEncryptedHex
+        ) {
+          return file;
+        }
+        changed = true;
+        return { ...file, previewHashEncryptedHex };
+      });
+      return changed ? updated : files;
+    },
+  );
+};
+
 export const clearLayoutsCaches = (queryClient: QueryClient): void => {
   queryClient.removeQueries({ queryKey: queryKeys.layouts.all() });
 };
 
 export const invalidateLayoutOverview = async (
   queryClient: QueryClient,
-  layoutId: string,
 ): Promise<void> => {
   await Promise.all([
     queryClient.invalidateQueries({
-      queryKey: queryKeys.layouts.stats(layoutId),
-    }),
-    queryClient.invalidateQueries({
-      queryKey: queryKeys.layouts.recentAll(layoutId),
-    }),
-    queryClient.invalidateQueries({
-      queryKey: queryKeys.layouts.pinnedFoldersAll(),
+      queryKey: queryKeys.layouts.all(),
+      predicate: ({ queryKey }) => queryKey[1] !== "root",
     }),
     queryClient.invalidateQueries({
       queryKey: queryKeys.storageQuota.all(),

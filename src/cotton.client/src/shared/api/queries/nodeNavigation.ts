@@ -115,6 +115,23 @@ export function nodeNavigationOptions(
   });
 }
 
+export function invalidateNavigationThrough(
+  client: QueryClient,
+  nodeId: string,
+): void {
+  const views = client.getQueriesData<NodeNavigation>({
+    queryKey: queryKeys.nodeNavigation.all(),
+  });
+  for (const [queryKey, view] of views) {
+    if (
+      view?.node.id === nodeId ||
+      view?.ancestors.some((ancestor) => ancestor.id === nodeId)
+    ) {
+      void client.invalidateQueries({ queryKey, exact: true });
+    }
+  }
+}
+
 export const rootNodeOptions = (userId: string) =>
   queryOptions({
     queryKey: queryKeys.nodeNavigation.root(userId),

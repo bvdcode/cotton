@@ -1,5 +1,9 @@
+export { getAffectedNodeIds } from "./affectedNodeIds";
 export { eventHub } from "./eventHub";
-export { subscribeToPreviewGenerated } from "./subscribeToPreviewGenerated";
+export {
+  subscribeToPreviewGenerated,
+  type PreviewUpdates,
+} from "./subscribeToPreviewGenerated";
 export { useFileTreeRealtimeInvalidation } from "./useFileTreeRealtimeInvalidation";
 export {
   FILE_AND_NODE_MUTATION_HUB_METHODS,
