@@ -96,6 +96,7 @@ export const useTrashChildrenQuery = (options: {
       });
     },
     enabled: enabled && !!nodeId,
+    gcTime: 0,
   });
   const content = useDisplayProjection(
     query.data?.content,
