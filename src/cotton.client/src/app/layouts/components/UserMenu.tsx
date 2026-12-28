@@ -79,7 +79,7 @@ export const UserMenu = () => {
   const storageQuotaQuery = useQuery({
     queryKey: queryKeys.storageQuota.current(),
     queryFn: storageQuotaApi.getCurrent,
-    enabled: Boolean(user),
+    enabled: Boolean(user) && menuContentVisible,
     staleTime: STORAGE_QUOTA_STALE_TIME_MS,
   });
 
