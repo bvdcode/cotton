@@ -67,12 +67,22 @@ beforeEach(() => {
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
   client.setQueryData(["routines", "user-1"], [routine]);
+  vi.spyOn(routinesApi, "list").mockResolvedValue([routine]);
 });
 afterEach(() => {
   cleanup();
   client.clear();
   vi.restoreAllMocks();
   vi.clearAllMocks();
+});
+it("reloads the list when the page is opened again", async () => {
+  vi.spyOn(routinesApi, "list").mockResolvedValue([
+    { ...routine, latestRun: { ...run, status: 1 } },
+  ]);
+  const { result } = renderHook(useRoutines, { wrapper });
+  await waitFor(() =>
+    expect(result.current.data?.[0].latestRun?.status).toBe(1),
+  );
 });
 it("accepts the same run with different fractional precision and rejects an older run", () => {
   const { result } = renderHook(useRoutines, { wrapper });
@@ -108,10 +118,13 @@ it.each([false, true])(
       ...routine,
       latestRun: { ...run, status: 1 as const, processedCount: 500 },
     };
-    const list = vi.spyOn(routinesApi, "list").mockResolvedValue([finished]);
+    const list = vi.spyOn(routinesApi, "list");
     const historyKey = ["routineRuns", "user-1", routine.id];
     client.setQueryData(historyKey, [run]);
     const { result, unmount } = renderHook(useRoutines, { wrapper });
+    await waitFor(() => expect(result.current.isFetching).toBe(false));
+    list.mockClear();
+    list.mockResolvedValue([finished]);
     act(() => hub.connected?.(isReconnect));
     await waitFor(() =>
       expect(result.current.data?.[0].latestRun?.status).toBe(1),

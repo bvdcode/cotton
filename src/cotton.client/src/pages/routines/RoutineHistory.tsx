@@ -50,6 +50,7 @@ export const RoutineHistory = ({
     queryKey: ["routineRuns", userId, id],
     queryFn: () => routinesApi.runs(id),
     enabled: expanded,
+    staleTime: 0,
   });
   return (
     <Accordion

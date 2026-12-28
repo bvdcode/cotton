@@ -56,6 +56,7 @@ export const FolderPickerDialog = ({
     queryKey: ["folderChoices", userId, currentId, page],
     queryFn: ({ signal }) => getFolderChoices(currentId!, page, signal),
     enabled: open && !!currentId,
+    staleTime: 0,
   });
   const current = useDecryptedNode(folders.data?.current ?? null);
   const choices = useDecryptedNodes(folders.data?.folders ?? EMPTY_FOLDERS);

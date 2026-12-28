@@ -18,6 +18,7 @@ export const useRoutines = () => {
     queryKey: key,
     queryFn: routinesApi.list,
     enabled: !!userId,
+    staleTime: 0,
   });
   useEffect(() => {
     if (!userId) {

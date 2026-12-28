@@ -1,4 +1,4 @@
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "@mui/material";
 import { Profiler } from "react";
@@ -60,5 +60,40 @@ it("settles while the folder request is pending with the vault unlocked", async 
   expect(renders).toBe(settledRenders);
   expect(renders).toBeLessThan(10);
   view.unmount();
+  client.clear();
+});
+
+it("offers a folder created since the dialog was last open", async () => {
+  vi.spyOn(layoutsApi, "resolve").mockResolvedValue(createFolder());
+  const choices = (names: string[]) => ({
+    data: {
+      current: createFolder(),
+      folders: names.map((name) => createFolder({ id: name, name })),
+      hasMore: false,
+    },
+  });
+  vi.spyOn(httpClient, "get")
+    .mockResolvedValueOnce(choices(["Documents"]))
+    .mockResolvedValueOnce(choices(["Documents", "New folder"]));
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
+  });
+  const openDialog = () =>
+    render(
+      <ThemeProvider theme={darkTheme}>
+        <QueryClientProvider client={client}>
+          <FolderPickerDialog
+            initialNodeId="folder-1"
+            onSelect={vi.fn()}
+            onClose={vi.fn()}
+          />
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+  const firstVisit = openDialog();
+  await screen.findByText("Documents");
+  firstVisit.unmount();
+  openDialog();
+  await screen.findByText("New folder");
   client.clear();
 });
