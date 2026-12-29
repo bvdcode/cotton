@@ -49,7 +49,7 @@ namespace Cotton.Server.Controllers
         {
             bool chunkExists = await _dbContext.Chunks
                 .AsNoTracking()
-                .AnyAsync(chunk => chunk.Hash == hashBytes);
+                .AnyAsync(chunk => chunk.Hash == hashBytes && chunk.PlainSizeBytes > 0);
             return chunkExists && await _storage.ExistsAsync(storageKey);
         }
 

@@ -297,7 +297,7 @@ namespace Cotton.Server.Jobs
                 _dbContext.Chunks.Add(new Chunk
                 {
                     Hash = hash,
-                    PlainSizeBytes = sizeBytes,
+                    PlainSizeBytes = 0,
                     StoredSizeBytes = sizeBytes,
                     CompressionAlgorithm = CompressionProcessor.Algorithm,
                     GCScheduledAfter = deleteAfter

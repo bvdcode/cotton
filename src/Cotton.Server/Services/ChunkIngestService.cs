@@ -86,6 +86,7 @@ namespace Cotton.Server.Services
                 existsInStorage,
                 storageKey,
                 chunkHash,
+                length,
                 userId,
                 ct);
             if (reusedChunk is not null)
@@ -122,12 +123,12 @@ namespace Cotton.Server.Services
             await WaitForGarbageCollectionAsync(storageKey, ct);
 
             Chunk? chunk = await _layouts.FindChunkAsync(chunkHash, ct);
-            if (chunk is null || !await _storage.ExistsAsync(storageKey))
+            if (chunk is null || chunk.PlainSizeBytes <= 0 || !await _storage.ExistsAsync(storageKey))
             {
                 throw new EntityNotFoundException(nameof(Chunk), "Chunk is not available for reuse.");
             }
 
-            return await ReuseLoadedDeduplicatedChunkAsync(chunk, storageKey, chunkHash, userId, ct);
+            return await ReuseLoadedDeduplicatedChunkAsync(chunk, storageKey, chunkHash, chunk.PlainSizeBytes, userId, ct);
         }
 
         private async Task<Chunk> SaveChunkUpsertAsync(
@@ -150,6 +151,7 @@ namespace Cotton.Server.Services
             }
 
             Chunk existing = await LoadExistingChunkAsync(chunkHash, storageKey, ct);
+            SetPlainSize(existing, chunk.PlainSizeBytes);
             await EnsureOwnershipAsync(chunkHash, userId, ct);
 
             try
@@ -217,6 +219,7 @@ namespace Cotton.Server.Services
             bool existsInStorage,
             string storageKey,
             byte[] chunkHash,
+            long plainSizeBytes,
             Guid userId,
             CancellationToken ct)
         {
@@ -225,24 +228,25 @@ namespace Cotton.Server.Services
                 return null;
             }
 
-            return await ReuseLoadedDeduplicatedChunkAsync(chunk, storageKey, chunkHash, userId, ct);
+            return await ReuseLoadedDeduplicatedChunkAsync(chunk, storageKey, chunkHash, plainSizeBytes, userId, ct);
         }
 
         private async Task<Chunk> ReuseLoadedDeduplicatedChunkAsync(
             Chunk chunk,
             string storageKey,
             byte[] chunkHash,
+            long plainSizeBytes,
             Guid userId,
             CancellationToken ct)
         {
-            await RefreshStoredChunkMetadataAsync(chunk, storageKey);
+            await RefreshStoredChunkMetadataAsync(chunk, storageKey, plainSizeBytes);
             await EnsureOwnershipAsync(chunkHash, userId, ct);
             return await SaveChunkUpsertAsync(chunk, chunkHash, storageKey, userId, ct);
         }
 
-        private async Task RefreshStoredChunkMetadataAsync(Chunk chunk, string storageKey)
+        private async Task RefreshStoredChunkMetadataAsync(Chunk chunk, string storageKey, long plainSizeBytes)
         {
-            bool updated = false;
+            bool updated = SetPlainSize(chunk, plainSizeBytes);
             if (chunk.StoredSizeBytes <= 0)
             {
                 chunk.StoredSizeBytes = await _storage.GetSizeAsync(storageKey);
@@ -316,7 +320,7 @@ namespace Cotton.Server.Services
         {
             bool updated = false;
             updated |= ClearGcSchedule(chunk);
-            updated |= SetPlainSizeIfMissing(chunk, plainSizeBytes);
+            updated |= SetPlainSize(chunk, plainSizeBytes);
             updated |= SetStoredSizeIfMissing(chunk, storedSizeBytes);
 
             if (updated)
@@ -336,9 +340,9 @@ namespace Cotton.Server.Services
             return true;
         }
 
-        private static bool SetPlainSizeIfMissing(Chunk chunk, int plainSizeBytes)
+        private static bool SetPlainSize(Chunk chunk, long plainSizeBytes)
         {
-            if (chunk.PlainSizeBytes > 0)
+            if (chunk.PlainSizeBytes == plainSizeBytes)
             {
                 return false;
             }

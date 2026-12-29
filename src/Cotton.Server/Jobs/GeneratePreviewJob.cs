@@ -278,7 +278,7 @@ namespace Cotton.Server.Jobs
                 updated = true;
             }
 
-            if (existing.PlainSizeBytes <= 0)
+            if (existing.PlainSizeBytes != sizeBytes)
             {
                 existing.PlainSizeBytes = sizeBytes;
                 updated = true;
