@@ -92,12 +92,13 @@ namespace Cotton.Server.Services
             Guid versionId,
             CancellationToken ct = default)
         {
-            NodeFile current = await LoadCurrentFileOrThrowAsync(userId, nodeFileId, tracking: true, ct);
+            NodeFile current = await LoadCurrentFileOrThrowAsync(userId, nodeFileId, tracking: false, ct);
 
             await using IAsyncDisposable layoutGate = await _layoutGate.EnterAsync(current.Node.LayoutId, ct);
             await using (IAsyncDisposable quotaGate = await _quota.EnterMutationAsync(userId, ct))
             await using (IDbContextTransaction tx = await _dbContext.Database.BeginTransactionAsync(ct))
             {
+                current = await LoadCurrentFileOrThrowAsync(userId, nodeFileId, tracking: true, ct);
                 NodeFile version = await LoadHistoricalVersionOrThrowAsync(userId, GetLineageId(current), versionId, tracking: true, ct);
                 long addedBytes = await _quota.EnsureCanChangeFileManifestAsync(userId, current.Id, version.FileManifestId, ct);
 
@@ -134,11 +135,12 @@ namespace Cotton.Server.Services
             Guid versionId,
             CancellationToken ct = default)
         {
-            NodeFile current = await LoadCurrentFileOrThrowAsync(userId, nodeFileId, tracking: true, ct);
+            NodeFile current = await LoadCurrentFileOrThrowAsync(userId, nodeFileId, tracking: false, ct);
 
             await using IAsyncDisposable layoutGate = await _layoutGate.EnterAsync(current.Node.LayoutId, ct);
             await using IDbContextTransaction tx = await _dbContext.Database.BeginTransactionAsync(ct);
 
+            current = await LoadCurrentFileOrThrowAsync(userId, nodeFileId, tracking: true, ct);
             Guid lineageId = GetLineageId(current);
             List<NodeFile> historicalVersions = await LoadHistoricalVersionsAsync(userId, lineageId, tracking: true, ct);
             NodeFile version = historicalVersions.SingleOrDefault(x => x.Id == versionId)
@@ -160,11 +162,12 @@ namespace Cotton.Server.Services
             Guid versionId,
             CancellationToken ct = default)
         {
-            NodeFile version = await LoadHistoricalVersionByIdOrThrowAsync(userId, versionId, tracking: true, ct);
+            NodeFile version = await LoadHistoricalVersionByIdOrThrowAsync(userId, versionId, tracking: false, ct);
 
             await using IAsyncDisposable layoutGate = await _layoutGate.EnterAsync(version.Node.LayoutId, ct);
             await using IDbContextTransaction tx = await _dbContext.Database.BeginTransactionAsync(ct);
 
+            version = await LoadHistoricalVersionByIdOrThrowAsync(userId, versionId, tracking: true, ct);
             List<NodeFile> historicalVersions = await LoadHistoricalVersionsAsync(
                 userId,
                 version.OriginalNodeFileId,

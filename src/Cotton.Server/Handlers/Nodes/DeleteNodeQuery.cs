@@ -141,16 +141,20 @@ namespace Cotton.Server.Handlers.Nodes
             }
         }
 
-        private async Task DeletePermanentlyAsync(DeleteNodeQuery command, Node node, CancellationToken ct)
+        private async Task DeletePermanentlyAsync(DeleteNodeQuery command, Node original, CancellationToken ct)
         {
+            await using IAsyncDisposable layoutGate = await _layoutGate.EnterAsync(original.LayoutId, ct);
+            await using IDbContextTransaction tx = await _dbContext.Database.BeginTransactionAsync(ct);
+
+            Node node = await _dbContext.Nodes.AsNoTracking()
+                    .SingleOrDefaultAsync(x => x.Id == command.NodeId && x.OwnerId == command.UserId, ct)
+                ?? throw new EntityNotFoundException(nameof(Node), "Folder not found.");
             HashSet<Guid> nodeIds = await _subtree.CollectSubtreeIdsAsync(command.UserId, node.Id, ct);
 
             if (await _versions.ContainsHistoricalVersionsAsync(command.UserId, nodeIds, ct))
             {
                 throw new BadRequestException<Node>("File version containers cannot be deleted directly.");
             }
-
-            await using IDbContextTransaction tx = await _dbContext.Database.BeginTransactionAsync(ct);
 
             await _dbContext.NodeShareTokens.DeleteNodeShareTokensForNodesAsync(nodeIds, ct);
 

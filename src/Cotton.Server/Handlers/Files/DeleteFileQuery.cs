@@ -43,79 +43,74 @@ namespace Cotton.Server.Handlers.Files
     {
         public async Task<Guid> Handle(DeleteFileQuery request, CancellationToken ct)
         {
-            NodeFile nodeFile = await _dbContext.NodeFiles
-                .Include(x => x.Node)
-                .Include(x => x.FileManifest)
-                .FirstOrDefaultAsync(x => x.Id == request.NodeFileId
-                    && x.OwnerId == request.UserId, cancellationToken: ct)
-                    ?? throw new EntityNotFoundException(nameof(FileManifest), "File not found.");
+            NodeFile original = await LoadFileAsync(_dbContext.NodeFiles.AsNoTracking(), request, ct);
+            if (request.SkipTrash && FileVersionService.IsHistoricalVersion(original))
+            {
+                EnsureETagPrecondition(request, original);
+                await _versions.DeleteHistoricalVersionAsync(request.UserId, original.Id, ct);
+                return original.NodeId;
+            }
+
+            await using IAsyncDisposable layoutGate = await _layoutGate.EnterAsync(original.Node.LayoutId, ct);
+            await using IDbContextTransaction? tx = _dbContext.Database.CurrentTransaction is null
+                ? await _dbContext.Database.BeginTransactionAsync(ct)
+                : null;
+
+            NodeFile nodeFile = await LoadFileAsync(_dbContext.NodeFiles, request, ct);
             EnsureETagPrecondition(request, nodeFile);
             Guid parentNodeId = nodeFile.NodeId;
-
+            long removedBytes = 0;
             if (request.SkipTrash)
             {
-                if (FileVersionService.IsHistoricalVersion(nodeFile))
-                {
-                    await _versions.DeleteHistoricalVersionAsync(request.UserId, nodeFile.Id, ct);
-                    return parentNodeId;
-                }
-
-                await DeletePermanentlyAsync(request, nodeFile, ct);
+                removedBytes = await DeletePermanentlyAsync(request, nodeFile, ct);
             }
             else
             {
                 await MoveToTrashAsync(request, nodeFile, ct);
             }
 
+            if (tx is not null)
+            {
+                await tx.CommitAsync(ct);
+            }
+
+            _quota.RecordLogicalBytesRemoved(request.UserId, removedBytes);
+            _logger.LogInformation("User {UserId} deleted file {NodeFileId}, skip trash: {SkipTrash}.",
+                request.UserId, request.NodeFileId, request.SkipTrash);
             return parentNodeId;
         }
 
-        private async Task DeletePermanentlyAsync(DeleteFileQuery command, NodeFile nodeFile, CancellationToken ct)
+        private static async Task<NodeFile> LoadFileAsync(
+            IQueryable<NodeFile> files,
+            DeleteFileQuery request,
+            CancellationToken ct)
         {
-            await using IDbContextTransaction? tx = _dbContext.Database.CurrentTransaction is null
-                ? await _dbContext.Database.BeginTransactionAsync(ct)
-                : null;
+            return await files
+                .Include(x => x.Node)
+                .Include(x => x.FileManifest)
+                .SingleOrDefaultAsync(x => x.Id == request.NodeFileId && x.OwnerId == request.UserId, ct)
+                ?? throw new EntityNotFoundException(nameof(FileManifest), "File not found.");
+        }
 
+        private async Task<long> DeletePermanentlyAsync(DeleteFileQuery command, NodeFile nodeFile, CancellationToken ct)
+        {
             long removedVersionBytes = await _versions.DeleteLineageVersionsAsync(command.UserId, nodeFile.Id, ct);
             await _dbContext.DownloadTokens.DeleteUserDownloadTokensForFileAsync(command.UserId, nodeFile.Id, ct);
-            long removedBytes = nodeFile.FileManifest.SizeBytes + removedVersionBytes;
             if (nodeFile.Node.Type == NodeType.Default)
             {
                 _syncChanges.StageFileChange(SyncChangeKind.FileDeleted, nodeFile, nodeFile.Node.LayoutId);
             }
             _dbContext.NodeFiles.Remove(nodeFile);
             await _dbContext.SaveChangesAsync(ct);
-            if (tx is not null)
-            {
-                await tx.CommitAsync(ct);
-            }
-
-            _quota.RecordLogicalBytesRemoved(command.UserId, removedBytes);
-            _logger.LogInformation("User {UserId} permanently deleted file {NodeFileId}.",
-                command.UserId, command.NodeFileId);
+            return nodeFile.FileManifest.SizeBytes + removedVersionBytes;
         }
 
         private async Task MoveToTrashAsync(DeleteFileQuery command, NodeFile nodeFile, CancellationToken ct)
         {
-            await using IAsyncDisposable layoutGate = await _layoutGate.EnterAsync(nodeFile.Node.LayoutId, ct);
-            await using IDbContextTransaction? tx = _dbContext.Database.CurrentTransaction is null
-                ? await _dbContext.Database.BeginTransactionAsync(ct)
-                : null;
-
-            nodeFile = await _dbContext.NodeFiles
-                    .Include(x => x.Node)
-                    .Include(x => x.FileManifest)
-                    .Include(x => x.DownloadTokens)
-                    .Where(x => x.Id == command.NodeFileId && x.OwnerId == command.UserId)
-                    .SingleOrDefaultAsync(ct)
-                ?? throw new EntityNotFoundException(nameof(FileManifest), "File not found.");
-
             if (nodeFile.Node.Type != NodeType.Default)
             {
                 throw new EntityNotFoundException(nameof(FileManifest), "File is not in the active layout.");
             }
-
-            EnsureETagPrecondition(command, nodeFile);
 
             IReadOnlyList<TrashParent> parents = await _mediator.Send(
                 new CaptureTrashParentsQuery(command.UserId, nodeFile.NodeId), ct);
@@ -124,22 +119,16 @@ namespace Cotton.Server.Handlers.Files
             Node trashItem = await _layouts.CreateTrashItemAsync(command.UserId, ct);
             _syncChanges.StageFileChange(SyncChangeKind.FileDeleted, nodeFile, nodeFile.Node.LayoutId);
             nodeFile.NodeId = trashItem.Id;
-            foreach (DownloadToken share in nodeFile.DownloadTokens)
+            DateTime now = DateTime.UtcNow;
+            List<DownloadToken> activeShares = await _dbContext.DownloadTokens
+                .Where(share => share.NodeFileId == nodeFile.Id && (!share.ExpiresAt.HasValue || share.ExpiresAt.Value > now))
+                .ToListAsync(ct);
+            foreach (DownloadToken share in activeShares)
             {
-                if (!share.ExpiresAt.HasValue || share.ExpiresAt.Value > DateTime.UtcNow)
-                {
-                    share.ExpiresAt = DateTime.UtcNow;
-                }
+                share.ExpiresAt = now;
             }
 
             await _dbContext.SaveChangesAsync(ct);
-            if (tx is not null)
-            {
-                await tx.CommitAsync(ct);
-            }
-
-            _logger.LogInformation("User {UserId} deleted file {NodeFileId} to trash.",
-                command.UserId, command.NodeFileId);
         }
 
         private static void EnsureETagPrecondition(DeleteFileQuery request, NodeFile nodeFile)
