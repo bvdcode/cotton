@@ -81,6 +81,7 @@ namespace Cotton.Server.Extensions
             services.AddScoped<IWebDavPathResolver, WebDavPathResolver>();
             services.AddSingleton<WebDavLockManager>();
             services.AddScoped<WebDavPutContentReader>();
+            services.AddScoped<WebDavPutTargetResolver>();
             return services;
         }
 

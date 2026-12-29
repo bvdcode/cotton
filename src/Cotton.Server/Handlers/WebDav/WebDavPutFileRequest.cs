@@ -13,7 +13,6 @@ using Cotton.Server.Models;
 using Cotton.Server.Services;
 using Cotton.Server.Services.DatabaseIntegrity;
 using Cotton.Server.Services.WebDav;
-using Cotton.Validators;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
@@ -38,7 +37,7 @@ namespace Cotton.Server.Handlers.WebDav
         ISchedulerFactory _scheduler,
         FileVersionService _versions,
         WebDavPutContentReader _contentReader,
-        IWebDavPathResolver _pathResolver,
+        WebDavPutTargetResolver _targetResolver,
         FileManifestService _fileManifestService,
         IDatabaseIntegrityVerifier _integrity,
         UserStorageQuotaService _quota,
@@ -50,18 +49,11 @@ namespace Cotton.Server.Handlers.WebDav
         IMediator _mediator)
         : IRequestHandler<WebDavPutFileRequest, WebDavPutFileResult>
     {
-        private record PutTarget(
-            WebDavResolveResult Existing,
-            WebDavParentResult Parent,
-            string ResourceName,
-            string NameKey,
-            bool Created);
-
         private static WebDavPutFileResult Fail(WebDavPutFileError error) => new(false, false, error);
 
         public async Task<WebDavPutFileResult> Handle(WebDavPutFileRequest request, CancellationToken ct)
         {
-            var (target, targetError) = await TryResolveAndValidateTargetAsync(request, ct);
+            var (target, targetError) = await _targetResolver.ResolveAsync(request, ct);
             if (targetError is not null)
             {
                 return targetError;
@@ -88,7 +80,7 @@ namespace Cotton.Server.Handlers.WebDav
             // Re-resolve the target inside the transaction: the original path result can be stale after a long upload stream.
             Guid expectedLayoutId = target!.Parent.ParentNode!.LayoutId;
             await using IAsyncDisposable layoutGate = await _layoutGate.EnterAsync(expectedLayoutId, ct);
-            (PutTarget? finalTarget, NodeFile? resultNodeFile, WebDavPutFileResult? commitError) =
+            (WebDavPutTarget? finalTarget, NodeFile? resultNodeFile, WebDavPutFileResult? commitError) =
                 await CommitPutAsync(request, fileManifest.Id, expectedLayoutId, ct);
             if (commitError is not null)
             {
@@ -106,7 +98,7 @@ namespace Cotton.Server.Handlers.WebDav
             return new WebDavPutFileResult(true, finalTarget.Created, null, resultNodeFile.Id);
         }
 
-        private async Task<(PutTarget? Target, NodeFile? NodeFile, WebDavPutFileResult? Error)> CommitPutAsync(
+        private async Task<(WebDavPutTarget? Target, NodeFile? NodeFile, WebDavPutFileResult? Error)> CommitPutAsync(
             WebDavPutFileRequest request,
             Guid fileManifestId,
             Guid expectedLayoutId,
@@ -115,13 +107,13 @@ namespace Cotton.Server.Handlers.WebDav
             await using (IAsyncDisposable quotaGate = await _quota.EnterMutationAsync(request.UserId, ct))
             await using (IDbContextTransaction tx = await _dbContext.Database.BeginTransactionAsync(ct))
             {
-                (PutTarget? refreshedTarget, WebDavPutFileResult? refreshedTargetError) = await TryResolveAndValidateTargetAsync(request, ct);
+                (WebDavPutTarget? refreshedTarget, WebDavPutFileResult? refreshedTargetError) = await _targetResolver.ResolveAsync(request, ct);
                 if (refreshedTargetError is not null)
                 {
                     return (null, null, refreshedTargetError);
                 }
 
-                PutTarget finalTarget = refreshedTarget!;
+                WebDavPutTarget finalTarget = refreshedTarget!;
                 if (finalTarget.Parent.ParentNode!.LayoutId != expectedLayoutId)
                 {
                     _logger.LogDebug("WebDAV PUT: Parent layout changed before commit: {Path}", request.Path);
@@ -153,109 +145,6 @@ namespace Cotton.Server.Handlers.WebDav
 
                 return (finalTarget, resultNodeFile, null);
             }
-        }
-
-        private async Task<(PutTarget? Target, WebDavPutFileResult? Error)> TryResolveAndValidateTargetAsync(WebDavPutFileRequest request, CancellationToken ct)
-        {
-            WebDavResolveResult existing = await ResolveExistingAsync(request, ct);
-            WebDavParentResult parentResult = await ResolveParentAsync(request, ct);
-
-            WebDavPutFileResult? preValidationFailure = TryGetExistingValidationFailure(existing)
-                ?? TryGetParentValidationFailure(parentResult);
-            if (preValidationFailure is not null)
-            {
-                return (null, preValidationFailure);
-            }
-
-            string resourceName = parentResult.ResourceName!;
-            WebDavPutFileResult? nameFailure = TryGetNameValidationFailure(resourceName);
-            if (nameFailure is not null)
-            {
-                return (null, nameFailure);
-            }
-
-            string nameKey = NameValidator.NormalizeAndGetNameKey(resourceName);
-
-            WebDavPutFileResult? validationFailure = await TryGetFolderConflictFailureAsync(
-                    userId: request.UserId,
-                    parentNodeId: parentResult.ParentNode!.Id,
-                    nameKey: nameKey,
-                    layoutId: parentResult.ParentNode.LayoutId,
-                    ct)
-                ?? TryGetPreconditionFailure(existing, request);
-
-            if (validationFailure is not null)
-            {
-                return (null, validationFailure);
-            }
-
-            return (new PutTarget(existing, parentResult, resourceName, nameKey, Created: !existing.Found), null);
-        }
-
-        private Task<WebDavResolveResult> ResolveExistingAsync(WebDavPutFileRequest request, CancellationToken ct)
-        {
-            return _pathResolver.ResolveMetadataAsync(request.UserId, request.Path, ct);
-        }
-
-        private Task<WebDavParentResult> ResolveParentAsync(WebDavPutFileRequest request, CancellationToken ct)
-        {
-            return _pathResolver.GetParentNodeAsync(request.UserId, request.Path, ct);
-        }
-
-        private static WebDavPutFileResult? TryGetExistingValidationFailure(WebDavResolveResult existing)
-        {
-            if (existing.Found && existing.IsCollection)
-            {
-                return Fail(WebDavPutFileError.IsCollection);
-            }
-
-            return null;
-        }
-
-        private static WebDavPutFileResult? TryGetParentValidationFailure(WebDavParentResult parentResult)
-        {
-            if (!parentResult.Found || parentResult.ParentNode is null || parentResult.ResourceName is null)
-            {
-                return Fail(WebDavPutFileError.ParentNotFound);
-            }
-
-            return null;
-        }
-
-        private static WebDavPutFileResult? TryGetNameValidationFailure(string resourceName)
-        {
-            if (!NameValidator.TryNormalizeAndValidate(resourceName, out _, out _))
-            {
-                return Fail(WebDavPutFileError.InvalidName);
-            }
-
-            return null;
-        }
-
-        private async Task<WebDavPutFileResult?> TryGetFolderConflictFailureAsync(
-            Guid userId,
-            Guid parentNodeId,
-            string nameKey,
-            Guid layoutId,
-            CancellationToken ct)
-        {
-            bool folderExists = await _dbContext.Nodes
-                .AnyAsync(n => n.ParentId == parentNodeId
-                    && n.OwnerId == userId
-                    && n.NameKey == nameKey
-                    && n.LayoutId == layoutId
-                    && n.Type == WebDavPathResolver.DefaultNodeType, ct);
-
-            return folderExists ? Fail(WebDavPutFileError.Conflict) : null;
-        }
-
-        private static WebDavPutFileResult? TryGetPreconditionFailure(WebDavResolveResult existing, WebDavPutFileRequest request)
-        {
-            WebDavPreconditions preconditions = request.Preconditions ?? WebDavPreconditions.None;
-            bool overwriteRejected = existing.NodeFile is not null && !request.Overwrite;
-            return overwriteRejected || !preconditions.AreSatisfiedBy(existing.NodeFile)
-                ? Fail(WebDavPutFileError.PreconditionFailed)
-                : null;
         }
 
         private async Task<FileManifest> GetOrCreateFileManifestAsync(
@@ -329,7 +218,7 @@ namespace Cotton.Server.Handlers.WebDav
 
         private async Task<WebDavPutFileResult?> TryPreflightKnownLengthQuotaAsync(
             WebDavPutFileRequest request,
-            PutTarget target,
+            WebDavPutTarget target,
             CancellationToken ct)
         {
             if (request.ContentLength is not long contentLength || contentLength < 0)
@@ -354,7 +243,7 @@ namespace Cotton.Server.Handlers.WebDav
             }
         }
 
-        private async Task<(WebDavPutFileResult? Error, long AddedBytes)> TryEnsureQuotaAsync(WebDavPutFileRequest request, PutTarget target, Guid fileManifestId, CancellationToken ct)
+        private async Task<(WebDavPutFileResult? Error, long AddedBytes)> TryEnsureQuotaAsync(WebDavPutFileRequest request, WebDavPutTarget target, Guid fileManifestId, CancellationToken ct)
         {
             try
             {
@@ -373,7 +262,7 @@ namespace Cotton.Server.Handlers.WebDav
             }
         }
 
-        private async Task<(NodeFile NodeFile, FileVersionCaptureResult Capture)> UpsertNodeFileAsync(WebDavPutFileRequest request, PutTarget target, Guid fileManifestId, CancellationToken ct)
+        private async Task<(NodeFile NodeFile, FileVersionCaptureResult Capture)> UpsertNodeFileAsync(WebDavPutFileRequest request, WebDavPutTarget target, Guid fileManifestId, CancellationToken ct)
         {
             if (target.Existing.Found && target.Existing.NodeFile is not null)
             {
