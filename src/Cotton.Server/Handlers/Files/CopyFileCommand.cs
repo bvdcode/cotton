@@ -6,7 +6,6 @@ using Cotton.Database.Models;
 using Cotton.Database.Models.Enums;
 using Cotton.Models.Enums;
 using Cotton.Server.Abstractions;
-using Cotton.Server.Extensions;
 using Cotton.Server.Handlers.Nodes;
 using Cotton.Files;
 using Cotton.Server.Services;
@@ -28,7 +27,6 @@ namespace Cotton.Server.Handlers.Files
         IMediator _mediator,
         ILayoutMutationGate _layoutGate,
         UserStorageQuotaService _quota,
-        ISyncChangeRecorder _syncChanges,
         IEventNotificationService _events,
         ILogger<CopyFileCommandHandler> _logger) : IRequestHandler<CopyFileCommand, NodeFileManifestDto>
     {
@@ -50,14 +48,8 @@ namespace Cotton.Server.Handlers.Files
                 Node parent = await _mediator.Send(new PrepareCopyDestinationRequest(
                     request.UserId, layoutId, request.ParentId, request.Name ?? source.Name,
                     request.Overwrite, source.Id), ct);
-                long addedBytes = await _quota.EnsureCanAddFileReferenceAsync(request.UserId, source.FileManifestId, ct);
-                copy = source.CopyTo(parent, request.Name ?? source.Name);
-                copy.Metadata = NodeMetadataPatch.Apply(copy.Metadata, request.Metadata);
-                copy.FileManifest = source.FileManifest;
-                source.FileManifest.ResetFailedPreview();
-                _dbContext.NodeFiles.Add(copy);
-                _syncChanges.StageFileChange(SyncChangeKind.FileCreated, copy, layoutId);
-                await _dbContext.SaveChangesAsync(ct);
+                (copy, long addedBytes) = await _mediator.Send(new DuplicateFileRequest(
+                    source, parent, request.Name ?? source.Name, request.Metadata), ct);
                 await transaction.CommitAsync(ct);
                 _quota.RecordLogicalBytesAdded(request.UserId, addedBytes);
             }

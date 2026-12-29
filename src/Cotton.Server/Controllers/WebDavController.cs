@@ -373,6 +373,7 @@ namespace Cotton.Server.Controllers
                     WebDavMoveError.InvalidName => BadRequest("Invalid resource name"),
                     WebDavMoveError.CannotMoveRoot => Forbid(),
                     WebDavMoveError.CannotMoveIntoDescendant => Conflict("Cannot move a collection into its descendant"),
+                    WebDavMoveError.DestinationContainsSource => Conflict("Destination contains the source"),
                     _ => StatusCode(StatusCodes.Status500InternalServerError)
                 };
             }
@@ -408,6 +409,9 @@ namespace Cotton.Server.Controllers
                     WebDavCopyError.DestinationExists => StatusCode(StatusCodes.Status412PreconditionFailed, "Destination exists and Overwrite is false"),
                     WebDavCopyError.InvalidName => BadRequest("Invalid resource name"),
                     WebDavCopyError.CannotCopyRoot => Forbid(),
+                    WebDavCopyError.CannotCopyOntoItself => StatusCode(StatusCodes.Status403Forbidden, "Source and destination are the same resource"),
+                    WebDavCopyError.CannotCopyIntoDescendant => Conflict("Cannot copy a collection into its descendant"),
+                    WebDavCopyError.DestinationContainsSource => Conflict("Destination contains the source"),
                     WebDavCopyError.QuotaExceeded => StatusCode(507, "Storage quota exceeded"),
                     _ => StatusCode(StatusCodes.Status500InternalServerError)
                 };

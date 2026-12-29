@@ -26,6 +26,9 @@ namespace Cotton.Server.Handlers.WebDav
         DestinationExists,
         InvalidName,
         CannotCopyRoot,
+        CannotCopyOntoItself,
+        CannotCopyIntoDescendant,
+        DestinationContainsSource,
         QuotaExceeded
     }
 }

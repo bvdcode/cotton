@@ -1,15 +1,12 @@
-﻿// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Database;
 using Cotton.Database.Models;
-using Cotton.Database.Models.Enums;
-using Cotton.Models.Enums;
 using Cotton.Server.Abstractions;
 using Cotton.Server.Handlers.Files;
 using Cotton.Server.Handlers.Nodes;
 using Cotton.Server.Services;
-using Cotton.Server.Extensions;
 using Cotton.Server.Services.WebDav;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Mediator;
@@ -31,7 +28,7 @@ namespace Cotton.Server.Handlers.WebDav
         IWebDavPathResolver _pathResolver,
         UserStorageQuotaService _quota,
         IEventNotificationService _eventNotification,
-        ISyncChangeRecorder _syncChanges,
+        CommittedMutationEffects _effects,
         ILayoutMutationGate _layoutGate,
         ILogger<WebDavCopyRequestHandler> _logger)
         : IRequestHandler<WebDavCopyRequest, WebDavCopyResult>
@@ -56,7 +53,7 @@ namespace Cotton.Server.Handlers.WebDav
             WebDavCopyResult result = await CopyAsync(request, layoutId, ct);
             if (result.Success)
             {
-                await NotifyCopyCompletedAsync(request, result.CopiedNodeId, result.CopiedNodeFileId, ct);
+                await NotifyAfterCommitAsync(request, result);
             }
             return result;
         }
@@ -88,6 +85,16 @@ namespace Cotton.Server.Handlers.WebDav
             WebDavResolveResult existing = await _pathResolver.ResolveMetadataAsync(request.UserId, request.DestinationPath, ct);
             if (existing.Found)
             {
+                if (existing.IsSameResource(source))
+                {
+                    _logger.LogDebug("WebDAV COPY: Source and destination are the same resource: {Path}", request.SourcePath);
+                    return Fail(WebDavCopyError.CannotCopyOntoItself);
+                }
+                if (existing.IsAncestorOf(source))
+                {
+                    _logger.LogDebug("WebDAV COPY: Destination contains the source: {Path}", request.DestinationPath);
+                    return Fail(WebDavCopyError.DestinationContainsSource);
+                }
                 if (!request.Overwrite)
                 {
                     _logger.LogDebug("WebDAV COPY: Destination exists and overwrite is false: {Path}", request.DestinationPath);
@@ -99,15 +106,19 @@ namespace Cotton.Server.Handlers.WebDav
             (Guid? NodeId, Guid? FileId, long AddedBytes) copied;
             try
             {
-                copied = await PerformCopyAsync(request, source, parent, name, ct);
+                copied = await PerformCopyAsync(source, parent, name, ct);
             }
             catch (StorageQuotaExceededException<User> ex)
             {
                 _logger.LogDebug(ex, "WebDAV COPY: Quota exceeded for user {UserId}", request.UserId);
                 return Fail(WebDavCopyError.QuotaExceeded);
             }
+            catch (InvalidFolderCopyException ex)
+            {
+                _logger.LogDebug(ex, "WebDAV COPY: Cannot copy a folder into its descendant: {Path}", request.DestinationPath);
+                return Fail(WebDavCopyError.CannotCopyIntoDescendant);
+            }
 
-            await _dbContext.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             _quota.RecordLogicalBytesAdded(request.UserId, copied.AddedBytes);
             return new WebDavCopyResult(true, !existing.Found, CopiedNodeId: copied.NodeId, CopiedNodeFileId: copied.FileId);
@@ -115,11 +126,7 @@ namespace Cotton.Server.Handlers.WebDav
 
         private static WebDavCopyResult Fail(WebDavCopyError error) => new(false, false, error);
 
-        private async Task NotifyCopyCompletedAsync(
-            WebDavCopyRequest request,
-            Guid? copiedNodeId,
-            Guid? copiedNodeFileId,
-            CancellationToken ct)
+        private async Task NotifyAfterCommitAsync(WebDavCopyRequest request, WebDavCopyResult result)
         {
             _logger.LogInformation(
                 "WebDAV COPY: Copied {Source} to {Dest} for user {UserId}",
@@ -127,13 +134,15 @@ namespace Cotton.Server.Handlers.WebDav
                 request.DestinationPath,
                 request.UserId);
 
-            if (copiedNodeId.HasValue)
+            if (result.CopiedNodeId is Guid nodeId)
             {
-                await _eventNotification.NotifyNodeCreatedAsync(copiedNodeId.Value, ct);
+                await _effects.RunAsync(nameof(IEventNotificationService.NotifyNodeCreatedAsync),
+                    () => _eventNotification.NotifyNodeCreatedAsync(nodeId, CancellationToken.None));
             }
-            else if (copiedNodeFileId.HasValue)
+            else if (result.CopiedNodeFileId is Guid fileId)
             {
-                await _eventNotification.NotifyFileCreatedAsync(copiedNodeFileId.Value, ct);
+                await _effects.RunAsync(nameof(IEventNotificationService.NotifyFileCreatedAsync),
+                    () => _eventNotification.NotifyFileCreatedAsync(fileId, CancellationToken.None));
             }
         }
 
@@ -167,120 +176,24 @@ namespace Cotton.Server.Handlers.WebDav
             }
         }
 
-        private async Task<(Guid? NodeId, Guid? NodeFileId, long AddedBytes)> PerformCopyAsync(
-            WebDavCopyRequest request,
-            WebDavResolveResult sourceResult,
+        private async Task<(Guid? NodeId, Guid? FileId, long AddedBytes)> PerformCopyAsync(
+            WebDavResolveResult source,
             Node destination,
             string name,
             CancellationToken ct)
         {
-            if (sourceResult.IsCollection && sourceResult.Node is not null)
+            if (source.IsCollection)
             {
-                var (newNodeId, addedBytes) = await CopyNodeRecursivelyAsync(
-                    sourceResult.Node.Id,
-                    destination,
-                    name,
-                    request.UserId,
-                    destination.LayoutId,
-                    ct);
-                return (newNodeId, null, addedBytes);
+                (Node folder, long folderBytes) = await _mediator.Send(
+                    new DuplicateFolderRequest(source.Node!, destination, name), ct);
+                return (folder.Id, null, folderBytes);
             }
 
-            if (sourceResult.NodeFile is not null)
-            {
-                long addedBytes = await _quota.EnsureCanAddFileReferenceAsync(request.UserId, sourceResult.NodeFile.FileManifestId, ct);
-
-                NodeFile newNodeFile = new NodeFile
-                {
-                    OwnerId = request.UserId,
-                    NodeId = destination.Id,
-                    FileManifestId = sourceResult.NodeFile.FileManifestId,
-                };
-                newNodeFile.SetName(name);
-                FileManifest manifest = await _dbContext.FileManifests.SingleAsync(
-                    item => item.Id == newNodeFile.FileManifestId, ct);
-                manifest.ResetFailedPreview();
-
-                await _dbContext.NodeFiles.AddAsync(newNodeFile, ct);
-                await _dbContext.SaveChangesAsync(ct);
-                newNodeFile.OriginalNodeFileId = newNodeFile.Id;
-                _syncChanges.StageFileChange(
-                    SyncChangeKind.FileCreated,
-                    newNodeFile,
-                    destination.LayoutId);
-                return (null, newNodeFile.Id, addedBytes);
-            }
-
-            return (null, null, 0);
-        }
-
-        private async Task<(Guid NodeId, long AddedBytes)> CopyNodeRecursivelyAsync(
-            Guid sourceNodeId,
-            Node destParent,
-            string newName,
-            Guid userId,
-            Guid layoutId,
-            CancellationToken ct)
-        {
-            Node sourceNode = await _dbContext.Nodes
-                .AsNoTracking()
-                .FirstAsync(n => n.Id == sourceNodeId, ct);
-
-            // Create new node
-            Node newNode = new Node
-            {
-                OwnerId = userId,
-                Type = sourceNode.Type,
-                LayoutId = layoutId
-            };
-            newNode.SetParent(destParent, sourceNode.Type);
-            newNode.SetName(newName);
-
-            await _dbContext.Nodes.AddAsync(newNode, ct);
-            _syncChanges.StageFolderChange(SyncChangeKind.FolderCreated, newNode, destParent.Id);
-            await _dbContext.SaveChangesAsync(ct);
-
-            long addedBytes = 0;
-
-            // Copy child nodes
-            List<Node> childNodes = await _dbContext.Nodes
-                .AsNoTracking()
-                .Where(n => n.ParentId == sourceNodeId
-                    && n.OwnerId == userId
-                    && n.LayoutId == layoutId
-                    && n.Type == sourceNode.Type)
-                .ToListAsync(ct);
-
-            foreach (Node? child in childNodes)
-            {
-                var (_, childAddedBytes) = await CopyNodeRecursivelyAsync(child.Id, newNode, child.Name, userId, layoutId, ct);
-                addedBytes += childAddedBytes;
-            }
-
-            // Copy files
-            List<NodeFile> childFiles = await _dbContext.NodeFiles
-                .AsNoTracking()
-                .Where(f => f.NodeId == sourceNodeId && f.OwnerId == userId)
-                .ToListAsync(ct);
-
-            foreach (NodeFile? file in childFiles)
-            {
-                addedBytes += await _quota.EnsureCanAddFileReferenceAsync(userId, file.FileManifestId, ct);
-
-                NodeFile newFile = new NodeFile
-                {
-                    OwnerId = userId,
-                    NodeId = newNode.Id,
-                    FileManifestId = file.FileManifestId
-                };
-                newFile.SetName(file.Name);
-
-                await _dbContext.NodeFiles.AddAsync(newFile, ct);
-                newFile.OriginalNodeFileId = newFile.Id;
-                _syncChanges.StageFileChange(SyncChangeKind.FileCreated, newFile, layoutId);
-            }
-
-            return (newNode.Id, addedBytes);
+            NodeFile sourceFile = await _dbContext.NodeFiles.Include(file => file.FileManifest)
+                .SingleAsync(file => file.Id == source.NodeFile!.Id, ct);
+            (NodeFile copy, long fileBytes) = await _mediator.Send(
+                new DuplicateFileRequest(sourceFile, destination, name), ct);
+            return (null, copy.Id, fileBytes);
         }
     }
 }

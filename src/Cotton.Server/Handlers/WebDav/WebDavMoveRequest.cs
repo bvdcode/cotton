@@ -62,6 +62,13 @@ namespace Cotton.Server.Handlers.WebDav
                 return Fail(WebDavMoveError.DestinationParentNotFound);
             }
 
+            WebDavResolveResult existing = await _pathResolver.ResolveMetadataAsync(request.UserId, request.DestinationPath, ct);
+            if (existing.IsAncestorOf(source))
+            {
+                _logger.LogDebug("WebDAV MOVE: Destination contains the source: {Path}", request.DestinationPath);
+                return Fail(WebDavMoveError.DestinationContainsSource);
+            }
+
             Guid? oldParentId = source.IsCollection ? source.Node?.ParentId : source.NodeFile?.NodeId;
             bool replaced;
             try

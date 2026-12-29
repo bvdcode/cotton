@@ -25,6 +25,7 @@ namespace Cotton.Server.Handlers.WebDav
         DestinationExists,
         InvalidName,
         CannotMoveRoot,
-        CannotMoveIntoDescendant
+        CannotMoveIntoDescendant,
+        DestinationContainsSource
     }
 }
