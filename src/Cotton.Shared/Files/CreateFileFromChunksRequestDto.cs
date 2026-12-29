@@ -37,7 +37,7 @@ namespace Cotton.Files
         public string Hash { get; set; } = string.Empty;
 
         /// <summary>
-        /// Gets or sets the optional original file identifier for version lineage creation.
+        /// Gets or sets the version lineage identifier known to the client. The server always assigns the lineage itself.
         /// </summary>
         public Guid? OriginalNodeFileId { get; set; }
 

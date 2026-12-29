@@ -42,8 +42,6 @@ namespace Cotton.Server.Handlers.Files
 
         public string Hash { get; set; } = null!;
 
-        public Guid? OriginalNodeFileId { get; set; }
-
         public Dictionary<string, string>? Metadata { get; set; }
 
         public bool Validate { get; set; }
@@ -178,7 +176,7 @@ namespace Cotton.Server.Handlers.Files
 
             Node? node = await query.SingleOrDefaultAsync(cancellationToken: ct);
 
-            return node ?? throw new EntryPointNotFoundException("Layout node not found.");
+            return node ?? throw new EntityNotFoundException<Node>();
         }
 
         private static string ValidateNameAndGetKey(string name)
@@ -306,15 +304,8 @@ namespace Cotton.Server.Handlers.Files
             fileManifest.ResetFailedPreview();
 
             await _dbContext.NodeFiles.AddAsync(newNodeFile, ct);
-            if (!request.OriginalNodeFileId.HasValue)
-            {
-                await _dbContext.SaveChangesAsync(ct);
-                newNodeFile.OriginalNodeFileId = newNodeFile.Id;
-            }
-            else
-            {
-                newNodeFile.OriginalNodeFileId = request.OriginalNodeFileId.Value;
-            }
+            await _dbContext.SaveChangesAsync(ct);
+            newNodeFile.OriginalNodeFileId = newNodeFile.Id;
 
             _syncChanges.StageFileChange(SyncChangeKind.FileCreated, newNodeFile, node.LayoutId);
             await _dbContext.SaveChangesAsync(ct);

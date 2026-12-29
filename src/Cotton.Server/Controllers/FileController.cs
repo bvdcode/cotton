@@ -331,7 +331,6 @@ namespace Cotton.Server.Controllers
                 Name = request.Name,
                 ContentType = request.ContentType,
                 Hash = request.Hash,
-                OriginalNodeFileId = request.OriginalNodeFileId,
                 Metadata = request.Metadata,
                 Validate = request.Validate,
                 UserId = userId,
