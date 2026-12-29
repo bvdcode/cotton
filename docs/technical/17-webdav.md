@@ -49,13 +49,13 @@ Quota exhaustion maps to WebDAV insufficient storage (`507`).
 
 ## Metadata and ranges
 
-`PROPFIND` exposes stable WebDAV properties such as resource type, content length, modification time, entity tag, and quota availability. Entity tags represent the current logical content state and support conditional updates where applicable.
+`PROPFIND` exposes stable WebDAV properties such as resource type, content length, modification time, entity tag, and quota availability. Entity tags represent the current logical content state. `PUT` honors `If-Match` and `If-None-Match`, and `DELETE` honors `If-Match` for files.
 
 `GET` supports normal streaming and range behavior without materializing the entire file. `HEAD` returns equivalent headers without a body.
 
 ## Locks
 
-WebDAV locks are short-lived, process-local compatibility state. A matching lock token is required for conflicting mutations while a lock is active. Expired locks are removed opportunistically.
+WebDAV locks are short-lived, process-local compatibility state. Locks are exclusive: a resource cannot be locked again while it, one of its parents, or one of its descendants is locked. A matching lock token is required for conflicting mutations while a lock is active. The requirement covers the source and destination of a move, the destination of a copy, and locked descendants of a deleted or moved folder. Refreshing a lock keeps its token, and the lock lifetime is limited to one hour. Expired locks are removed opportunistically.
 
 Locks are not a durable distributed transaction mechanism. A process restart clears them, and multi-instance deployments require affinity or a shared lock implementation if strong cross-instance WebDAV locking is needed.
 

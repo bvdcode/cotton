@@ -15,7 +15,8 @@ namespace Cotton.Server.Handlers.WebDav
     public record WebDavDeleteRequest(
         Guid UserId,
         string Path,
-        bool SkipTrash = false) : IRequest<WebDavDeleteResult>;
+        bool SkipTrash = false,
+        string? ExpectedETag = null) : IRequest<WebDavDeleteResult>;
 
     public class WebDavDeleteRequestHandler(
         CottonDbContext _dbContext,
@@ -68,7 +69,7 @@ namespace Cotton.Server.Handlers.WebDav
                 {
                     return new WebDavDeleteResult(false, NotFound: true);
                 }
-                DeleteFileRequest deleteRequest = new(request.UserId, nodeFile.Id, request.SkipTrash);
+                DeleteFileRequest deleteRequest = new(request.UserId, nodeFile.Id, request.SkipTrash, request.ExpectedETag);
                 await _mediator.Send(deleteRequest, ct);
 
                 _logger.LogInformation("WebDAV DELETE: Deleted file {Path} for user {UserId}", request.Path, request.UserId);

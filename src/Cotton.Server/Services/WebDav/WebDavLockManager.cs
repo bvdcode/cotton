@@ -2,61 +2,104 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Validators;
-using System.Collections.Concurrent;
 
 namespace Cotton.Server.Services.WebDav
 {
     public class WebDavLockManager
     {
-        private readonly ConcurrentDictionary<string, WebDavLockInfo> _locks = new();
-        private static readonly long CleanupIntervalTicks = TimeSpan.FromSeconds(30).Ticks;
-        private long _lastCleanupTicks;
+        private readonly Lock _stateLock = new();
+        private readonly Dictionary<string, WebDavLockInfo> _locks = [];
 
-        public WebDavLockInfo Create(Guid userId, string path, TimeSpan timeout)
+        public WebDavLockInfo? TryCreate(Guid userId, string path, TimeSpan timeout)
         {
-            CleanupExpiredLocks(force: false);
-            string normalizedPath = NormalizePath(path);
-            WebDavLockInfo lockInfo = new(
-                userId,
-                normalizedPath,
-                $"opaquelocktoken:{Guid.NewGuid():D}",
-                DateTimeOffset.UtcNow.Add(timeout));
-            _locks[GetKey(userId, normalizedPath)] = lockInfo;
-            return lockInfo;
+            string key = GetKey(userId, NormalizePath(path));
+            lock (_stateLock)
+            {
+                RemoveExpiredLocks();
+                if (FindEffectiveLock(key) is not null || HasNestedLocks(key))
+                {
+                    return null;
+                }
+
+                WebDavLockInfo lockInfo = new(
+                    $"opaquelocktoken:{Guid.NewGuid():D}",
+                    DateTimeOffset.UtcNow.Add(timeout));
+                _locks.Add(key, lockInfo);
+                return lockInfo;
+            }
         }
 
-        public void CleanupExpiredLocks()
+        public WebDavLockInfo? TryRefresh(Guid userId, string path, IReadOnlySet<string> tokens, TimeSpan timeout)
         {
-            CleanupExpiredLocks(force: true);
+            lock (_stateLock)
+            {
+                RemoveExpiredLocks();
+                string? key = FindEffectiveLock(GetKey(userId, NormalizePath(path)));
+                if (key is null || !tokens.Contains(_locks[key].Token))
+                {
+                    return null;
+                }
+
+                _locks[key] = _locks[key] with { ExpiresAt = DateTimeOffset.UtcNow.Add(timeout) };
+                return _locks[key];
+            }
         }
 
         public void Unlock(Guid userId, string path, string token)
         {
             string key = GetKey(userId, NormalizePath(path));
-            if (_locks.TryGetValue(key, out WebDavLockInfo? lockInfo)
-                && string.Equals(lockInfo.Token, token, StringComparison.Ordinal))
+            lock (_stateLock)
             {
-                _locks.TryRemove(key, out _);
+                if (_locks.TryGetValue(key, out WebDavLockInfo? lockInfo) && lockInfo.Token == token)
+                {
+                    _locks.Remove(key);
+                }
             }
         }
 
-        public bool IsSatisfied(Guid userId, string path, string? token)
+        public void Release(Guid userId, string path)
         {
-            CleanupExpiredLocks(force: false);
-            for (string current = NormalizePath(path); ; current = ParentPath(current))
+            string key = GetKey(userId, NormalizePath(path));
+            lock (_stateLock)
             {
-                if (_locks.TryGetValue(GetKey(userId, current), out WebDavLockInfo? lockInfo))
+                foreach (string releasedKey in _locks.Keys.Where(item => item == key || IsNested(key, item)).ToArray())
                 {
-                    return token is not null
-                        && string.Equals(token, lockInfo.Token, StringComparison.Ordinal);
-                }
-
-                if (string.IsNullOrEmpty(current))
-                {
-                    return true;
+                    _locks.Remove(releasedKey);
                 }
             }
         }
+
+        public bool IsSatisfied(Guid userId, string path, IReadOnlySet<string> tokens, bool includeNested = false)
+        {
+            string key = GetKey(userId, NormalizePath(path));
+            lock (_stateLock)
+            {
+                RemoveExpiredLocks();
+                string? effectiveKey = FindEffectiveLock(key);
+                return (effectiveKey is null || tokens.Contains(_locks[effectiveKey].Token))
+                    && (!includeNested || _locks
+                        .Where(item => IsNested(key, item.Key))
+                        .All(item => tokens.Contains(item.Value.Token)));
+            }
+        }
+
+        private string? FindEffectiveLock(string key)
+        {
+            for (string? current = key; current is not null; current = GetParentKey(current))
+            {
+                if (_locks.ContainsKey(current))
+                {
+                    return current;
+                }
+            }
+
+            return null;
+        }
+
+        private bool HasNestedLocks(string key) => _locks.Keys.Any(item => IsNested(key, item));
+
+        private static bool IsNested(string key, string candidate)
+            => candidate.StartsWith(key + WebDavPathResolver.PathSeparator, StringComparison.Ordinal);
 
         private static string NormalizePath(string path)
         {
@@ -67,38 +110,20 @@ namespace Cotton.Server.Services.WebDav
         }
 
         private static string GetKey(Guid userId, string path)
+            => path.Length == 0 ? $"{userId:N}" : $"{userId:N}{WebDavPathResolver.PathSeparator}{path}";
+
+        private static string? GetParentKey(string key)
         {
-            return $"{userId:N}:{path}";
+            int separatorIndex = key.LastIndexOf(WebDavPathResolver.PathSeparator);
+            return separatorIndex < 0 ? null : key[..separatorIndex];
         }
 
-        private static string ParentPath(string path)
+        private void RemoveExpiredLocks()
         {
-            int separatorIndex = path.LastIndexOf(WebDavPathResolver.PathSeparator);
-            return separatorIndex < 0 ? string.Empty : path[..separatorIndex];
-        }
-
-        private void CleanupExpiredLocks(bool force)
-        {
-            long nowTicks = DateTimeOffset.UtcNow.UtcTicks;
-            long lastCleanupTicks = Interlocked.Read(ref _lastCleanupTicks);
-            if (!force && nowTicks - lastCleanupTicks < CleanupIntervalTicks)
-            {
-                return;
-            }
-
-            long replacedCleanupTicks = Interlocked.Exchange(ref _lastCleanupTicks, nowTicks);
-            if (!force && replacedCleanupTicks != lastCleanupTicks)
-            {
-                return;
-            }
-
             DateTimeOffset now = DateTimeOffset.UtcNow;
-            foreach ((string key, WebDavLockInfo lockInfo) in _locks)
+            foreach (string key in _locks.Where(item => item.Value.ExpiresAt <= now).Select(item => item.Key).ToArray())
             {
-                if (lockInfo.ExpiresAt <= now)
-                {
-                    _locks.TryRemove(key, out _);
-                }
+                _locks.Remove(key);
             }
         }
     }

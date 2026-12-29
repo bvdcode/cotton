@@ -30,7 +30,8 @@ namespace Cotton.Server.Handlers.WebDav
         Stream Content,
         string? ContentType,
         bool Overwrite = true,
-        long? ContentLength = null) : IRequest<WebDavPutFileResult>;
+        long? ContentLength = null,
+        WebDavPreconditions? Preconditions = null) : IRequest<WebDavPutFileResult>;
 
     public class WebDavPutFileRequestHandler(
         CottonDbContext _dbContext,
@@ -181,7 +182,7 @@ namespace Cotton.Server.Handlers.WebDav
                     nameKey: nameKey,
                     layoutId: parentResult.ParentNode.LayoutId,
                     ct)
-                ?? TryGetOverwriteValidationFailure(existing, request.Overwrite);
+                ?? TryGetPreconditionFailure(existing, request);
 
             if (validationFailure is not null)
             {
@@ -248,14 +249,13 @@ namespace Cotton.Server.Handlers.WebDav
             return folderExists ? Fail(WebDavPutFileError.Conflict) : null;
         }
 
-        private static WebDavPutFileResult? TryGetOverwriteValidationFailure(WebDavResolveResult existing, bool overwrite)
+        private static WebDavPutFileResult? TryGetPreconditionFailure(WebDavResolveResult existing, WebDavPutFileRequest request)
         {
-            if (existing.Found && existing.NodeFile is not null && !overwrite)
-            {
-                return Fail(WebDavPutFileError.PreconditionFailed);
-            }
-
-            return null;
+            WebDavPreconditions preconditions = request.Preconditions ?? WebDavPreconditions.None;
+            bool overwriteRejected = existing.NodeFile is not null && !request.Overwrite;
+            return overwriteRejected || !preconditions.AreSatisfiedBy(existing.NodeFile)
+                ? Fail(WebDavPutFileError.PreconditionFailed)
+                : null;
         }
 
         private async Task<FileManifest> GetOrCreateFileManifestAsync(

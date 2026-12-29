@@ -8,21 +8,23 @@ namespace Cotton.Server.IntegrationTests
 {
     public class WebDavLockManagerTests
     {
+        private static readonly HashSet<string> _noTokens = [];
+
         [Test]
         public void RequiresAncestorLockTokenUntilUnlocked()
         {
             WebDavLockManager locks = new();
             Guid userId = Guid.NewGuid();
-            WebDavLockInfo lockInfo = locks.Create(userId, "folder", TimeSpan.FromMinutes(1));
+            WebDavLockInfo lockInfo = locks.TryCreate(userId, "folder", TimeSpan.FromMinutes(1))!;
 
             Assert.Multiple(() =>
             {
-                Assert.That(locks.IsSatisfied(userId, "folder/file.txt", null), Is.False);
-                Assert.That(locks.IsSatisfied(userId, "folder/file.txt", lockInfo.Token), Is.True);
+                Assert.That(locks.IsSatisfied(userId, "folder/file.txt", _noTokens), Is.False);
+                Assert.That(locks.IsSatisfied(userId, "folder/file.txt", new HashSet<string> { lockInfo.Token }), Is.True);
             });
 
             locks.Unlock(userId, "folder", lockInfo.Token);
-            Assert.That(locks.IsSatisfied(userId, "folder/file.txt", null), Is.True);
+            Assert.That(locks.IsSatisfied(userId, "folder/file.txt", _noTokens), Is.True);
         }
 
         [TestCase("Folder/Résumé.txt", "folder/resume.txt")]
@@ -34,16 +36,16 @@ namespace Cotton.Server.IntegrationTests
         {
             WebDavLockManager locks = new();
             Guid userId = Guid.NewGuid();
-            WebDavLockInfo lockInfo = locks.Create(userId, path, TimeSpan.FromMinutes(1));
+            WebDavLockInfo lockInfo = locks.TryCreate(userId, path, TimeSpan.FromMinutes(1))!;
 
             Assert.Multiple(() =>
             {
-                Assert.That(locks.IsSatisfied(userId, equivalentPath, null), Is.False);
-                Assert.That(locks.IsSatisfied(userId, equivalentPath, lockInfo.Token), Is.True);
+                Assert.That(locks.IsSatisfied(userId, equivalentPath, _noTokens), Is.False);
+                Assert.That(locks.IsSatisfied(userId, equivalentPath, new HashSet<string> { lockInfo.Token }), Is.True);
             });
 
             locks.Unlock(userId, equivalentPath, lockInfo.Token);
-            Assert.That(locks.IsSatisfied(userId, path, null), Is.True);
+            Assert.That(locks.IsSatisfied(userId, path, _noTokens), Is.True);
         }
 
         [Test]
@@ -51,9 +53,23 @@ namespace Cotton.Server.IntegrationTests
         {
             WebDavLockManager locks = new();
             Guid userId = Guid.NewGuid();
-            locks.Create(userId, "invoiceA.txt", TimeSpan.FromMinutes(1));
+            locks.TryCreate(userId, "invoiceA.txt", TimeSpan.FromMinutes(1));
 
-            Assert.That(locks.IsSatisfied(userId, "invoice%41.txt", null), Is.True);
+            Assert.That(locks.IsSatisfied(userId, "invoice%41.txt", _noTokens), Is.True);
+        }
+
+        [Test]
+        public void ExpiredLock_IsIgnored()
+        {
+            WebDavLockManager locks = new();
+            Guid userId = Guid.NewGuid();
+            locks.TryCreate(userId, "file.txt", TimeSpan.Zero);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(locks.IsSatisfied(userId, "file.txt", _noTokens), Is.True);
+                Assert.That(locks.TryCreate(userId, "file.txt", TimeSpan.FromMinutes(1)), Is.Not.Null);
+            });
         }
     }
 }

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
+using System.Text.RegularExpressions;
 
 namespace Cotton.Server.Services.WebDav
 {
-    public static class WebDavRequestHeaders
+    public static partial class WebDavRequestHeaders
     {
         public const string WebDavRoute = "/api/v1/webdav/";
+        private static readonly TimeSpan _maxLockTimeout = TimeSpan.FromHours(1);
         private static readonly string WebDavPrefix = WebDavRoute.TrimEnd(WebDavPathResolver.PathSeparator);
 
         public static string? GetLockToken(IHeaderDictionary headers)
@@ -16,26 +18,37 @@ namespace Cotton.Server.Services.WebDav
                 return lockTokenHeader.Trim().Trim('<', '>');
             }
 
-            string ifHeader = headers["If"].ToString();
-            int start = ifHeader.IndexOf("<opaquelocktoken:", StringComparison.OrdinalIgnoreCase);
-            if (start < 0)
-            {
-                return null;
-            }
-
-            int end = ifHeader.IndexOf('>', start);
-            return end < 0 ? null : ifHeader[(start + 1)..end];
+            return ReadIfTokens(headers).FirstOrDefault();
         }
+
+        public static IReadOnlySet<string> GetLockTokens(IHeaderDictionary headers)
+        {
+            HashSet<string> tokens = [.. ReadIfTokens(headers)];
+            if (GetLockToken(headers) is string token)
+            {
+                tokens.Add(token);
+            }
+            return tokens;
+        }
+
+        private static IEnumerable<string> ReadIfTokens(IHeaderDictionary headers)
+        {
+            return IfLockToken().Matches(headers["If"].ToString()).Select(match => match.Groups["token"].Value);
+        }
+
+        [GeneratedRegex("<(?<token>opaquelocktoken:[^>]+)>", RegexOptions.IgnoreCase)]
+        private static partial Regex IfLockToken();
 
         public static TimeSpan GetLockTimeout(IHeaderDictionary headers)
         {
             string value = headers["Timeout"].ToString();
-            return !string.IsNullOrWhiteSpace(value)
+            TimeSpan requested = !string.IsNullOrWhiteSpace(value)
                 && value.StartsWith("Second-", StringComparison.OrdinalIgnoreCase)
                 && int.TryParse(value["Second-".Length..], out int seconds)
                 && seconds > 0
                     ? TimeSpan.FromSeconds(seconds)
-                    : TimeSpan.FromHours(1);
+                    : _maxLockTimeout;
+            return requested < _maxLockTimeout ? requested : _maxLockTimeout;
         }
 
         public static int GetDepth(IHeaderDictionary headers)

@@ -4,8 +4,6 @@
 namespace Cotton.Server.Services.WebDav
 {
     public record WebDavLockInfo(
-        Guid UserId,
-        string Path,
         string Token,
         DateTimeOffset ExpiresAt);
 }

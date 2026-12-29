@@ -29,7 +29,6 @@ namespace Cotton.Server.Controllers
         {
             AddDavHeaders();
 
-            _locks.CleanupExpiredLocks();
             Response.Headers["Public"] = "OPTIONS, PROPFIND, GET, HEAD, PUT, DELETE, MKCOL, MOVE, COPY, LOCK, UNLOCK";
             return Ok();
         }
@@ -179,7 +178,8 @@ namespace Cotton.Server.Controllers
                 Request.Body,
                 contentType,
                 overwrite,
-                Request.ContentLength);
+                Request.ContentLength,
+                WebDavPreconditions.Read(Request));
 
             WebDavPutFileResult result = await _mediator.Send(command, HttpContext.RequestAborted);
             if (!result.Success)
@@ -194,7 +194,7 @@ namespace Cotton.Server.Controllers
                     WebDavPutFileError.IsCollection => Conflict("Cannot PUT to a collection"),
                     WebDavPutFileError.InvalidName => BadRequest("Invalid resource name"),
                     WebDavPutFileError.Conflict => Conflict("Conflict with existing resource"),
-                    WebDavPutFileError.PreconditionFailed => StatusCode(StatusCodes.Status412PreconditionFailed, "Destination exists and Overwrite is false"),
+                    WebDavPutFileError.PreconditionFailed => StatusCode(StatusCodes.Status412PreconditionFailed, "Precondition failed"),
                     WebDavPutFileError.UploadAborted => StatusCode(StatusCodes.Status408RequestTimeout, "Upload aborted"),
                     WebDavPutFileError.QuotaExceeded => StatusCode(507, "Storage quota exceeded"),
                     WebDavPutFileError.StoragePressure => StatusCode(507, "Storage is running out of free space"),
@@ -251,7 +251,18 @@ namespace Cotton.Server.Controllers
             AddDavHeaders();
 
             TimeSpan timeout = WebDavRequestHeaders.GetLockTimeout(Request.Headers);
-            WebDavLockInfo lockInfo = _locks.Create(userId, path, timeout);
+            IReadOnlySet<string> lockTokens = WebDavRequestHeaders.GetLockTokens(Request.Headers);
+            bool isRefresh = lockTokens.Count > 0 && Request.ContentLength is null or 0;
+            WebDavLockInfo? lockInfo = isRefresh
+                ? _locks.TryRefresh(userId, path, lockTokens, timeout)
+                : _locks.TryCreate(userId, path, timeout);
+            if (lockInfo is null)
+            {
+                return isRefresh
+                    ? StatusCode(StatusCodes.Status412PreconditionFailed, "Lock token does not match")
+                    : StatusCode(StatusCodes.Status423Locked, "Resource is locked");
+            }
+
             Response.Headers["Lock-Token"] = $"<{lockInfo.Token}>";
             Response.Headers["Timeout"] = $"Second-{(int)timeout.TotalSeconds}";
 
@@ -292,12 +303,15 @@ namespace Cotton.Server.Controllers
         public async Task<IActionResult> HandleDeleteAsync(string? path)
         {
             Guid userId = User.GetUserId();
-            if (!IsLockSatisfied(userId, path ?? string.Empty))
+            if (!IsLockSatisfied(userId, path ?? string.Empty, includeNested: true))
             {
                 AddDavHeaders();
                 return StatusCode(StatusCodes.Status423Locked, "Resource is locked");
             }
-            WebDavDeleteRequest command = new WebDavDeleteRequest(userId, path ?? string.Empty);
+            WebDavDeleteRequest command = new(
+                userId,
+                path ?? string.Empty,
+                ExpectedETag: FileETags.ReadIfMatch(Request));
             WebDavDeleteResult result = await _mediator.Send(command, HttpContext.RequestAborted);
 
             AddDavHeaders();
@@ -312,6 +326,7 @@ namespace Cotton.Server.Controllers
                 return Forbid();
             }
 
+            _locks.Release(userId, path ?? string.Empty);
             return NoContent();
         }
 
@@ -347,17 +362,18 @@ namespace Cotton.Server.Controllers
         public async Task<IActionResult> HandleMoveAsync(string? path)
         {
             Guid userId = User.GetUserId();
-            if (!IsLockSatisfied(userId, path ?? string.Empty))
-            {
-                AddDavHeaders();
-                return StatusCode(StatusCodes.Status423Locked, "Resource is locked");
-            }
             string? destination = WebDavRequestHeaders.GetDestinationPath(Request.Headers);
             bool overwrite = WebDavRequestHeaders.GetOverwrite(Request.Headers);
 
             if (string.IsNullOrEmpty(destination))
             {
                 return BadRequest("Destination header is required");
+            }
+            if (!IsLockSatisfied(userId, path ?? string.Empty, includeNested: true)
+                || !IsLockSatisfied(userId, destination, includeNested: true))
+            {
+                AddDavHeaders();
+                return StatusCode(StatusCodes.Status423Locked, "Resource is locked");
             }
 
             WebDavMoveRequest command = new WebDavMoveRequest(userId, path ?? string.Empty, destination, overwrite);
@@ -377,6 +393,8 @@ namespace Cotton.Server.Controllers
                     _ => StatusCode(StatusCodes.Status500InternalServerError)
                 };
             }
+
+            _locks.Release(userId, path ?? string.Empty);
             return result.Created ? Created() : NoContent();
         }
 
@@ -385,11 +403,6 @@ namespace Cotton.Server.Controllers
         public async Task<IActionResult> HandleCopyAsync(string? path)
         {
             Guid userId = User.GetUserId();
-            if (!IsLockSatisfied(userId, path ?? string.Empty))
-            {
-                AddDavHeaders();
-                return StatusCode(StatusCodes.Status423Locked, "Resource is locked");
-            }
             string? destination = WebDavRequestHeaders.GetDestinationPath(Request.Headers);
             bool overwrite = WebDavRequestHeaders.GetOverwrite(Request.Headers);
 
@@ -397,6 +410,12 @@ namespace Cotton.Server.Controllers
             {
                 return BadRequest("Destination header is required");
             }
+            if (!IsLockSatisfied(userId, destination, includeNested: true))
+            {
+                AddDavHeaders();
+                return StatusCode(StatusCodes.Status423Locked, "Resource is locked");
+            }
+
             WebDavCopyRequest command = new WebDavCopyRequest(userId, path ?? string.Empty, destination, overwrite);
             WebDavCopyResult result = await _mediator.Send(command, HttpContext.RequestAborted);
             AddDavHeaders();
@@ -434,12 +453,13 @@ namespace Cotton.Server.Controllers
                 methods.Where(m => !excludeSet.Contains(m)));
         }
 
-        private bool IsLockSatisfied(Guid userId, string path)
+        private bool IsLockSatisfied(Guid userId, string path, bool includeNested = false)
         {
             return _locks.IsSatisfied(
                 userId,
                 path,
-                WebDavRequestHeaders.GetLockToken(Request.Headers));
+                WebDavRequestHeaders.GetLockTokens(Request.Headers),
+                includeNested);
         }
     }
 }
