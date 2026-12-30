@@ -10,8 +10,10 @@ namespace Cotton.Sdk.Internal
 {
     internal class CottonTokenRefreshManager(
         ICottonTokenStore tokenStore,
-        Func<string, CancellationToken, Task<TokenPairDto>> refreshToken,
+        Func<string, bool, CancellationToken, Task<TokenPairDto>> refreshToken,
+        Func<string, CancellationToken, Task> confirmRefreshToken,
         Func<string?, CancellationToken, Task> revokeToken,
+        bool twoStepRefresh,
         ILogger logger)
     {
         private readonly CottonTokenRefreshCoordinator _coordinator = CottonTokenRefreshCoordinator.Get(tokenStore);
@@ -136,7 +138,7 @@ namespace Cotton.Sdk.Internal
             TokenPairDto refreshed;
             try
             {
-                refreshed = await refreshToken(currentRefreshToken, cancellationToken).ConfigureAwait(false);
+                refreshed = await refreshToken(currentRefreshToken, twoStepRefresh, cancellationToken).ConfigureAwait(false);
                 if (string.IsNullOrWhiteSpace(refreshed.AccessToken)
                     || string.IsNullOrWhiteSpace(refreshed.RefreshToken))
                 {
@@ -153,6 +155,19 @@ namespace Cotton.Sdk.Internal
 
             await tokenStore.SaveAsync(refreshed, CancellationToken.None).ConfigureAwait(false);
             _coordinator.RecordRotation(currentRefreshToken, refreshed.RefreshToken);
+            if (twoStepRefresh)
+            {
+                try
+                {
+                    await confirmRefreshToken(refreshed.RefreshToken, CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception exception)
+                {
+                    logger.LogWarning(exception,
+                        "Refresh token confirmation could not be completed; continuing with the refreshed tokens.");
+                }
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
             return refreshed;
         }

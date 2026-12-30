@@ -19,6 +19,11 @@ namespace Cotton.Sdk
         public bool RefreshOnUnauthorized { get; set; } = true;
 
         /// <summary>
+        /// Gets or sets a value indicating whether refresh token rotation uses a separate confirmation request.
+        /// </summary>
+        public bool TwoStepRefresh { get; set; }
+
+        /// <summary>
         /// Gets or sets an optional user agent sent with SDK HTTP requests.
         /// </summary>
         public string? UserAgent { get; set; }

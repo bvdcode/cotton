@@ -22,6 +22,7 @@ namespace Cotton.Sdk.Internal
         private readonly CottonSdkOptions _options;
         private readonly ILogger<CottonHttpTransport> _logger;
         private readonly CottonHttpSender _sender;
+        private readonly CottonTokenRefreshHttpClient _tokenRefreshHttpClient;
         private readonly CottonTokenRefreshManager _tokenRefreshManager;
 
         public CottonHttpTransport(
@@ -35,7 +36,18 @@ namespace Cotton.Sdk.Internal
             _options = options;
             _logger = logger ?? NullLogger<CottonHttpTransport>.Instance;
             _sender = new CottonHttpSender(_httpClient, _logger);
-            _tokenRefreshManager = new CottonTokenRefreshManager(tokenStore, SendRefreshRequestAsync, SendLogoutRequestAsync, _logger);
+            _tokenRefreshHttpClient = new CottonTokenRefreshHttpClient(
+                _httpClient,
+                _options,
+                _sender,
+                ApplyDefaultHeaders);
+            _tokenRefreshManager = new CottonTokenRefreshManager(
+                tokenStore,
+                _tokenRefreshHttpClient.SendRefreshAsync,
+                _tokenRefreshHttpClient.SendConfirmAsync,
+                SendLogoutRequestAsync,
+                options.TwoStepRefresh,
+                _logger);
             if (_httpClient.BaseAddress is null)
             {
                 _httpClient.BaseAddress = options.BaseAddress;
@@ -349,29 +361,6 @@ namespace Cotton.Sdk.Internal
                 ? Routes.V1.Auth + "/logout"
                 : Routes.V1.Auth + "/logout?refreshToken=" + Uri.EscapeDataString(refreshToken);
             return SendNoContentAsync(HttpMethod.Post, path, authorize: false, cancellationToken: cancellationToken);
-        }
-
-        private async Task<TokenPairDto> SendRefreshRequestAsync(
-            string refreshToken,
-            CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            using CancellationTokenSource refreshDeadline = new(_httpClient.Timeout);
-            string path = Routes.V1.Auth + "/refresh?refreshToken=" + Uri.EscapeDataString(refreshToken);
-            using HttpRequestMessage request = new(
-                HttpMethod.Post,
-                CottonRouteUri.Create(_options.BaseAddress, path));
-            ApplyDefaultHeaders(request);
-            using HttpResponseMessage response = await _sender.SendAsync(
-                request,
-                HttpMethod.Post,
-                path,
-                refreshDeadline.Token).ConfigureAwait(false);
-            return await ReadRequiredJsonAsync<TokenPairDto>(
-                response,
-                HttpMethod.Post,
-                path,
-                refreshDeadline.Token).ConfigureAwait(false);
         }
 
         private async Task RefreshAndLogRetryAsync(
