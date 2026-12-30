@@ -9,6 +9,7 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
+  Divider,
   IconButton,
   InputAdornment,
   MenuItem,
@@ -27,6 +28,7 @@ import {
 } from "@shared/utils/shareLinkOptions";
 
 import { ShareLinkDialogTitle } from "./ShareLinkDialogTitle";
+import { NodePeopleSection } from "./NodePeopleSection";
 
 interface ShareLinkDialogProps {
   target: ShareLinkTarget;
@@ -40,6 +42,7 @@ export const ShareLinkDialog = ({ target, onClose }: ShareLinkDialogProps) => {
   const linkInputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(true);
   const form = useShareLinkForm(target);
+  const peopleEnabled = target.kind === "folder" && !target.encrypted;
   const closeDialog = () => {
     if (!form.pending) {
       setOpen(false);
@@ -80,9 +83,21 @@ export const ShareLinkDialog = ({ target, onClose }: ShareLinkDialogProps) => {
         },
       }}
     >
-      <ShareLinkDialogTitle id={titleId} name={target.name} />
+      <ShareLinkDialogTitle
+        id={titleId}
+        title={
+          peopleEnabled ? t("common:actions.share") : t("share.options.title")
+        }
+        name={target.name}
+      />
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
+          {peopleEnabled && (
+            <>
+              <NodePeopleSection nodeId={target.id} />
+              <Divider />
+            </>
+          )}
           {target.kind === "folder" && (
             <Stack>
               <FormControlLabel

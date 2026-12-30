@@ -1,16 +1,16 @@
 import { DialogTitle, Stack, Tooltip, Typography } from "@mui/material";
-import { useTranslation } from "react-i18next";
 
 export const ShareLinkDialogTitle = ({
   id,
+  title,
   name,
 }: {
   id: string;
+  title: string;
   name: string;
 }) => {
-  const { t } = useTranslation("files");
   return (
-    <DialogTitle id={id} aria-label={`${t("share.options.title")} · ${name}`}>
+    <DialogTitle id={id} aria-label={`${title} · ${name}`}>
       <Stack
         direction={{ xs: "column", sm: "row" }}
         spacing={{ xs: 0.25, sm: 1 }}
@@ -22,7 +22,7 @@ export const ShareLinkDialogTitle = ({
           noWrap
           sx={{ flexShrink: 0, maxWidth: { xs: "100%", sm: "75%" } }}
         >
-          {t("share.options.title")}
+          {title}
         </Typography>
         <Typography
           component="span"

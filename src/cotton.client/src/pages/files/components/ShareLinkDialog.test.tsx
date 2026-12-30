@@ -8,6 +8,8 @@ import { FileSystemItemCard } from "@pages/files/components/FileSystemItemCard";
 import { createHttpResponse } from "../../../test/httpFixtures";
 import { ShareLinkDialog } from "@shared/ui/ShareLinkDialog";
 
+const addPerson = vi.hoisted(() => vi.fn());
+
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -17,6 +19,16 @@ vi.mock("@shared/api/filesApi", () => ({
 }));
 vi.mock("@shared/api/layoutsApi", () => ({
   layoutsApi: { getNodeShareLink: vi.fn() },
+}));
+vi.mock("@shared/api/queries/nodeSharing", () => ({
+  useNodeSharesQuery: () => ({
+    isPending: false,
+    isError: false,
+    isSuccess: true,
+    data: [],
+  }),
+  useAddNodeShareMutation: () => ({ isPending: false, mutate: addPerson }),
+  useRemoveNodeShareMutation: () => ({ isPending: false, mutate: vi.fn() }),
 }));
 
 const target = { kind: "file", id: "file-1", name: "Photo.jpg" } as const;
@@ -41,6 +53,7 @@ beforeEach(() => {
     },
   );
   vi.clearAllMocks();
+  addPerson.mockClear();
   useUserPreferencesStore
     .getState()
     .hydrateFromRemote({ shareLinkExpireAfterMinutes: "1440" });
@@ -49,6 +62,44 @@ beforeEach(() => {
 });
 
 describe("ShareLinkDialog", () => {
+  it("keeps People out of file targets and encrypted folders", () => {
+    const { rerender } = render(
+      <ShareLinkDialog target={target} onClose={vi.fn()} />,
+    );
+    expect(
+      screen.queryByRole("textbox", { name: "share.people.username" }),
+    ).not.toBeInTheDocument();
+    rerender(
+      <ShareLinkDialog
+        target={{
+          kind: "folder",
+          id: "folder-1",
+          name: "Encrypted",
+          encrypted: true,
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(
+      screen.queryByRole("textbox", { name: "share.people.username" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("adds a person with Enter without creating a link", () => {
+    render(
+      <ShareLinkDialog
+        target={{ kind: "folder", id: "folder-1", name: "Shared" }}
+        onClose={vi.fn()}
+      />,
+    );
+    const username = screen.getByRole("textbox", {
+      name: "share.people.username",
+    });
+    fireEvent.change(username, { target: { value: "  alice  " } });
+    fireEvent.keyDown(username, { key: "Enter" });
+    expect(addPerson).toHaveBeenCalledWith("alice", expect.anything());
+    expect(layoutsApi.getNodeShareLink).not.toHaveBeenCalled();
+  });
   it.each([
     [7, "weeks", 1],
     [30, "months", 1],
