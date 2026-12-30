@@ -2,15 +2,32 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Server.Handlers.Nodes;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
 using Cotton.Topology;
+using EasyExtensions.Mediator;
+using EasyExtensions.Mediator.Contracts;
 using EasyExtensions.AspNetCore.Exceptions;
 
 namespace Cotton.Server.IntegrationTests
 {
     public class ChildFolderStatsTests : IntegrationTestBase
     {
+        private ServiceProvider _services = null!;
+
         [OneTimeSetUp]
-        public Task CreateDatabase() => RecreateDatabaseAsync();
+        public async Task CreateDatabase()
+        {
+            await RecreateDatabaseAsync();
+            ServiceCollection services = new();
+            services.AddMediator();
+            services.AddSingleton(DbContext);
+            services.AddTransient<IRequestHandler<ResolveNodeAccessQuery, NodeAccess?>, ResolveNodeAccessQueryHandler>();
+            _services = services.BuildServiceProvider();
+        }
+
+        [OneTimeTearDown]
+        public async Task DisposeServices() => await _services.DisposeAsync();
 
         [Test]
         public async Task CountsEachVisibleFileAndAllDescendantsInOneResult()
@@ -43,7 +60,7 @@ namespace Cotton.Server.IntegrationTests
                 Assert.That(result[empty.Id].SizeBytes, Is.Zero);
                 Assert.That(result[empty.Id].Files, Is.Zero);
             });
-            GetFolderStatsQueryHandler original = new(DbContext);
+            GetFolderStatsQueryHandler original = new(DbContext, Mediator);
             foreach (Guid id in result.Keys)
             {
                 FolderStatsDto expected = (await original.Handle(new(root.OwnerId, id, true), CancellationToken.None))!;
@@ -67,11 +84,32 @@ namespace Cotton.Server.IntegrationTests
             foreach (int depth in new[] { 0, 1 })
             {
                 Dictionary<Guid, FolderStatsDto> result = await Handler().Handle(new(root.OwnerId, root.Id, root.Type, depth), CancellationToken.None);
-                GetChildrenQueryHandler listing = new(new StorageLayoutService(DbContext), DbContext);
+                GetChildrenQueryHandler listing = new(new StorageLayoutService(DbContext), DbContext, Mediator);
                 var page = await listing.Handle(new(root.OwnerId, root.Id, root.Type, 1, 25000, depth), CancellationToken.None);
                 Assert.That(result.Keys, Is.EquivalentTo(page.Payload.Nodes.Select(node => node.Id)));
                 Assert.That(result.Values.Sum(stats => stats.SizeBytes), Is.EqualTo(42));
             }
+        }
+
+        [Test]
+        public async Task OwnerCanReadTrashedFolderStats()
+        {
+            Node root = CreateRoot(NodeType.Trash);
+            Node child = CreateChild(root, "child");
+            CreateFile(child, 42);
+            await DbContext.SaveChangesAsync();
+
+            GetFolderStatsQueryHandler handler = new(DbContext, Mediator);
+            FolderStatsDto? result = await handler.Handle(
+                new GetFolderStatsQuery(root.OwnerId, root.Id, true),
+                CancellationToken.None);
+
+            Assert.That(result, Is.EqualTo(new FolderStatsDto
+            {
+                Folders = 1,
+                Files = 1,
+                SizeBytes = 42,
+            }).UsingPropertiesComparer());
         }
 
         [Test]
@@ -108,7 +146,7 @@ namespace Cotton.Server.IntegrationTests
             root.Metadata = new Dictionary<string, string> { ["color"] = "blue" };
             await DbContext.SaveChangesAsync();
             await DbContext.Entry(root).ReloadAsync();
-            GetChildrenQueryHandler listing = new(new StorageLayoutService(DbContext), DbContext);
+            GetChildrenQueryHandler listing = new(new StorageLayoutService(DbContext), DbContext, Mediator);
             var empty = await listing.Handle(new(root.OwnerId, root.Id, type, 1, 100, depth), CancellationToken.None);
             Assert.Multiple(() =>
             {
@@ -154,7 +192,10 @@ namespace Cotton.Server.IntegrationTests
             await Assert.CatchAsync<OperationCanceledException>(() => Handler().Handle(new(root.OwnerId, root.Id, root.Type), cancellation.Token));
         }
 
-        private GetChildFolderStatsQueryHandler Handler() => new(DbContext, new StorageLayoutService(DbContext));
+        private IMediator Mediator => _services.GetRequiredService<IMediator>();
+
+        private GetChildFolderStatsQueryHandler Handler() =>
+            new(DbContext, new StorageLayoutService(DbContext), Mediator);
 
         private Node CreateRoot(NodeType type = NodeType.Default)
         {

@@ -6,6 +6,7 @@ using Cotton.Nodes;
 using Cotton.Database;
 using Cotton.Database.Models;
 using Cotton.Database.Models.Enums;
+using Cotton.Server.Handlers.Sharing;
 using Cotton.Server.Models;
 using Cotton.Server.Models.Dto;
 using Cotton.Server.Models.Requests;
@@ -44,22 +45,30 @@ namespace Cotton.Server.Handlers.Nodes
 
     public class GetChildrenQueryHandler(
         ILayoutService _layouts,
-        CottonDbContext _dbContext)
+        CottonDbContext _dbContext,
+        IMediator _mediator)
             : IRequestHandler<GetChildrenQuery, PagedResult<NodeContentDto>>
     {
+        private const string FolderNotFoundMessage = "Folder not found in the requested layout.";
+
         public async Task<PagedResult<NodeContentDto>> Handle(GetChildrenQuery request, CancellationToken ct)
         {
             int skip = ListingRequestLimits.GetSkip(request.Page, request.PageSize);
             ListingRequestLimits.ValidateDepth(request.Depth);
-            Layout layout = await _layouts.GetOrCreateLatestUserLayoutAsync(request.UserId, ct);
+            NodeAccess access = await _mediator.Send(
+                new ResolveNodeAccessQuery(request.UserId, request.NodeId),
+                ct)
+                ?? throw new EntityNotFoundException(nameof(Node), FolderNotFoundMessage);
+
+            Layout layout = await _layouts.GetOrCreateLatestUserLayoutAsync(access.OwnerId, ct);
             Node parentNode = await _dbContext.Nodes
                 .AsNoTracking()
-                .AccessibleTo(request.UserId)
+                .AccessibleTo(access.OwnerId)
                 .Where(x => x.Id == request.NodeId
                     && x.LayoutId == layout.Id
                     && x.Type == request.NodeType)
                 .SingleOrDefaultAsync(cancellationToken: ct)
-                    ?? throw new EntityNotFoundException(nameof(Node), "Folder not found in the requested layout.");
+                    ?? throw new EntityNotFoundException(nameof(Node), FolderNotFoundMessage);
             NodeDirectory directory = new(_dbContext, parentNode);
             List<Guid> currentParentIds = await DirectoryListing.ResolveParentIdsAsync(
                 directory, parentNode.Id, request.Depth, ct);
@@ -82,7 +91,7 @@ namespace Cotton.Server.Handlers.Nodes
 
             if (request.NodeType == NodeType.Trash)
             {
-                nodesBaseQuery = DirectoryListing.HideVersionOnlyTrashWrappers(nodesBaseQuery, _dbContext, request.UserId);
+                nodesBaseQuery = DirectoryListing.HideVersionOnlyTrashWrappers(nodesBaseQuery, _dbContext, access.OwnerId);
                 filesBaseQuery = filesBaseQuery
                     .Where(x => x.OriginalNodeFileId == Guid.Empty || x.Id == x.OriginalNodeFileId);
 

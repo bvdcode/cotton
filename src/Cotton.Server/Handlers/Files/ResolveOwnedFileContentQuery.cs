@@ -5,6 +5,8 @@ using Cotton.Database;
 using Cotton.Topology;
 using Cotton.Database.Models;
 using Cotton.Database.Models.Enums;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
 using Cotton.Server.Services;
 using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions.AspNetCore.Exceptions;
@@ -22,14 +24,23 @@ namespace Cotton.Server.Handlers.Files
 
     public class ResolveOwnedFileContentQueryHandler(
         CottonDbContext _dbContext,
-        FileGraphIntegrityVerifier _fileGraphIntegrity)
+        FileGraphIntegrityVerifier _fileGraphIntegrity,
+        IMediator _mediator)
         : IRequestHandler<ResolveOwnedFileContentQuery, ResolvedOwnedFileContent?>
     {
         public async Task<ResolvedOwnedFileContent?> Handle(
             ResolveOwnedFileContentQuery request,
             CancellationToken ct)
         {
-            IQueryable<NodeFile> files = _dbContext.NodeFiles.AccessibleTo(request.UserId)
+            NodeAccess? access = await _mediator.Send(
+                new ResolveNodeFileAccessQuery(request.UserId, request.NodeFileId),
+                ct);
+            if (access is null)
+            {
+                return null;
+            }
+
+            IQueryable<NodeFile> files = _dbContext.NodeFiles.AccessibleTo(access.OwnerId)
                 .Include(x => x.Node)
                 .Include(x => x.FileManifest);
             if (request.ChunkNumber is null)

@@ -5,6 +5,8 @@ using Cotton.Database;
 using Cotton.Topology;
 using Cotton.Database.Models;
 using Cotton.Nodes;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
 using Mapster;
@@ -16,14 +18,24 @@ namespace Cotton.Server.Handlers.Nodes
         Guid UserId,
         Guid NodeId) : IRequest<NodeDto?>;
 
-    public class GetOwnedNodeQueryHandler(CottonDbContext _dbContext)
+    public class GetOwnedNodeQueryHandler(
+        CottonDbContext _dbContext,
+        IMediator _mediator)
         : IRequestHandler<GetOwnedNodeQuery, NodeDto?>
     {
         public async Task<NodeDto?> Handle(
             GetOwnedNodeQuery request,
             CancellationToken ct)
         {
-            Node? node = await _dbContext.Nodes.AccessibleTo(request.UserId)
+            NodeAccess? access = await _mediator.Send(
+                new ResolveNodeAccessQuery(request.UserId, request.NodeId),
+                ct);
+            if (access is null)
+            {
+                return null;
+            }
+
+            Node? node = await _dbContext.Nodes.AccessibleTo(access.OwnerId)
                 .AsNoTracking()
                 .SingleOrDefaultAsync(x => x.Id == request.NodeId, ct);
             return node?.Adapt<NodeDto>();

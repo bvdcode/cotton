@@ -4,6 +4,8 @@
 using Cotton.Database;
 using Cotton.Database.Models;
 using Cotton.Nodes;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
 using Cotton.Topology;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
@@ -13,13 +15,23 @@ namespace Cotton.Server.Handlers.Nodes
 {
     public record GetFolderStatsQuery(Guid UserId, Guid NodeId, bool Recursive) : IRequest<FolderStatsDto?>;
 
-    public class GetFolderStatsQueryHandler(CottonDbContext _dbContext)
+    public class GetFolderStatsQueryHandler(
+        CottonDbContext _dbContext,
+        IMediator _mediator)
         : IRequestHandler<GetFolderStatsQuery, FolderStatsDto?>
     {
         public async Task<FolderStatsDto?> Handle(GetFolderStatsQuery request, CancellationToken ct)
         {
+            NodeAccess? access = await _mediator.Send(
+                new ResolveNodeAccessQuery(request.UserId, request.NodeId),
+                ct);
+            if (access is null)
+            {
+                return null;
+            }
+
             Node? parent = await _dbContext.Nodes.AsNoTracking()
-                .AccessibleTo(request.UserId)
+                .AccessibleTo(access.OwnerId)
                 .SingleOrDefaultAsync(node => node.Id == request.NodeId, ct);
             if (parent is null)
             {

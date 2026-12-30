@@ -3,6 +3,7 @@
 
 using Cotton.Database;
 using Cotton.Database.Models.Enums;
+using Cotton.Server.Handlers.Sharing;
 using Cotton.Server.Models;
 using Cotton.Server.Services;
 using EasyExtensions.Mediator;
@@ -16,15 +17,24 @@ namespace Cotton.Server.Handlers.Files
 
     public class CreateFileDownloadTokenRequestHandler(
         CottonDbContext database,
-        FileDownloadTokenService tokens)
+        FileDownloadTokenService tokens,
+        IMediator mediator)
         : IRequestHandler<CreateFileDownloadTokenRequest, string?>
     {
         public async Task<string?> Handle(CreateFileDownloadTokenRequest request, CancellationToken ct)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(request.ExpireAfterMinutes);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(request.ExpireAfterMinutes, ShareLinkExpiration.MaximumMinutes);
+            NodeAccess? access = await mediator.Send(
+                new ResolveNodeFileAccessQuery(request.UserId, request.NodeFileId),
+                ct);
+            if (access is null)
+            {
+                return null;
+            }
+
             bool exists = await database.NodeFiles.AnyAsync(file => file.Id == request.NodeFileId
-                && file.OwnerId == request.UserId && file.Node.Type == NodeType.Default, ct);
+                && file.OwnerId == access.OwnerId && file.Node.Type == NodeType.Default, ct);
             if (!exists)
             {
                 return null;

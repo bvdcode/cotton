@@ -5,6 +5,8 @@ using Cotton.Database;
 using Cotton.Database.Models;
 using Cotton.Database.Models.Enums;
 using Cotton.Nodes;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
 using Cotton.Server.Services;
 using Cotton.Topology;
 using Cotton.Topology.Abstractions;
@@ -18,23 +20,33 @@ namespace Cotton.Server.Handlers.Nodes
     public record GetChildFolderStatsQuery(Guid UserId, Guid NodeId, NodeType NodeType, int Depth = 0)
         : IRequest<Dictionary<Guid, FolderStatsDto>>;
 
-    public class GetChildFolderStatsQueryHandler(CottonDbContext database, ILayoutService layouts)
+    public class GetChildFolderStatsQueryHandler(
+        CottonDbContext database,
+        ILayoutService layouts,
+        IMediator mediator)
         : IRequestHandler<GetChildFolderStatsQuery, Dictionary<Guid, FolderStatsDto>>
     {
+        private const string FolderNotFoundMessage = "Folder not found in the requested layout.";
+
         public async Task<Dictionary<Guid, FolderStatsDto>> Handle(GetChildFolderStatsQuery request, CancellationToken ct)
         {
             ListingRequestLimits.ValidateDepth(request.Depth);
-            Layout layout = await layouts.GetOrCreateLatestUserLayoutAsync(request.UserId, ct);
-            Node parent = await database.Nodes.AsNoTracking().AccessibleTo(request.UserId)
+            NodeAccess access = await mediator.Send(
+                new ResolveNodeAccessQuery(request.UserId, request.NodeId),
+                ct)
+                ?? throw new EntityNotFoundException(nameof(Node), FolderNotFoundMessage);
+
+            Layout layout = await layouts.GetOrCreateLatestUserLayoutAsync(access.OwnerId, ct);
+            Node parent = await database.Nodes.AsNoTracking().AccessibleTo(access.OwnerId)
                 .SingleOrDefaultAsync(node => node.Id == request.NodeId
                     && node.LayoutId == layout.Id && node.Type == request.NodeType, ct)
-                ?? throw new EntityNotFoundException(nameof(Node), "Folder not found in the requested layout.");
+                ?? throw new EntityNotFoundException(nameof(Node), FolderNotFoundMessage);
             NodeDirectory directory = new(database, parent);
             List<Guid> parents = await DirectoryListing.ResolveParentIdsAsync(directory, parent.Id, request.Depth, ct);
             IQueryable<Node> children = directory.GetNodes(parents).AsNoTracking();
             if (request.NodeType == NodeType.Trash)
             {
-                children = DirectoryListing.HideVersionOnlyTrashWrappers(children, database, request.UserId);
+                children = DirectoryListing.HideVersionOnlyTrashWrappers(children, database, access.OwnerId);
             }
             List<Guid> folderIds = await children.Select(node => node.Id).ToListAsync(ct);
             Dictionary<Guid, FolderStatsDto> totals = folderIds.ToDictionary(id => id, _ => new FolderStatsDto());

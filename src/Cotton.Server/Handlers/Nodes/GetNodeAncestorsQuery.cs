@@ -5,6 +5,8 @@ using Cotton.Database;
 using Cotton.Database.Models;
 using Cotton.Database.Models.Enums;
 using Cotton.Nodes;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
 using Cotton.Topology;
 using Cotton.Topology.Abstractions;
 using EasyExtensions.Mediator;
@@ -22,19 +24,28 @@ namespace Cotton.Server.Handlers.Nodes
     public class GetNodeAncestorsQueryHandler(
         CottonDbContext _dbContext,
         ILayoutService _layouts,
-        ILogger<GetNodeAncestorsQueryHandler> _logger)
+        ILogger<GetNodeAncestorsQueryHandler> _logger,
+        IMediator _mediator)
         : IRequestHandler<GetNodeAncestorsQuery, GetNodeAncestorsResult>
     {
         public async Task<GetNodeAncestorsResult> Handle(
             GetNodeAncestorsQuery request,
             CancellationToken ct)
         {
+            NodeAccess? access = await _mediator.Send(
+                new ResolveNodeAccessQuery(request.UserId, request.NodeId),
+                ct);
+            if (access is null)
+            {
+                return new GetNodeAncestorsResult(GetNodeAncestorsStatus.NodeNotFound);
+            }
+
             Layout layout = await _layouts.GetOrCreateLatestUserLayoutAsync(
-                request.UserId,
+                access.OwnerId,
                 ct);
             IQueryable<Node> nodes = _dbContext.Nodes
                 .AsNoTracking()
-                .AccessibleTo(request.UserId)
+                .AccessibleTo(access.OwnerId)
                 .Where(x => x.LayoutId == layout.Id
                     && x.Type == request.NodeType);
 
