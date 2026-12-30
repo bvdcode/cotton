@@ -26,7 +26,8 @@ namespace Cotton.Server.Handlers.Files
         public async Task<DuplicatedFile> Handle(DuplicateFileRequest request, CancellationToken ct)
         {
             NodeFile source = request.Source;
-            long addedBytes = await _quota.EnsureCanAddFileReferenceAsync(source.OwnerId, source.FileManifestId, ct);
+            long addedBytes = await _quota.EnsureCanAddFileReferenceAsync(
+                request.Parent.OwnerId, source.FileManifestId, ct);
             NodeFile copy = source.CopyTo(request.Parent, request.Name);
             copy.Metadata = NodeMetadataPatch.Apply(copy.Metadata, request.Metadata);
             copy.FileManifest = source.FileManifest;

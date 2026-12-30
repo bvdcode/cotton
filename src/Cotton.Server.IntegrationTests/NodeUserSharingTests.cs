@@ -489,6 +489,8 @@ namespace Cotton.Server.IntegrationTests
                 new("GET", "api/v1/layouts/nodes/{nodeId:guid}/stats"),
                 new("GET", "api/v1/files/{nodeFileId:guid}/content"),
                 new("POST", "api/v1/files/{nodeFileId:guid}/download-token"),
+                new("POST", "api/v1/files/{nodeFileId:guid}/copy"),
+                new("POST", "api/v1/layouts/nodes/{nodeId:guid}/copy"),
             ];
             string[] sharedPaths =
             [

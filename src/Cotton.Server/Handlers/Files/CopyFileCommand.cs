@@ -9,6 +9,9 @@ using Cotton.Server.Abstractions;
 using Cotton.Server.Handlers.Nodes;
 using Cotton.Files;
 using Cotton.Server.Services;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
+using Cotton.Topology.Abstractions;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
@@ -26,27 +29,40 @@ namespace Cotton.Server.Handlers.Files
         CottonDbContext _dbContext,
         IMediator _mediator,
         ILayoutMutationGate _layoutGate,
+        ILayoutService _layouts,
         UserStorageQuotaService _quota,
         IEventNotificationService _events,
         ILogger<CopyFileCommandHandler> _logger) : IRequestHandler<CopyFileCommand, NodeFileManifestDto>
     {
         public async Task<NodeFileManifestDto> Handle(CopyFileCommand request, CancellationToken ct)
         {
-            Guid layoutId = await _dbContext.NodeFiles.AsNoTracking()
-                .Where(x => x.Id == request.FileId && x.OwnerId == request.UserId && x.Node.Type == NodeType.Default)
+            NodeAccess sourceAccess = await _mediator.Send(
+                new ResolveNodeFileAccessQuery(request.UserId, request.FileId), ct)
+                ?? throw new EntityNotFoundException<NodeFile>("Source file not found.");
+            Guid sourceLayoutId = await _dbContext.NodeFiles.AsNoTracking()
+                .Where(x => x.Id == request.FileId && x.OwnerId == sourceAccess.OwnerId && x.Node.Type == NodeType.Default)
                 .Select(x => (Guid?)x.Node.LayoutId).SingleOrDefaultAsync(ct)
                 ?? throw new EntityNotFoundException<NodeFile>("Source file not found.");
-            await using IAsyncDisposable gate = await _layoutGate.EnterAsync(layoutId, ct);
+            Guid destinationLayoutId = sourceAccess.OwnerId == request.UserId
+                ? sourceLayoutId
+                : (await _layouts.GetOrCreateLatestUserLayoutAsync(request.UserId, ct)).Id;
+            Guid[] layoutIds = [sourceLayoutId, destinationLayoutId];
+            Array.Sort(layoutIds);
+            await using IAsyncDisposable firstLayoutGate = await _layoutGate.EnterAsync(layoutIds[0], ct);
+            await using IAsyncDisposable secondLayoutGate = await _layoutGate.EnterAsync(layoutIds[1], ct);
             NodeFile copy;
             await using (IAsyncDisposable quotaGate = await _quota.EnterMutationAsync(request.UserId, ct))
             await using (IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(ct))
             {
+                sourceAccess = await _mediator.Send(
+                    new ResolveNodeFileAccessQuery(request.UserId, request.FileId), ct)
+                    ?? throw new EntityNotFoundException<NodeFile>("Source file not found.");
                 NodeFile source = await _dbContext.NodeFiles.Include(x => x.FileManifest)
-                    .SingleOrDefaultAsync(x => x.Id == request.FileId && x.OwnerId == request.UserId
-                        && x.Node.Type == NodeType.Default && x.Node.LayoutId == layoutId, ct)
+                    .SingleOrDefaultAsync(x => x.Id == request.FileId && x.OwnerId == sourceAccess.OwnerId
+                        && x.Node.Type == NodeType.Default && x.Node.LayoutId == sourceLayoutId, ct)
                     ?? throw new EntityNotFoundException<NodeFile>("Source file not found.");
                 Node parent = await _mediator.Send(new PrepareCopyDestinationRequest(
-                    request.UserId, layoutId, request.ParentId, request.Name ?? source.Name,
+                    request.UserId, destinationLayoutId, request.ParentId, request.Name ?? source.Name,
                     request.Overwrite, source.Id), ct);
                 (copy, long addedBytes) = await _mediator.Send(new DuplicateFileRequest(
                     source, parent, request.Name ?? source.Name, request.Metadata), ct);

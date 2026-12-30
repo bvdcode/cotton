@@ -8,6 +8,9 @@ using Cotton.Models.Enums;
 using Cotton.Server.Abstractions;
 using Cotton.Nodes;
 using Cotton.Server.Services;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
+using Cotton.Topology.Abstractions;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
@@ -24,21 +27,34 @@ namespace Cotton.Server.Handlers.Nodes
         CottonDbContext _dbContext,
         IMediator _mediator,
         ILayoutMutationGate _layoutGate,
+        ILayoutService _layouts,
         UserStorageQuotaService _quota,
         IEventNotificationService _events,
         ILogger<CopyNodeCommandHandler> _logger) : IRequestHandler<CopyNodeCommand, NodeDto>
     {
         public async Task<NodeDto> Handle(CopyNodeCommand request, CancellationToken ct)
         {
-            Node source = await LoadSourceAsync(request, ct);
-            await using IAsyncDisposable gate = await _layoutGate.EnterAsync(source.LayoutId, ct);
+            NodeAccess sourceAccess = await _mediator.Send(
+                new ResolveNodeAccessQuery(request.UserId, request.NodeId), ct)
+                ?? throw new EntityNotFoundException<Node>("Source folder not found.");
+            Node sourceSnapshot = await LoadSourceAsync(request, sourceAccess.OwnerId, ct);
+            Guid destinationLayoutId = sourceAccess.OwnerId == request.UserId
+                ? sourceSnapshot.LayoutId
+                : (await _layouts.GetOrCreateLatestUserLayoutAsync(request.UserId, ct)).Id;
+            Guid[] layoutIds = [sourceSnapshot.LayoutId, destinationLayoutId];
+            Array.Sort(layoutIds);
+            await using IAsyncDisposable firstLayoutGate = await _layoutGate.EnterAsync(layoutIds[0], ct);
+            await using IAsyncDisposable secondLayoutGate = await _layoutGate.EnterAsync(layoutIds[1], ct);
             Node copy;
             await using (IAsyncDisposable quotaGate = await _quota.EnterMutationAsync(request.UserId, ct))
             await using (IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(ct))
             {
-                source = await LoadSourceAsync(request, ct);
+                sourceAccess = await _mediator.Send(
+                    new ResolveNodeAccessQuery(request.UserId, request.NodeId), ct)
+                    ?? throw new EntityNotFoundException<Node>("Source folder not found.");
+                Node source = await LoadSourceAsync(request, sourceAccess.OwnerId, ct);
                 Node parent = await _mediator.Send(new PrepareCopyDestinationRequest(
-                    request.UserId, source.LayoutId, request.ParentId, request.Name ?? source.Name), ct);
+                    request.UserId, destinationLayoutId, request.ParentId, request.Name ?? source.Name), ct);
                 (copy, long addedBytes) = await _mediator.Send(new DuplicateFolderRequest(
                     source, parent, request.Name ?? source.Name, request.Metadata), ct);
                 await transaction.CommitAsync(ct);
@@ -55,10 +71,10 @@ namespace Cotton.Server.Handlers.Nodes
             return copy.Adapt<NodeDto>();
         }
 
-        private async Task<Node> LoadSourceAsync(CopyNodeCommand request, CancellationToken ct)
+        private async Task<Node> LoadSourceAsync(CopyNodeCommand request, Guid ownerId, CancellationToken ct)
         {
             return await _dbContext.Nodes.AsNoTracking().SingleOrDefaultAsync(
-                x => x.Id == request.NodeId && x.OwnerId == request.UserId
+                x => x.Id == request.NodeId && x.OwnerId == ownerId
                     && x.Type == NodeType.Default && x.ParentId != null, ct)
                 ?? throw new EntityNotFoundException<Node>("Source folder not found.");
         }

@@ -76,7 +76,7 @@ namespace Cotton.Server.Handlers.Nodes
                     break;
                 }
                 long batchBytes = files.Sum(x => x.FileManifest.SizeBytes);
-                await _quota.ReserveFileReferencesAsync(source.OwnerId, batchBytes, ct);
+                await _quota.ReserveFileReferencesAsync(target.OwnerId, batchBytes, ct);
                 addedBytes = checked(addedBytes + batchBytes);
                 foreach (NodeFile file in files)
                 {
