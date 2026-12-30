@@ -18,7 +18,7 @@ partial class CottonDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210230105_AddUserRecoveryCodes";
+    public override string LastMigrationId => "20261227075856_AddNodeUserShares";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -853,6 +853,52 @@ partial class CottonDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Token");
 
                 b.ToTable("node_share_tokens");
+            });
+
+        modelBuilder.Entity("Cotton.Database.Models.NodeUserShare", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<byte[]>("IntegrityMac")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bytea")
+                    .HasColumnName("integrity_mac");
+
+                b.Property<int?>("IntegrityVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("integrity_version");
+
+                b.Property<Guid>("NodeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("node_id");
+
+                b.Property<int>("Permission")
+                    .HasColumnType("integer")
+                    .HasColumnName("permission");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("NodeId", "UserId")
+                    .IsUnique();
+
+                b.ToTable("node_user_shares");
             });
 
         modelBuilder.Entity("Cotton.Database.Models.Notification", b =>
@@ -1812,6 +1858,25 @@ partial class CottonDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("CreatedByUser");
 
                 b.Navigation("Node");
+            });
+
+        modelBuilder.Entity("Cotton.Database.Models.NodeUserShare", b =>
+            {
+                b.HasOne("Cotton.Database.Models.Node", "Node")
+                    .WithMany()
+                    .HasForeignKey("NodeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Cotton.Database.Models.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Node");
+
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("Cotton.Database.Models.Notification", b =>

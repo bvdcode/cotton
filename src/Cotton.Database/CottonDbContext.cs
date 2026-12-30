@@ -55,6 +55,8 @@ namespace Cotton.Database
 
         public DbSet<NodeShareToken> NodeShareTokens => Set<NodeShareToken>();
 
+        public DbSet<NodeUserShare> NodeUserShares => Set<NodeUserShare>();
+
         /// <summary>
         /// Chunk ownership rows used for proof-of-ownership checks.
         /// </summary>

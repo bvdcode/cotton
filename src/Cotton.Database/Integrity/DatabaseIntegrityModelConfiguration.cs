@@ -22,6 +22,7 @@ namespace Cotton.Database.Integrity
             typeof(ExtendedRefreshToken),
             typeof(DownloadToken),
             typeof(NodeShareToken),
+            typeof(NodeUserShare),
             typeof(Node),
             typeof(NodeFile),
             typeof(FileManifest),
