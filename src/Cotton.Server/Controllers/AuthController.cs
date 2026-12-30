@@ -80,9 +80,18 @@ namespace Cotton.Server.Controllers
         [EnableRateLimiting(AuthRateLimitPolicies.Refresh)]
         [HttpPost("refresh")]
         public Task<ActionResult<AuthSessionResponseDto>> GetRefreshToken(
-            [FromQuery] string? refreshToken = null)
+            [FromQuery] string? refreshToken = null,
+            [FromQuery] bool twoStep = false)
         {
-            return mediator.Send(new RefreshAuthSessionRequest(ResolveRefreshToken(refreshToken)),
+            return mediator.Send(new RefreshAuthSessionRequest(ResolveRefreshToken(refreshToken), twoStep),
+                HttpContext.RequestAborted);
+        }
+
+        [EnableRateLimiting(AuthRateLimitPolicies.Refresh)]
+        [HttpPost("refresh/confirm")]
+        public Task<ActionResult> ConfirmRefreshToken([FromQuery] string? refreshToken = null)
+        {
+            return mediator.Send(new ConfirmRefreshAuthSessionRequest(ResolveRefreshToken(refreshToken)),
                 HttpContext.RequestAborted);
         }
 

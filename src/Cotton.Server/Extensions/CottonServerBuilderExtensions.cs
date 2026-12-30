@@ -139,6 +139,7 @@ namespace Cotton.Server.Extensions
                 .AddScoped<AuthSessionIssuer>()
                 .AddSingleton<UserFactors>()
                 .AddScoped(sp => new OidcDiscoveryService(sp.GetRequiredService<IHttpClientFactory>().CreateClient(OidcDiscoveryService.HttpClientName)))
+                .AddScoped<RefreshTokenAuthenticationService>()
                 .AddScoped<RefreshTokenRevocationService>()
                 .AddScoped<SessionRevocationNotifier>()
                 .AddScoped<IPostgresDumpService, PostgresDumpService>()

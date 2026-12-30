@@ -36,6 +36,23 @@ namespace Cotton.Server.Services
                 cancellationToken);
         }
 
+        public Task<RefreshTokenRevocationResult> RevokeOlderSessionTokensAsync(
+            Guid userId,
+            string sessionId,
+            DateTime createdBefore,
+            DateTime revokedAt,
+            CancellationToken cancellationToken)
+        {
+            return RevokeAsync(
+                _dbContext.RefreshTokens
+                    .Where(x => x.UserId == userId
+                        && x.SessionId == sessionId
+                        && x.RevokedAt == null
+                        && x.CreatedAt < createdBefore),
+                revokedAt,
+                cancellationToken);
+        }
+
         private async Task<RefreshTokenRevocationResult> RevokeAsync(
             IQueryable<ExtendedRefreshToken> query,
             DateTime revokedAt,

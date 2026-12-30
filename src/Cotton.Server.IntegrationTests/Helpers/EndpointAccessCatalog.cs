@@ -29,6 +29,7 @@ namespace Cotton.Server.IntegrationTests.Helpers
             new("POST", "api/v1/auth/recovery-codes/confirm"),
             new("POST", "api/v1/auth/recovery-codes/setup"),
             new("POST", "api/v1/auth/refresh"),
+            new("POST", "api/v1/auth/refresh/confirm"),
             new("POST", "api/v1/auth/reset-password"),
             new("GET", "api/v1/files/{nodeFileId:guid}/download"),
             new("HEAD", "api/v1/files/{nodeFileId:guid}/download"),
