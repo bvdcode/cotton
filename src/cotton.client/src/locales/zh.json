@@ -2642,6 +2642,20 @@
         "token": "提取分享令牌失败。",
         "copy": "复制链接到剪贴板失败。"
       },
+      "people": {
+        "title": "人员",
+        "username": "用户名",
+        "add": "添加人员",
+        "remove": "移除 {{username}}",
+        "removeTitle": "移除访问权限？",
+        "removeConfirm": "{{username}} 将失去对此文件夹的访问权限。",
+        "removeAction": "移除",
+        "loading": "正在加载人员…",
+        "loadError": "无法加载人员。",
+        "addError": "无法添加人员。",
+        "removeError": "无法移除人员。",
+        "unknownUser": "未找到用户."
+      },
       "options": {
         "title": "分享设置",
         "allowUpload": "允许上传文件",
@@ -3764,8 +3778,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "没有有效的共享链接",
-    "loadError": "无法加载共享链接。",
+    "empty": "没有与您共享的文件夹。",
+    "loadError": "无法加载共享文件夹。",
     "revoke": "撤销",
     "revokeTitle": "撤销链接？",
     "revokeConfirm": "指向“{{name}}”的链接将立即失效。",
@@ -3776,7 +3790,22 @@
     "showExpired": "显示已过期链接",
     "hideExpired": "隐藏已过期链接",
     "history": "已过期链接",
-    "emptyHistory": "没有已过期的链接"
+    "emptyHistory": "没有已过期的链接",
+    "tabs": {
+      "sharedWithMe": "与我共享",
+      "links": "链接"
+    },
+    "sharedWithMe": {
+      "empty": "没有与您共享的文件夹。",
+      "loadError": "无法加载共享文件夹。",
+      "leave": "离开",
+      "leaveTitle": "离开文件夹？",
+      "leaveConfirm": "您将失去对“{{name}}”的访问权限。",
+      "leaveError": "无法离开文件夹。",
+      "ownerLine": "所有者：{{owner}}",
+      "sharedAt": "共享于 {{date}}",
+      "leaveFor": "离开文件夹 {{name}}"
+    }
   },
   "routes": {
     "login": "登录",

@@ -1,0 +1,65 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { layoutsApi, type NodeUserShareDto } from "../layoutsApi";
+import { queryKeys } from "./queryKeys";
+import { useAuthStore } from "../../store/authStore";
+
+export const useReceivedNodeSharesQuery = () => {
+  const userId = useAuthStore((state) => state.user?.id ?? "");
+  return useQuery<NodeUserShareDto[]>({
+    queryKey: queryKeys.nodeSharing.received(userId),
+    queryFn: ({ signal }) => layoutsApi.listSharedWithMe(signal),
+    enabled: userId.length > 0,
+  });
+};
+
+export const useNodeSharesQuery = (nodeId: string | null, enabled: boolean) => {
+  const userId = useAuthStore((state) => state.user?.id ?? "");
+  return useQuery<NodeUserShareDto[]>({
+    queryKey: queryKeys.nodeSharing.node(nodeId ?? "", userId),
+    queryFn: ({ signal }) => layoutsApi.listNodeShares(nodeId ?? "", signal),
+    enabled: enabled && nodeId !== null && userId.length > 0,
+  });
+};
+
+export const useAddNodeShareMutation = (nodeId: string) => {
+  const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id ?? "");
+  return useMutation({
+    mutationFn: (username: string) => layoutsApi.addNodeShare(nodeId, username),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.nodeSharing.node(nodeId, userId),
+      });
+    },
+  });
+};
+
+export const useRemoveNodeShareMutation = (nodeId: string) => {
+  const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id ?? "");
+  return useMutation({
+    mutationFn: (userIdToRemove: string) =>
+      layoutsApi.removeNodeShare(nodeId, userIdToRemove),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.nodeSharing.node(nodeId, userId),
+      });
+    },
+  });
+};
+
+export const useLeaveNodeShareMutation = () => {
+  const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id ?? "");
+  return useMutation({
+    mutationFn: (share: NodeUserShareDto) =>
+      layoutsApi.removeNodeShare(share.nodeId, share.userId),
+    onSuccess: async (_, share) => {
+      const key = queryKeys.nodeSharing.received(userId);
+      queryClient.setQueryData<NodeUserShareDto[]>(key, (current) =>
+        current?.filter((item) => item.id !== share.id),
+      );
+      await queryClient.invalidateQueries({ queryKey: key });
+    },
+  });
+};

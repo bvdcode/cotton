@@ -12,6 +12,7 @@ interface FilesPageContentProps {
   header: React.ReactNode;
   layoutType: InterfaceLayoutType;
   unlockDialogOpen: boolean;
+  readOnly?: boolean;
 }
 
 export const FilesPageContent: React.FC<FilesPageContentProps> = ({
@@ -21,24 +22,27 @@ export const FilesPageContent: React.FC<FilesPageContentProps> = ({
   header,
   layoutType,
   unlockDialogOpen,
+  readOnly = false,
 }) => {
   const { t } = useTranslation("files");
 
   return (
     <>
-      <DraggingOverlay
-        open={fileUpload.isDragging}
-        onDragEnter={fileUpload.handleDragEnter}
-        onDragOver={fileUpload.handleDragOver}
-        onDragLeave={fileUpload.handleDragLeave}
-        onDrop={fileUpload.handleDrop}
-        label={t("actions.dropFiles")}
-      />
+      {!readOnly && (
+        <DraggingOverlay
+          open={fileUpload.isDragging}
+          onDragEnter={fileUpload.handleDragEnter}
+          onDragOver={fileUpload.handleDragOver}
+          onDragLeave={fileUpload.handleDragLeave}
+          onDrop={fileUpload.handleDrop}
+          label={t("actions.dropFiles")}
+        />
+      )}
       <Box
-        onDragEnter={fileUpload.handleDragEnter}
-        onDragOver={fileUpload.handleDragOver}
-        onDragLeave={fileUpload.handleDragLeave}
-        onDrop={fileUpload.handleDrop}
+        onDragEnter={readOnly ? undefined : fileUpload.handleDragEnter}
+        onDragOver={readOnly ? undefined : fileUpload.handleDragOver}
+        onDragLeave={readOnly ? undefined : fileUpload.handleDragLeave}
+        onDrop={readOnly ? undefined : fileUpload.handleDrop}
         sx={{
           width: "100%",
           position: "relative",

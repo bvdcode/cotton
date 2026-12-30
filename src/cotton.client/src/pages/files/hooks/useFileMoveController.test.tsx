@@ -109,4 +109,38 @@ describe("useFileMoveController", () => {
     expect(onClipboardSet).toHaveBeenCalledOnce();
     expect(showToast).toHaveBeenCalledWith("move.toasts.cut");
   });
+
+  it("copies but neither cuts, pastes nor accepts drops in a read-only folder", () => {
+    useMoveClipboardStore
+      .getState()
+      .setItems(
+        [{ id: "own-file", kind: "file", sourceParentId: "own" }],
+        "copy",
+      );
+    const { result } = renderHook(() =>
+      useFileMoveController({
+        nodeId: "node-1",
+        tiles: [makeFileTile()],
+        selectedIds: new Set(["file-1"]),
+        selectedCount: 1,
+        goUpParentId: "parent",
+        showToast: vi.fn(),
+        t,
+        readOnly: true,
+      }),
+    );
+    fireEvent.keyDown(window, { key: "x", code: "KeyX", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "v", code: "KeyV", ctrlKey: true });
+    act(() => result.current.handlePasteHere());
+    expect(mocks.cutItems).not.toHaveBeenCalled();
+    expect(mocks.pasteInto).not.toHaveBeenCalled();
+    expect(result.current.moveSupport).toBeUndefined();
+    expect(result.current.goUpDropHandlers).toBeUndefined();
+    expect(result.current.breadcrumbsDropHandlers.canAccept("parent")).toBe(
+      false,
+    );
+
+    fireEvent.keyDown(window, { key: "c", code: "KeyC", ctrlKey: true });
+    expect(mocks.copyItems).toHaveBeenCalledOnce();
+  });
 });

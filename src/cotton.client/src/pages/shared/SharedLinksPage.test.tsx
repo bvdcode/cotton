@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 import { sharedLinksApi, type SharedLink } from "@shared/api/sharedLinksApi";
 import { SharedLinksPage } from "./SharedLinksPage";
@@ -45,7 +46,9 @@ it("keeps a revoked link in history when the browser clock lags behind the serve
 
   render(
     <QueryClientProvider client={queryClient}>
-      <SharedLinksPage />
+      <MemoryRouter>
+        <SharedLinksPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 

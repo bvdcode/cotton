@@ -2636,6 +2636,20 @@
         "token": "Falha ao extrair o token de compartilhamento.",
         "copy": "Falha ao copiar o link para a área de transferência."
       },
+      "people": {
+        "title": "Pessoas",
+        "username": "Nome de usuário",
+        "add": "Adicionar pessoa",
+        "remove": "Remover {{username}}",
+        "removeTitle": "Remover o acesso?",
+        "removeConfirm": "{{username}} perderá o acesso a esta pasta.",
+        "removeAction": "Remover",
+        "loading": "Carregando pessoas…",
+        "loadError": "Não foi possível carregar as pessoas.",
+        "addError": "Não foi possível adicionar a pessoa.",
+        "removeError": "Não foi possível remover a pessoa.",
+        "unknownUser": "Usuário não encontrado."
+      },
       "options": {
         "title": "Definições do link",
         "allowUpload": "Permitir envio de arquivos",
@@ -3758,8 +3772,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "Nenhum link ativo",
-    "loadError": "Não foi possível carregar os links.",
+    "empty": "Não existem pastas partilhadas consigo.",
+    "loadError": "Não foi possível carregar as pastas partilhadas.",
     "revoke": "Revogar",
     "revokeTitle": "Revogar o link?",
     "revokeConfirm": "O link para «{{name}}» expira imediatamente.",
@@ -3770,7 +3784,22 @@
     "showExpired": "Mostrar links expirados",
     "hideExpired": "Ocultar links expirados",
     "history": "Links expirados",
-    "emptyHistory": "Nenhum link expirado"
+    "emptyHistory": "Nenhum link expirado",
+    "tabs": {
+      "sharedWithMe": "Compartilhado comigo",
+      "links": "Links"
+    },
+    "sharedWithMe": {
+      "empty": "Nenhuma pasta foi compartilhada com você.",
+      "loadError": "Não foi possível carregar as pastas compartilhadas.",
+      "leave": "Sair",
+      "leaveTitle": "Sair da pasta?",
+      "leaveConfirm": "Você perderá o acesso a “{{name}}”.",
+      "leaveError": "Não foi possível sair da pasta.",
+      "ownerLine": "Proprietário: {{owner}}",
+      "sharedAt": "Compartilhado em {{date}}",
+      "leaveFor": "Sair da pasta {{name}}"
+    }
   },
   "routes": {
     "login": "Entrar",

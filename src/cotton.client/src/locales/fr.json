@@ -2633,6 +2633,20 @@
         "token": "Échec de l'extraction du jeton de partage.",
         "copy": "Échec de la copie du lien dans le presse-papiers."
       },
+      "people": {
+        "title": "Personnes",
+        "username": "Nom d’utilisateur",
+        "add": "Ajouter une personne",
+        "remove": "Supprimer {{username}}",
+        "removeTitle": "Retirer l’accès ?",
+        "removeConfirm": "{{username}} perdra l’accès à ce dossier.",
+        "removeAction": "Retirer",
+        "loading": "Chargement des personnes…",
+        "loadError": "Impossible de charger les personnes.",
+        "addError": "Impossible d’ajouter la personne.",
+        "removeError": "Impossible de supprimer la personne.",
+        "unknownUser": "Utilisateur introuvable."
+      },
       "options": {
         "title": "Paramètres du lien",
         "allowUpload": "Autoriser l’envoi de fichiers",
@@ -3755,8 +3769,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "Aucun lien de partage actif",
-    "loadError": "Impossible de charger les liens de partage.",
+    "empty": "Aucun dossier ne vous a été partagé.",
+    "loadError": "Impossible de charger les dossiers partagés.",
     "revoke": "Révoquer",
     "revokeTitle": "Révoquer le lien ?",
     "revokeConfirm": "Le lien vers « {{name}} » expirera immédiatement.",
@@ -3767,7 +3781,22 @@
     "showExpired": "Afficher les liens expirés",
     "hideExpired": "Masquer les liens expirés",
     "history": "Liens expirés",
-    "emptyHistory": "Aucun lien expiré"
+    "emptyHistory": "Aucun lien expiré",
+    "tabs": {
+      "sharedWithMe": "Partagé avec moi",
+      "links": "Liens"
+    },
+    "sharedWithMe": {
+      "empty": "Aucun dossier ne vous a été partagé.",
+      "loadError": "Impossible de charger les dossiers partagés.",
+      "leave": "Quitter",
+      "leaveTitle": "Quitter le dossier ?",
+      "leaveConfirm": "Vous perdrez l’accès à « {{name}} ».",
+      "leaveError": "Impossible de quitter le dossier.",
+      "ownerLine": "Propriétaire : {{owner}}",
+      "sharedAt": "Partagé le {{date}}",
+      "leaveFor": "Quitter le dossier {{name}}"
+    }
   },
   "routes": {
     "login": "Connexion",

@@ -2,6 +2,9 @@ import { httpClient } from "./httpClient";
 import { InterfaceLayoutType } from "./types/InterfaceLayoutType";
 import type { NodeFileManifestDto } from "./nodesApi";
 import { applyDisplayMetaToFiles } from "../crypto/displayMeta";
+import { getValidated, parseValidated } from "./httpClient";
+import { z } from "zod";
+import { baseDtoSchema } from "./schemas/node";
 
 export { InterfaceLayoutType };
 
@@ -40,6 +43,18 @@ export interface LayoutSearchResult {
   data: LayoutSearchResultDto;
   totalCount: number;
 }
+
+const nodeUserShareSchema = baseDtoSchema.extend({
+  nodeId: z.string(),
+  userId: z.string(),
+  username: z.string(),
+  permission: z.enum(["Viewer", "Editor"]),
+  nodeName: z.string(),
+  ownerId: z.string(),
+  ownerUsername: z.string(),
+});
+
+export type NodeUserShareDto = z.infer<typeof nodeUserShareSchema>;
 
 const joinResolverPath = (path: string): string => {
   // Backend has two routes:
@@ -166,5 +181,35 @@ export const layoutsApi = {
       nodeIds,
     );
     return response.data;
+  },
+
+  listSharedWithMe: async (signal?: AbortSignal): Promise<NodeUserShareDto[]> =>
+    getValidated("/layouts/shared-with-me", z.array(nodeUserShareSchema), {
+      signal,
+    }),
+
+  listNodeShares: async (
+    nodeId: Guid,
+    signal?: AbortSignal,
+  ): Promise<NodeUserShareDto[]> =>
+    getValidated(
+      `/layouts/nodes/${nodeId}/shares`,
+      z.array(nodeUserShareSchema),
+      {
+        signal,
+      },
+    ),
+
+  addNodeShare: async (
+    nodeId: Guid,
+    username: string,
+  ): Promise<NodeUserShareDto> => {
+    const url = `/layouts/nodes/${nodeId}/shares`;
+    const response = await httpClient.put(url, { username });
+    return parseValidated(url, response.data, nodeUserShareSchema);
+  },
+
+  removeNodeShare: async (nodeId: Guid, userId: Guid): Promise<void> => {
+    await httpClient.delete(`/layouts/nodes/${nodeId}/shares/${userId}`);
   },
 };

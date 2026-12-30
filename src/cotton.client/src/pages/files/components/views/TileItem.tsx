@@ -147,7 +147,7 @@ const buildFileTileActions = (options: {
       tooltip: t("actions.download", { ns: "common" }),
     });
   }
-  if (fileOperations.onVersions) {
+  if (!readOnly && fileOperations.onVersions) {
     actions.push({
       icon: <History />,
       onClick: () => fileOperations.onVersions?.(file.id, file.name),
@@ -169,7 +169,7 @@ const buildFileTileActions = (options: {
       tooltip: t("actions.rename", { ns: "common" }),
     });
   }
-  if (!readOnly && fileOperations.onCopy) {
+  if (fileOperations.onCopy) {
     actions.push({
       icon: <ContentCopy />,
       onClick: () => fileOperations.onCopy?.(file.id),

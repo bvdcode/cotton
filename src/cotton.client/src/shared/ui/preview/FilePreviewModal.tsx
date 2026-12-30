@@ -32,6 +32,7 @@ interface FilePreviewModalProps {
   onClose: () => void;
   onDownload: (fileId: string, fileName: string) => Promise<void>;
   onSaved?: () => void;
+  readOnly?: boolean;
 }
 
 type ModelPreviewControls = ReturnType<typeof useModelPreviewControls>;
@@ -50,6 +51,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
   onClose,
   onDownload,
   onSaved,
+  readOnly = false,
 }) => {
   const isModel = fileType === "model";
   const defaultModelColor = useDefaultModelColor();
@@ -84,6 +86,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
         sourceFile={file}
         modelControls={modelControls}
         onSaved={onSaved}
+        readOnly={readOnly}
         onDownload={onDownload}
       />
       {isModel && (

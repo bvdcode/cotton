@@ -49,6 +49,7 @@ export interface UseFileMoveControllerArgs {
   onClipboardSet?: () => void;
   showToast: (message: string) => void;
   t: TFunction;
+  readOnly?: boolean;
 }
 
 export interface UseFileMoveControllerResult {
@@ -85,6 +86,7 @@ export const useFileMoveController = ({
   onClipboardSet,
   showToast,
   t,
+  readOnly = false,
 }: UseFileMoveControllerArgs): UseFileMoveControllerResult => {
   const conflictDialog = useFileConflictDialog();
   const moveOps = useMoveOperations({
@@ -228,10 +230,10 @@ export const useFileMoveController = ({
   );
 
   const handlePasteHere = useCallback(() => {
-    if (!nodeId) return;
+    if (!nodeId || readOnly) return;
     if (clipboardItems.length === 0) return;
     void moveOps.pasteInto(nodeId);
-  }, [clipboardItems.length, moveOps, nodeId]);
+  }, [clipboardItems.length, moveOps, nodeId, readOnly]);
 
   const handleMoveItems = useCallback(
     (items: ReadonlyArray<MoveClipboardItem>, targetParentId: string): void => {
@@ -259,6 +261,9 @@ export const useFileMoveController = ({
 
       switch (shortcut) {
         case "cut":
+          if (readOnly) {
+            break;
+          }
           if (handleClipboardKeyboardTarget(event.target, "move")) {
             event.preventDefault();
           }
@@ -269,7 +274,7 @@ export const useFileMoveController = ({
           }
           break;
         case "paste":
-          if (clipboardItems.length > 0 && nodeId) {
+          if (!readOnly && clipboardItems.length > 0 && nodeId) {
             event.preventDefault();
             handlePasteHere();
           }
@@ -284,6 +289,7 @@ export const useFileMoveController = ({
     handleClipboardKeyboardTarget,
     handlePasteHere,
     nodeId,
+    readOnly,
   ]);
 
   const [goUpDropActive, setGoUpDropActive] = useState(false);
@@ -297,7 +303,7 @@ export const useFileMoveController = ({
   );
 
   const goUpDropHandlers = useMemo<DropHandlersForGoUp | undefined>(() => {
-    if (!goUpParentId) return undefined;
+    if (!goUpParentId || readOnly) return undefined;
     return {
       onDragOver: (event) => {
         if (!canAcceptDropOn(event, goUpParentId)) return;
@@ -322,18 +328,24 @@ export const useFileMoveController = ({
       },
       active: goUpDropActive,
     };
-  }, [canAcceptDropOn, goUpDropActive, goUpParentId, handleMoveItems]);
+  }, [
+    canAcceptDropOn,
+    goUpDropActive,
+    goUpParentId,
+    handleMoveItems,
+    readOnly,
+  ]);
 
   const breadcrumbsDropHandlers = useMemo<DropHandlersForBreadcrumbs>(
     () => ({
-      canAccept: (targetCrumbId) => targetCrumbId !== nodeId,
+      canAccept: (targetCrumbId) => !readOnly && targetCrumbId !== nodeId,
       onDragOver: (targetCrumbId, event) => {
-        if (!canAcceptDropOn(event, targetCrumbId)) return;
+        if (readOnly || !canAcceptDropOn(event, targetCrumbId)) return;
         event.preventDefault();
         event.dataTransfer.dropEffect = "move";
       },
       onDrop: (targetCrumbId, event) => {
-        if (!isMoveDrag(event.dataTransfer)) return;
+        if (readOnly || !isMoveDrag(event.dataTransfer)) return;
         event.preventDefault();
         event.stopPropagation();
         const payload = readMoveDragPayload(event.dataTransfer);
@@ -341,17 +353,17 @@ export const useFileMoveController = ({
         handleMoveItems(payload.items, targetCrumbId);
       },
     }),
-    [canAcceptDropOn, handleMoveItems, nodeId],
+    [canAcceptDropOn, handleMoveItems, nodeId, readOnly],
   );
 
   const moveSupport = useMemo<MoveSupport | undefined>(() => {
-    if (!nodeId) return undefined;
+    if (!nodeId || readOnly) return undefined;
     return {
       cutItemIds,
       currentParentId: nodeId,
       onMove: handleMoveItems,
     };
-  }, [cutItemIds, handleMoveItems, nodeId]);
+  }, [cutItemIds, handleMoveItems, nodeId, readOnly]);
 
   const handleCutItem = useCallback(
     (id: string) => {

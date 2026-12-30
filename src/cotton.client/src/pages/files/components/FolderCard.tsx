@@ -85,6 +85,13 @@ const buildFolderActions = (options: FolderActionOptions): FolderAction[] => {
     });
   }
   if (options.readOnly) {
+    if (options.onCopy) {
+      actions.push({
+        icon: <ContentCopy />,
+        onClick: options.onCopy,
+        tooltip: options.t("common:actions.copy"),
+      });
+    }
     return actions;
   }
 
@@ -146,6 +153,9 @@ const addShareAction = (
         kind: "folder",
         id: options.folder.id,
         name: options.folder.name,
+        encrypted:
+          options.encryptionPolicyInherited ||
+          options.explicitEncryptionPolicyEnabled,
       },
     });
   }

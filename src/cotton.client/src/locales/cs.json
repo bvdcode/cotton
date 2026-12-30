@@ -2650,6 +2650,20 @@
         "token": "Extrakce tokenu ke sdílení se nezdařila.",
         "copy": "Zkopírování odkazu do schránky se nezdařilo."
       },
+      "people": {
+        "title": "Lidé",
+        "username": "Uživatelské jméno",
+        "add": "Přidat osobu",
+        "remove": "Odebrat {{username}}",
+        "removeTitle": "Odebrat přístup?",
+        "removeConfirm": "{{username}} ztratí přístup k této složce.",
+        "removeAction": "Odebrat",
+        "loading": "Načítání lidí…",
+        "loadError": "Lidi se nepodařilo načíst.",
+        "addError": "Osobu se nepodařilo přidat.",
+        "removeError": "Osobu se nepodařilo odebrat.",
+        "unknownUser": "Uživatel nebyl nalezen."
+      },
       "options": {
         "title": "Nastavení odkazu",
         "allowUpload": "Povolit nahrávání souborů",
@@ -3796,8 +3810,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "Žádné aktivní odkazy",
-    "loadError": "Odkazy se nepodařilo načíst.",
+    "empty": "Žádné složky s vámi nejsou sdílené.",
+    "loadError": "Sdílené složky se nepodařilo načíst.",
     "revoke": "Zneplatnit",
     "revokeTitle": "Zneplatnit odkaz?",
     "revokeConfirm": "Platnost odkazu na „{{name}}“ ihned skončí.",
@@ -3808,7 +3822,22 @@
     "showExpired": "Zobrazit neplatné odkazy",
     "hideExpired": "Skrýt neplatné odkazy",
     "history": "Neplatné odkazy",
-    "emptyHistory": "Žádné neplatné odkazy"
+    "emptyHistory": "Žádné neplatné odkazy",
+    "tabs": {
+      "sharedWithMe": "Sdílené se mnou",
+      "links": "Odkazy"
+    },
+    "sharedWithMe": {
+      "empty": "Žádné složky s vámi nejsou sdílené.",
+      "loadError": "Sdílené složky se nepodařilo načíst.",
+      "leave": "Opustit",
+      "leaveTitle": "Opustit složku?",
+      "leaveConfirm": "Ztratíte přístup ke složce „{{name}}“.",
+      "leaveError": "Složku se nepodařilo opustit.",
+      "ownerLine": "Vlastník: {{owner}}",
+      "sharedAt": "Sdíleno {{date}}",
+      "leaveFor": "Opustit složku {{name}}"
+    }
   },
   "routes": {
     "login": "Přihlášení",

@@ -77,7 +77,7 @@ describe("ShareMediaViewer", () => {
       />,
     );
 
-    await lightboxProps?.onShare("public-photo", "photo.CR3");
+    await lightboxProps?.onShare?.("public-photo", "photo.CR3");
 
     expect(onShareLink).toHaveBeenCalledTimes(1);
   });

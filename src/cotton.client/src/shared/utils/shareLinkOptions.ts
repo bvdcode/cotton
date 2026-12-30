@@ -4,6 +4,7 @@ export interface ShareLinkTarget {
   kind: "file" | "folder";
   id: string;
   name: string;
+  encrypted?: boolean;
 }
 
 export const shareLinkDurationUnits = [

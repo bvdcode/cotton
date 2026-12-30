@@ -21,6 +21,7 @@ interface TextPreviewProps {
   sourceFile?: NodeFileManifestDto | null;
   previewUrl?: string;
   onSaved?: () => void;
+  readOnly?: boolean;
 }
 
 export function TextPreview({
@@ -30,6 +31,7 @@ export function TextPreview({
   sourceFile,
   previewUrl,
   onSaved,
+  readOnly = false,
 }: TextPreviewProps) {
   const [isEditing, setIsEditing] = useState(false);
 
@@ -114,6 +116,7 @@ export function TextPreview({
         saving={saving}
         onSave={handleSaveClick}
         onCancel={handleCancel}
+        editable={!readOnly}
       />
 
       <Box sx={{ flexGrow: 1, overflow: "auto" }}>

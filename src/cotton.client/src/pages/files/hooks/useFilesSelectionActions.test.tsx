@@ -1,4 +1,4 @@
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useConfirm } from "material-ui-confirm";
 import { useTranslation } from "react-i18next";
@@ -61,5 +61,42 @@ describe("useFilesSelectionActions", () => {
     expect(result.current.customActionItems?.[0].disabled).toBe(true);
     rerender({ activeCurrentNode: node, loading: false });
     expect(result.current.customActionItems?.[0].disabled).toBe(false);
+  });
+
+  it("leaves only downloading and copying for a selection in a read-only folder", () => {
+    const node = createFolder({ id: "folder", name: "Photos" });
+    const noop = vi.fn();
+    const { result } = renderHook(() => {
+      const fileSelection = useFileSelection();
+      const confirm = useConfirm();
+      const { t } = useTranslation();
+      const actions = useFilesSelectionActions({
+        activeCurrentNode: node,
+        loading: false,
+        nodeId: node.id,
+        clipboardCount: 1,
+        currentFolderName: node.name,
+        fileSelection,
+        handleCutSelection: noop,
+        handleCopySelection: noop,
+        handlePasteHere: noop,
+        optimisticDeleteFile: noop,
+        reloadCurrentNode: noop,
+        showToast: noop,
+        tiles: [],
+        confirm,
+        t,
+        readOnly: true,
+      });
+      return { actions, fileSelection };
+    });
+    expect(result.current.actions.customActionItems).toBeUndefined();
+    act(() => {
+      result.current.fileSelection.toggleSelectionMode();
+      result.current.fileSelection.toggleItem("file-1");
+    });
+    expect(
+      result.current.actions.customActionItems?.map((action) => action.key),
+    ).toEqual(["download-selected", "copy-selected"]);
   });
 });

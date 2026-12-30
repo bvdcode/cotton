@@ -2634,6 +2634,20 @@
         "token": "Extractie van het deeltoken mislukt.",
         "copy": "Kopiëren van de link naar het klembord mislukt."
       },
+      "people": {
+        "title": "Personen",
+        "username": "Gebruikersnaam",
+        "add": "Persoon toevoegen",
+        "remove": "{{username}} verwijderen",
+        "removeTitle": "Toegang intrekken?",
+        "removeConfirm": "{{username}} verliest de toegang tot deze map.",
+        "removeAction": "Intrekken",
+        "loading": "Personen laden…",
+        "loadError": "Personen konden niet worden geladen.",
+        "addError": "Persoon kon niet worden toegevoegd.",
+        "removeError": "Persoon kon niet worden verwijderd.",
+        "unknownUser": "Gebruiker niet gevonden."
+      },
       "options": {
         "title": "Linkinstellingen",
         "allowUpload": "Bestanden uploaden toestaan",
@@ -3756,8 +3770,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "Geen actieve deellinks",
-    "loadError": "Deellinks konden niet worden geladen.",
+    "empty": "Er zijn geen mappen met je gedeeld.",
+    "loadError": "Gedeelde mappen konden niet worden geladen.",
     "revoke": "Intrekken",
     "revokeTitle": "Link intrekken?",
     "revokeConfirm": "De link naar ‘{{name}}’ vervalt direct.",
@@ -3768,7 +3782,22 @@
     "showExpired": "Verlopen links tonen",
     "hideExpired": "Verlopen links verbergen",
     "history": "Verlopen links",
-    "emptyHistory": "Geen verlopen links"
+    "emptyHistory": "Geen verlopen links",
+    "tabs": {
+      "sharedWithMe": "Met mij gedeeld",
+      "links": "Links"
+    },
+    "sharedWithMe": {
+      "empty": "Er zijn geen mappen met je gedeeld.",
+      "loadError": "Gedeelde mappen konden niet worden geladen.",
+      "leave": "Verlaten",
+      "leaveTitle": "Map verlaten?",
+      "leaveConfirm": "Je verliest de toegang tot “{{name}}”.",
+      "leaveError": "De map kon niet worden verlaten.",
+      "ownerLine": "Eigenaar: {{owner}}",
+      "sharedAt": "Gedeeld op {{date}}",
+      "leaveFor": "Map {{name}} verlaten"
+    }
   },
   "routes": {
     "login": "Inloggen",

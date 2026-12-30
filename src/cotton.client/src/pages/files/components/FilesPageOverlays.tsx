@@ -46,6 +46,7 @@ interface FilesPageOverlaysProps {
   move: UseFileMoveControllerResult;
   nodeId: string | null;
   smoothGalleryTransitions: boolean;
+  readOnly?: boolean;
 }
 
 export const FilesPageOverlays: React.FC<FilesPageOverlaysProps> = ({
@@ -56,6 +57,7 @@ export const FilesPageOverlays: React.FC<FilesPageOverlaysProps> = ({
   move,
   nodeId,
   smoothGalleryTransitions,
+  readOnly = false,
 }) => {
   const { t } = useTranslation("files");
   const refreshCurrentNodeContent = useCallback(() => {
@@ -75,7 +77,8 @@ export const FilesPageOverlays: React.FC<FilesPageOverlaysProps> = ({
         file={interaction.previewState.file}
         onClose={interaction.closePreview}
         onDownload={interaction.handleDownloadFile}
-        onSaved={refreshCurrentNodeContent}
+        onSaved={readOnly ? undefined : refreshCurrentNodeContent}
+        readOnly={readOnly}
       />
 
       {interaction.lightboxOpen && interaction.mediaItems.length > 0 && (
@@ -86,8 +89,8 @@ export const FilesPageOverlays: React.FC<FilesPageOverlaysProps> = ({
           onClose={() => interaction.setLightboxOpen(false)}
           getSignedMediaUrl={interaction.getSignedMediaUrl}
           getDownloadUrl={interaction.getDownloadUrl}
-          onShare={interaction.handleShareFile}
-          onDelete={handleLightboxDelete}
+          onShare={readOnly ? undefined : interaction.handleShareFile}
+          onDelete={readOnly ? undefined : handleLightboxDelete}
           smoothTransitions={smoothGalleryTransitions}
         />
       )}

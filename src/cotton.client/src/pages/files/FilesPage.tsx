@@ -6,7 +6,7 @@ import {
 import React, { useEffect, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@shared/ui/notifications";
-import { useNavigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "material-ui-confirm";
 import { useNodesStore } from "../../shared/store/nodesStore";
@@ -19,7 +19,6 @@ import { useFilesLayout } from "@shared/hooks/useFilesLayout";
 import { useFilesData } from "./hooks/useFilesData";
 import { useFilesRealtimeEvents } from "./hooks/useFilesRealtimeEvents";
 import { useFileSelection } from "@shared/hooks/useFileSelection";
-import { buildBreadcrumbs } from "./utils/nodeUtils";
 import { invalidateAllFileVersions } from "../../shared/api/queries/fileVersions";
 import { useFolderFileList } from "../../shared/hooks/useFileListSource";
 import { InterfaceLayoutType } from "../../shared/api/layoutsApi";
@@ -36,6 +35,7 @@ import { useFilesContentOperations } from "./hooks/useFilesContentOperations";
 import { useSharedFileUpload } from "./hooks/useSharedFileUpload";
 import { useFilesEncryptionController } from "./hooks/useFilesEncryptionController";
 import { useFilesSelectionActions } from "./hooks/useFilesSelectionActions";
+import { useFilesPageNavigation } from "./hooks/useFilesPageNavigation";
 import { FilesPageContent } from "./components/FilesPageContent";
 import { FilesPageHeader } from "./components/FilesPageHeader";
 import { FilesPageList } from "./components/FilesPageList";
@@ -45,7 +45,6 @@ import {
 } from "./components/FilesPageOverlays";
 import {
   getActiveCurrentNode,
-  getGoUpParentId,
   isHugeFolderCount,
   resolveFilesNodeId,
   shouldRenderFilesList,
@@ -56,7 +55,6 @@ export const FilesPage: React.FC = () => {
   const confirm = useConfirm();
   const pinnedFolders = usePinnedFolders();
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const params = useParams<{ nodeId?: string }>();
 
   const {
@@ -106,6 +104,8 @@ export const FilesPage: React.FC = () => {
   });
   const loading = nodeLoading || contentLoading;
   const error = nodeError ?? contentError;
+  const { breadcrumbs, canGoUp, goUpParentId, handleGoUp, readOnly } =
+    useFilesPageNavigation(nodeId, rootNodeId, currentNode, ancestors, error);
 
   const handleRealtimeInvalidate = React.useCallback(() => {
     void invalidateAllFileVersions(queryClient);
@@ -127,21 +127,16 @@ export const FilesPage: React.FC = () => {
 
   const pageTitle = useMemo(() => {
     const folderName = currentNode?.name;
-    const isRoot = !routeNodeId || ancestors.length === 0;
+    const isRoot = !routeNodeId || !canGoUp;
 
     if (isRoot) {
       return t("title", { ns: "files" });
     }
 
     return folderName ?? null;
-  }, [currentNode?.name, routeNodeId, ancestors.length, t]);
+  }, [currentNode?.name, routeNodeId, canGoUp, t]);
 
   usePageTitle(pageTitle);
-
-  const breadcrumbs = useMemo(
-    () => buildBreadcrumbs(ancestors, currentNode),
-    [ancestors, currentNode],
-  );
 
   const activeCurrentNode = getActiveCurrentNode(nodeId, currentNode);
   const fileListSource = useFolderFileList({
@@ -209,18 +204,6 @@ export const FilesPage: React.FC = () => {
     [deselectAll, pagination],
   );
 
-  const handleGoUp = React.useCallback(() => {
-    if (ancestors.length === 0) {
-      navigate("/files");
-      return;
-    }
-
-    const parent = ancestors[ancestors.length - 1];
-    navigate(`/files/${parent.id}`);
-  }, [ancestors, navigate]);
-
-  const goUpParentId = getGoUpParentId(ancestors);
-
   const move = useFileMoveController({
     nodeId,
     tiles,
@@ -230,6 +213,7 @@ export const FilesPage: React.FC = () => {
     onClipboardSet: fileSelection.deselectAll,
     showToast,
     t,
+    readOnly,
   });
 
   const smoothGalleryTransitions = useUserPreferencesStore(
@@ -274,6 +258,7 @@ export const FilesPage: React.FC = () => {
     showToast,
     t,
     tiles,
+    readOnly,
   });
 
   const shouldRenderFileList = shouldRenderFilesList(error, content);
@@ -287,7 +272,7 @@ export const FilesPage: React.FC = () => {
         header={
           <FilesPageHeader
             breadcrumbs={breadcrumbs}
-            canGoUp={ancestors.length > 0}
+            canGoUp={canGoUp}
             stats={stats}
             contentOperations={contentOperations}
             cycleViewMode={cycleViewMode}
@@ -302,10 +287,15 @@ export const FilesPage: React.FC = () => {
             selectionActions={selectionActions}
             tiles={tiles}
             viewMode={viewMode}
+            readOnly={readOnly}
+            currentFolderEncrypted={
+              encryption.currentFolderEncryptionPolicy.effectiveEnabled
+            }
           />
         }
         layoutType={layoutType}
         unlockDialogOpen={encryption.unlockDialogOpen}
+        readOnly={readOnly}
       >
         <FilesPageList
           content={content}
@@ -325,6 +315,7 @@ export const FilesPage: React.FC = () => {
           shouldRenderFileList={shouldRenderFileList}
           tiles={tiles}
           tilesSize={tilesSize}
+          readOnly={readOnly}
         />
       </FilesPageContent>
       <FilesPageOverlays
@@ -335,6 +326,7 @@ export const FilesPage: React.FC = () => {
         move={move}
         nodeId={nodeId}
         smoothGalleryTransitions={smoothGalleryTransitions}
+        readOnly={readOnly}
       />
     </>
   );

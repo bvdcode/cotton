@@ -2632,6 +2632,20 @@
         "token": "No se pudo extraer el token de compartición.",
         "copy": "No se pudo copiar el enlace al portapapeles."
       },
+      "people": {
+        "title": "Personas",
+        "username": "Nombre de usuario",
+        "add": "Añadir persona",
+        "remove": "Quitar a {{username}}",
+        "removeTitle": "¿Quitar el acceso?",
+        "removeConfirm": "{{username}} perderá el acceso a esta carpeta.",
+        "removeAction": "Quitar",
+        "loading": "Cargando personas…",
+        "loadError": "No se pudieron cargar las personas.",
+        "addError": "No se pudo añadir a la persona.",
+        "removeError": "No se pudo quitar a la persona.",
+        "unknownUser": "No se encontró el usuario."
+      },
       "options": {
         "title": "Opciones del enlace",
         "allowUpload": "Permitir subir archivos",
@@ -3754,8 +3768,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "No hay enlaces activos",
-    "loadError": "No se pudieron cargar los enlaces.",
+    "empty": "No se han compartido carpetas contigo.",
+    "loadError": "No se pudieron cargar las carpetas compartidas.",
     "revoke": "Revocar",
     "revokeTitle": "¿Revocar el enlace?",
     "revokeConfirm": "El enlace a «{{name}}» caducará inmediatamente.",
@@ -3766,7 +3780,22 @@
     "showExpired": "Mostrar enlaces caducados",
     "hideExpired": "Ocultar enlaces caducados",
     "history": "Enlaces caducados",
-    "emptyHistory": "No hay enlaces caducados"
+    "emptyHistory": "No hay enlaces caducados",
+    "tabs": {
+      "sharedWithMe": "Compartido conmigo",
+      "links": "Enlaces"
+    },
+    "sharedWithMe": {
+      "empty": "No se han compartido carpetas contigo.",
+      "loadError": "No se pudieron cargar las carpetas compartidas.",
+      "leave": "Salir",
+      "leaveTitle": "¿Salir de la carpeta?",
+      "leaveConfirm": "Perderás el acceso a «{{name}}».",
+      "leaveError": "No se pudo salir de la carpeta.",
+      "ownerLine": "Propietario: {{owner}}",
+      "sharedAt": "Compartido el {{date}}",
+      "leaveFor": "Salir de la carpeta {{name}}"
+    }
   },
   "routes": {
     "login": "Iniciar sesión",

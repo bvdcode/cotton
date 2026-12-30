@@ -2445,6 +2445,20 @@
         "token": "Failed to extract share token.",
         "copy": "Failed to copy link to clipboard."
       },
+      "people": {
+        "title": "People",
+        "username": "Username",
+        "add": "Add person",
+        "remove": "Remove {{username}}",
+        "removeTitle": "Remove access?",
+        "removeConfirm": "{{username}} will lose access to this folder.",
+        "removeAction": "Remove",
+        "loading": "Loading people…",
+        "loadError": "Could not load people.",
+        "addError": "Could not add person.",
+        "removeError": "Could not remove person.",
+        "unknownUser": "User not found."
+      },
       "options": {
         "title": "Share settings",
         "allowUpload": "Allow file uploads",
@@ -3552,8 +3566,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "No active share links",
-    "loadError": "Could not load share links.",
+    "empty": "No folders have been shared with you.",
+    "loadError": "Could not load shared folders.",
     "revoke": "Revoke",
     "revokeTitle": "Revoke link?",
     "revokeConfirm": "The link to “{{name}}” will expire immediately.",
@@ -3564,7 +3578,22 @@
     "showExpired": "Show expired links",
     "hideExpired": "Hide expired links",
     "history": "Expired links",
-    "emptyHistory": "No expired links"
+    "emptyHistory": "No expired links",
+    "tabs": {
+      "sharedWithMe": "Shared with me",
+      "links": "Links"
+    },
+    "sharedWithMe": {
+      "empty": "No folders have been shared with you.",
+      "loadError": "Could not load shared folders.",
+      "leave": "Leave",
+      "leaveTitle": "Leave folder?",
+      "leaveConfirm": "You will lose access to “{{name}}”.",
+      "leaveError": "Could not leave the folder.",
+      "ownerLine": "Owner: {{owner}}",
+      "sharedAt": "Shared on {{date}}",
+      "leaveFor": "Leave folder {{name}}"
+    }
   },
   "routes": {
     "login": "Login",

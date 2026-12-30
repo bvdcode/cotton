@@ -10,6 +10,7 @@ const storageQuotaRoot = ["storageQuota"] as const;
 const fileVersionsRoot = ["fileVersions"] as const;
 const oidcRoot = ["oidc"] as const;
 const nodeChildrenRoot = ["nodeChildren"] as const;
+const nodeSharingRoot = ["nodeSharing"] as const;
 
 export const queryKeys = {
   nodeNavigation: {
@@ -48,6 +49,13 @@ export const queryKeys = {
       [...queryKeys.nodeChildren.all(nodeId), userId, "folderInfo"] as const,
     folderSizes: (nodeId: string, userId: string) =>
       [...queryKeys.nodeChildren.all(nodeId), userId, "folderSizes"] as const,
+  },
+  nodeSharing: {
+    all: () => nodeSharingRoot,
+    received: (userId: string) =>
+      [...nodeSharingRoot, "received", userId] as const,
+    node: (nodeId: string, userId: string) =>
+      [...nodeSharingRoot, "node", nodeId, userId] as const,
   },
   notifications: {
     all: () => notificationsRoot,

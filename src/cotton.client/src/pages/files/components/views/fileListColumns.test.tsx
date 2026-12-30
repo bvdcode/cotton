@@ -238,6 +238,17 @@ describe("folder list actions", () => {
     );
   });
 
+  it("keeps copy available in read-only mode", () => {
+    renderActions(folderRow, {
+      readOnly: true,
+      folderOperations: { ...createFolderOperations(), onCopy: vi.fn() },
+    });
+
+    expect(screen.getByTitle("Copy")).toBeInTheDocument();
+    expect(screen.queryByTitle("Rename")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Delete")).not.toBeInTheDocument();
+  });
+
   it("does not offer actions without callbacks", () => {
     renderActions(folderRow);
     expect(screen.queryAllByRole("button")).toHaveLength(0);

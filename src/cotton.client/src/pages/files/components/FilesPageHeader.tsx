@@ -32,6 +32,8 @@ interface FilesPageHeaderProps {
   selectionActions: ReturnType<typeof useFilesSelectionActions>;
   tiles: FileSystemTile[];
   viewMode: ReturnType<typeof useFilesLayout>["viewMode"];
+  readOnly?: boolean;
+  currentFolderEncrypted?: boolean;
 }
 
 export const FilesPageHeader: React.FC<FilesPageHeaderProps> = ({
@@ -51,12 +53,14 @@ export const FilesPageHeader: React.FC<FilesPageHeaderProps> = ({
   selectionActions,
   tiles,
   viewMode,
+  readOnly = false,
+  currentFolderEncrypted = false,
 }) => {
   const { t } = useTranslation("home");
   const folderSizes = useFolderSizes(nodeId, !loading && stats.folders > 0);
   const isPinned = nodeId !== null && pinnedFolders.isPinned(nodeId);
   const actions: PageHeaderActionItem[] = [];
-  if (nodeId) {
+  if (nodeId && !readOnly) {
     actions.unshift({
       key: "pin-current-folder",
       icon: isPinned ? <Star /> : <StarBorder />,
@@ -92,9 +96,9 @@ export const FilesPageHeader: React.FC<FilesPageHeaderProps> = ({
         onHomeClick={onGoHome}
         onViewModeCycle={cycleViewMode}
         showViewModeToggle={!isHugeFolder}
-        showUpload={!!nodeId}
-        showNewFile={!!nodeId}
-        showNewFolder={!!nodeId}
+        showUpload={!!nodeId && !readOnly}
+        showNewFile={!!nodeId && !readOnly}
+        showNewFolder={!!nodeId && !readOnly}
         onUploadClick={contentOperations.fileUpload.handleUploadClick}
         onNewFileClick={contentOperations.handleCreateMarkdownFile}
         onNewFolderClick={contentOperations.handleNewFolderClick}
@@ -107,12 +111,17 @@ export const FilesPageHeader: React.FC<FilesPageHeaderProps> = ({
         onDeselectAll={fileSelection.deselectAll}
         primaryActionItems={actions}
         customActionItems={selectionActions.customActionItems}
-        breadcrumbsDropHandlers={move.breadcrumbsDropHandlers}
-        goUpDropHandlers={move.goUpDropHandlers}
+        breadcrumbsDropHandlers={
+          readOnly ? undefined : move.breadcrumbsDropHandlers
+        }
+        goUpDropHandlers={readOnly ? undefined : move.goUpDropHandlers}
       />
       {selectionActions.shareDialogTarget && (
         <ShareLinkDialog
-          target={selectionActions.shareDialogTarget}
+          target={{
+            ...selectionActions.shareDialogTarget,
+            encrypted: currentFolderEncrypted,
+          }}
           onClose={selectionActions.closeShareDialog}
         />
       )}

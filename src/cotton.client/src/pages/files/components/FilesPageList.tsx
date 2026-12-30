@@ -43,6 +43,7 @@ interface FilesPageListProps {
   shouldRenderFileList: boolean;
   tiles: FileSystemTile[];
   tilesSize: ReturnType<typeof useFilesLayout>["tilesSize"];
+  readOnly?: boolean;
 }
 
 export const FilesPageList: React.FC<FilesPageListProps> = ({
@@ -63,6 +64,7 @@ export const FilesPageList: React.FC<FilesPageListProps> = ({
   shouldRenderFileList,
   tiles,
   tilesSize,
+  readOnly = false,
 }) => {
   const { t } = useTranslation("files");
   const [versionDialogFile, setVersionDialogFile] = useState<{
@@ -169,7 +171,8 @@ export const FilesPageList: React.FC<FilesPageListProps> = ({
             selectionMode={fileSelection.selectionMode}
             selectedIds={fileSelection.selectedIds}
             onToggleItem={handleToggleItem}
-            moveSupport={move.moveSupport}
+            moveSupport={readOnly ? undefined : move.moveSupport}
+            readOnly={readOnly}
           />
         </Box>
       )}

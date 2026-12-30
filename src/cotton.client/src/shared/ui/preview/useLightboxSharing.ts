@@ -34,6 +34,9 @@ export const useLightboxSharing = (
       if (!isSlideWithTitle(slide)) {
         return;
       }
+      if (!onShare) {
+        return;
+      }
       await onShare(slide.fileId, slide.fileName);
     },
     [onShare],

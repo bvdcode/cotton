@@ -291,10 +291,8 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
   );
 
   const lightboxShare = React.useMemo(
-    () => ({
-      share: handleCustomShare,
-    }),
-    [handleCustomShare],
+    () => (onShare ? { share: handleCustomShare } : undefined),
+    [handleCustomShare, onShare],
   );
 
   const deleteButton = React.useMemo(() => {
@@ -326,18 +324,16 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
 
   const lightboxToolbar = React.useMemo(
     () => ({
-      buttons: deleteButton
-        ? [
-            "slideshow",
-            "download",
-            deleteButton,
-            metadata.button,
-            "share",
-            "close",
-          ]
-        : ["slideshow", "download", metadata.button, "share", "close"],
+      buttons: [
+        "slideshow",
+        "download",
+        ...(deleteButton ? [deleteButton] : []),
+        metadata.button,
+        ...(onShare ? ["share"] : []),
+        "close",
+      ],
     }),
-    [deleteButton, metadata.button],
+    [deleteButton, metadata.button, onShare],
   );
 
   const lightboxZoom = React.useMemo(

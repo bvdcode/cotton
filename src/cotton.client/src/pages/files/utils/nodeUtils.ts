@@ -14,6 +14,19 @@ export const buildBreadcrumbs = (
   return chain.map((n) => ({ id: n.id, name: n.name }));
 };
 
+export const buildSharedBreadcrumbs = (
+  ancestors: NodeDto[],
+  currentNode: NodeDto | null,
+  sharedRootId: string | null,
+): FileBreadcrumb[] => {
+  const breadcrumbs = buildBreadcrumbs(ancestors, currentNode);
+  if (!sharedRootId) {
+    return breadcrumbs;
+  }
+  const rootIndex = breadcrumbs.findIndex((item) => item.id === sharedRootId);
+  return rootIndex >= 0 ? breadcrumbs.slice(rootIndex) : breadcrumbs;
+};
+
 export const calculateFolderStats = (
   nodes: ReadonlyArray<Pick<NodeDto, "id">> | undefined,
   files: ReadonlyArray<FileSizeEntry> | undefined,

@@ -35,6 +35,7 @@ interface UseFilesSelectionActionsOptions {
   reloadCurrentNode: () => void;
   showToast: (message: string, variant?: "info" | "error") => void;
   tiles: FileSystemTile[];
+  readOnly?: boolean;
   confirm: ReturnType<typeof useConfirm>;
   t: ReturnType<typeof useTranslation>["t"];
 }
@@ -63,6 +64,7 @@ export const useFilesSelectionActions = ({
   showToast,
   t,
   tiles,
+  readOnly = false,
 }: UseFilesSelectionActionsOptions): FilesSelectionActions => {
   const [shareDialogTarget, setShareDialogTarget] =
     useState<ShareLinkTarget | null>(null);
@@ -143,7 +145,7 @@ export const useFilesSelectionActions = ({
   const customActionItems = useMemo(() => {
     const items: NonNullable<PageHeaderProps["customActionItems"]> = [];
 
-    if (!fileSelection.selectionMode && nodeId) {
+    if (!readOnly && !fileSelection.selectionMode && nodeId) {
       items.push({
         key: "share-current-folder",
         icon: <ShareIcon />,
@@ -176,27 +178,31 @@ export const useFilesSelectionActions = ({
           onClick: handleCopySelection,
           disabled: loading,
         },
-        {
-          key: "cut-selected",
-          icon: <ContentCut />,
-          title: t("move.cut", { ns: "files" }),
-          onClick: handleCutSelection,
-          disabled: loading,
-        },
-        {
-          key: "delete-selected",
-          icon: <Delete />,
-          title: t("selection.deleteSelected", { ns: "files" }),
-          onClick: () => {
-            void handleDeleteSelected();
-          },
-          disabled: loading,
-          color: "error",
-        },
       );
+      if (!readOnly) {
+        items.push(
+          {
+            key: "cut-selected",
+            icon: <ContentCut />,
+            title: t("move.cut", { ns: "files" }),
+            onClick: handleCutSelection,
+            disabled: loading,
+          },
+          {
+            key: "delete-selected",
+            icon: <Delete />,
+            title: t("selection.deleteSelected", { ns: "files" }),
+            onClick: () => {
+              void handleDeleteSelected();
+            },
+            disabled: loading,
+            color: "error",
+          },
+        );
+      }
     }
 
-    if (clipboardCount > 0 && nodeId) {
+    if (!readOnly && clipboardCount > 0 && nodeId) {
       items.push({
         key: "paste-here",
         icon: <ContentPaste />,
@@ -225,6 +231,7 @@ export const useFilesSelectionActions = ({
     shareDisabled,
     shareHold,
     t,
+    readOnly,
   ]);
 
   return useMemo(

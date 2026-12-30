@@ -143,6 +143,14 @@ const buildFolderActionButtons = (
   }
 
   if (options.readOnly) {
+    if (operations.onCopy) {
+      actions.push({
+        key: "copy",
+        icon: <ContentCopy fontSize="small" />,
+        title: options.labels.copy,
+        onClick: () => operations.onCopy?.(row.id),
+      });
+    }
     return actions;
   }
 
@@ -165,7 +173,12 @@ const buildFolderActionButtons = (
       icon: <Share fontSize="small" />,
       title: options.labels.share,
       onClick: () => operations.onShare?.(row.id, row.name),
-      shareTarget: { kind: "folder", id: row.id, name: row.name },
+      shareTarget: {
+        kind: "folder",
+        id: row.id,
+        name: row.name,
+        encrypted: row.encryptionPolicy?.effectiveEnabled ?? false,
+      },
     });
   }
   if (operations.onCopy) {
@@ -225,7 +238,7 @@ const buildFileActionButtons = (
     });
   }
 
-  if (operations.onVersions) {
+  if (operations.onVersions && !options.readOnly) {
     actions.push({
       key: "versions",
       icon: <History fontSize="small" />,
@@ -235,6 +248,14 @@ const buildFileActionButtons = (
   }
 
   if (options.readOnly) {
+    if (operations.onCopy) {
+      actions.push({
+        key: "copy",
+        icon: <ContentCopy fontSize="small" />,
+        title: options.labels.copy,
+        onClick: () => operations.onCopy?.(row.id),
+      });
+    }
     return actions;
   }
 

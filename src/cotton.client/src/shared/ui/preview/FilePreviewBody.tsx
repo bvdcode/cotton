@@ -28,6 +28,7 @@ type FilePreviewBodyProps = {
   modelControls: ModelPreviewControls;
   onSaved?: () => void;
   onDownload: (fileId: string, fileName: string) => Promise<void>;
+  readOnly?: boolean;
 };
 
 export const FilePreviewBody = ({
@@ -39,6 +40,7 @@ export const FilePreviewBody = ({
   modelControls,
   onSaved,
   onDownload,
+  readOnly = false,
 }: FilePreviewBodyProps) => {
   const { t } = useTranslation("files");
   const { encrypted, readable, fileSource, pdfSource } = useFilePreviewSources(
@@ -168,6 +170,7 @@ export const FilePreviewBody = ({
           sourceFile={sourceFile}
           previewUrl={sourceUrl}
           onSaved={onSaved}
+          readOnly={readOnly}
         />
       );
     case "model":

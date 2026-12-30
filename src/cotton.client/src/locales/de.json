@@ -2629,6 +2629,20 @@
         "token": "Freigabe-Token konnte nicht extrahiert werden.",
         "copy": "Link konnte nicht in die Zwischenablage kopiert werden."
       },
+      "people": {
+        "title": "Personen",
+        "username": "Benutzername",
+        "add": "Person hinzufügen",
+        "remove": "{{username}} entfernen",
+        "removeTitle": "Zugriff entfernen?",
+        "removeConfirm": "{{username}} verliert den Zugriff auf diesen Ordner.",
+        "removeAction": "Entfernen",
+        "loading": "Personen werden geladen…",
+        "loadError": "Personen konnten nicht geladen werden.",
+        "addError": "Person konnte nicht hinzugefügt werden.",
+        "removeError": "Person konnte nicht entfernt werden.",
+        "unknownUser": "Benutzer wurde nicht gefunden."
+      },
       "options": {
         "title": "Link-Einstellungen",
         "allowUpload": "Datei-Uploads erlauben",
@@ -3751,8 +3765,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "Keine aktiven Freigabelinks",
-    "loadError": "Freigabelinks konnten nicht geladen werden.",
+    "empty": "Keine Ordner wurden mit Ihnen geteilt.",
+    "loadError": "Geteilte Ordner konnten nicht geladen werden.",
     "revoke": "Widerrufen",
     "revokeTitle": "Link widerrufen?",
     "revokeConfirm": "Der Link zu „{{name}}“ läuft sofort ab.",
@@ -3763,7 +3777,22 @@
     "showExpired": "Abgelaufene Links anzeigen",
     "hideExpired": "Abgelaufene Links ausblenden",
     "history": "Abgelaufene Links",
-    "emptyHistory": "Keine abgelaufenen Links"
+    "emptyHistory": "Keine abgelaufenen Links",
+    "tabs": {
+      "sharedWithMe": "Mit mir geteilt",
+      "links": "Links"
+    },
+    "sharedWithMe": {
+      "empty": "Keine Ordner wurden mit Ihnen geteilt.",
+      "loadError": "Geteilte Ordner konnten nicht geladen werden.",
+      "leave": "Verlassen",
+      "leaveTitle": "Ordner verlassen?",
+      "leaveConfirm": "Sie verlieren den Zugriff auf „{{name}}“.",
+      "leaveError": "Der Ordner konnte nicht verlassen werden.",
+      "ownerLine": "Besitzer: {{owner}}",
+      "sharedAt": "Geteilt am {{date}}",
+      "leaveFor": "Ordner {{name}} verlassen"
+    }
   },
   "routes": {
     "login": "Anmelden",

@@ -54,14 +54,47 @@ const requiredGalleryUndoKeys = [
   "files.preview.deleteUndoFailed",
 ] as const;
 
+const translatedSharingKeys = [
+  "files.share.people.title",
+  "files.share.people.username",
+  "files.share.people.add",
+  "files.share.people.remove",
+  "files.share.people.removeTitle",
+  "files.share.people.removeConfirm",
+  "files.share.people.removeAction",
+  "files.share.people.loading",
+  "files.share.people.loadError",
+  "files.share.people.addError",
+  "files.share.people.removeError",
+  "files.share.people.unknownUser",
+  "sharedLinks.tabs.sharedWithMe",
+  "sharedLinks.tabs.links",
+  "sharedLinks.sharedWithMe.empty",
+  "sharedLinks.sharedWithMe.loadError",
+  "sharedLinks.sharedWithMe.leave",
+  "sharedLinks.sharedWithMe.leaveTitle",
+  "sharedLinks.sharedWithMe.leaveConfirm",
+  "sharedLinks.sharedWithMe.leaveError",
+  "sharedLinks.sharedWithMe.ownerLine",
+  "sharedLinks.sharedWithMe.sharedAt",
+  "sharedLinks.sharedWithMe.leaveFor",
+] as const;
+
+const legitimatelySharedStrings = new Set([
+  "German:sharedLinks.tabs.links",
+  "Dutch:sharedLinks.tabs.links",
+  "Portuguese:sharedLinks.tabs.links",
+]);
+
 const getLocaleValue = (locale: LocaleObject, path: string): string | null => {
   let current: object | string | null = locale;
   for (const segment of path.split(".")) {
     if (current === null || typeof current !== "object") {
       return null;
     }
-    const entry: [string, string | object | null] | undefined =
-      Object.entries(current).find(([key]) => key === segment);
+    const entry: [string, string | object | null] | undefined = Object.entries(
+      current,
+    ).find(([key]) => key === segment);
     if (!entry) {
       return null;
     }
@@ -128,6 +161,20 @@ describe("locale parity", () => {
         expect(
           typeof value === "string" && value.length > 0,
           `${language} locale is missing ${key}`,
+        ).toBe(true);
+      }
+    });
+
+    it(`translates new sharing strings for ${language}`, () => {
+      for (const key of translatedSharingKeys) {
+        const value = getLocaleValue(locale, key);
+        const english = getLocaleValue(en, key);
+        const allowedEqual = legitimatelySharedStrings.has(
+          `${language}:${key}`,
+        );
+        expect(
+          typeof value === "string" && (value !== english || allowedEqual),
+          `${language} keeps the English value for ${key}`,
         ).toBe(true);
       }
     });

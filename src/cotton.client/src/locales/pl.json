@@ -2653,6 +2653,20 @@
         "token": "Nie udało się wyodrębnić tokena udostępniania.",
         "copy": "Nie udało się skopiować linku do schowka."
       },
+      "people": {
+        "title": "Osoby",
+        "username": "Nazwa użytkownika",
+        "add": "Dodaj osobę",
+        "remove": "Usuń {{username}}",
+        "removeTitle": "Odebrać dostęp?",
+        "removeConfirm": "{{username}} utraci dostęp do tego folderu.",
+        "removeAction": "Odbierz",
+        "loading": "Wczytywanie osób…",
+        "loadError": "Nie udało się wczytać osób.",
+        "addError": "Nie udało się dodać osoby.",
+        "removeError": "Nie udało się usunąć osoby.",
+        "unknownUser": "Nie znaleziono użytkownika."
+      },
       "options": {
         "title": "Ustawienia linku",
         "allowUpload": "Zezwól na przesyłanie plików",
@@ -3799,8 +3813,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "Brak aktywnych linków",
-    "loadError": "Nie udało się wczytać linków.",
+    "empty": "Nie udostępniono Ci żadnych folderów.",
+    "loadError": "Nie udało się wczytać udostępnionych folderów.",
     "revoke": "Unieważnij",
     "revokeTitle": "Unieważnić link?",
     "revokeConfirm": "Link do „{{name}}” wygaśnie natychmiast.",
@@ -3811,7 +3825,22 @@
     "showExpired": "Pokaż wygasłe linki",
     "hideExpired": "Ukryj wygasłe linki",
     "history": "Wygasłe linki",
-    "emptyHistory": "Brak wygasłych linków"
+    "emptyHistory": "Brak wygasłych linków",
+    "tabs": {
+      "sharedWithMe": "Udostępnione mi",
+      "links": "Linki"
+    },
+    "sharedWithMe": {
+      "empty": "Nie udostępniono Ci żadnych folderów.",
+      "loadError": "Nie udało się wczytać udostępnionych folderów.",
+      "leave": "Opuść",
+      "leaveTitle": "Opuścić folder?",
+      "leaveConfirm": "Utracisz dostęp do „{{name}}”.",
+      "leaveError": "Nie udało się opuścić folderu.",
+      "ownerLine": "Właściciel: {{owner}}",
+      "sharedAt": "Udostępniono {{date}}",
+      "leaveFor": "Opuść folder {{name}}"
+    }
   },
   "routes": {
     "login": "Logowanie",

@@ -2635,6 +2635,20 @@
         "token": "Impossibile estrarre il token di condivisione.",
         "copy": "Impossibile copiare il link negli appunti."
       },
+      "people": {
+        "title": "Persone",
+        "username": "Nome utente",
+        "add": "Aggiungi persona",
+        "remove": "Rimuovi {{username}}",
+        "removeTitle": "Rimuovere l’accesso?",
+        "removeConfirm": "{{username}} perderà l’accesso a questa cartella.",
+        "removeAction": "Rimuovi",
+        "loading": "Caricamento persone…",
+        "loadError": "Impossibile caricare le persone.",
+        "addError": "Impossibile aggiungere la persona.",
+        "removeError": "Impossibile rimuovere la persona.",
+        "unknownUser": "Utente non trovato."
+      },
       "options": {
         "title": "Impostazioni del link",
         "allowUpload": "Consenti il caricamento di file",
@@ -3757,8 +3771,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "Nessun link di condivisione attivo",
-    "loadError": "Impossibile caricare i link di condivisione.",
+    "empty": "Nessuna cartella è stata condivisa con te.",
+    "loadError": "Impossibile caricare le cartelle condivise.",
     "revoke": "Revoca",
     "revokeTitle": "Revocare il link?",
     "revokeConfirm": "Il link a «{{name}}» scadrà subito.",
@@ -3769,7 +3783,22 @@
     "showExpired": "Mostra link scaduti",
     "hideExpired": "Nascondi link scaduti",
     "history": "Link scaduti",
-    "emptyHistory": "Nessun link scaduto"
+    "emptyHistory": "Nessun link scaduto",
+    "tabs": {
+      "sharedWithMe": "Condivisi con me",
+      "links": "Link"
+    },
+    "sharedWithMe": {
+      "empty": "Nessuna cartella è stata condivisa con te.",
+      "loadError": "Impossibile caricare le cartelle condivise.",
+      "leave": "Esci",
+      "leaveTitle": "Uscire dalla cartella?",
+      "leaveConfirm": "Perderai l’accesso a «{{name}}».",
+      "leaveError": "Impossibile uscire dalla cartella.",
+      "ownerLine": "Proprietario: {{owner}}",
+      "sharedAt": "Condivisa il {{date}}",
+      "leaveFor": "Esci dalla cartella {{name}}"
+    }
   },
   "routes": {
     "login": "Accesso",
