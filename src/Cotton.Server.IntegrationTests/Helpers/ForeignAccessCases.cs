@@ -97,6 +97,11 @@ namespace Cotton.Server.IntegrationTests.Helpers
             yield return new(new("GET", Node + "/folders"), $"{path}/folders");
             yield return new(new("GET", Node + "/stats"), $"{path}/stats?recursive=true");
             yield return new(new("GET", Node + "/share-link"), $"{path}/share-link");
+            yield return new(new("GET", Node + "/shares"), $"{path}/shares");
+            yield return new(new("PUT", Node + "/shares"), $"{path}/shares",
+                new GrantNodeUserShareRequestDto("owner"));
+            yield return new(new("DELETE", Node + "/shares/{userId:guid}"),
+                $"{path}/shares/{foreign.UserId}");
             yield return new(new("POST", Node + "/sibling-names"), $"{path}/sibling-names",
                 new SiblingNameLookupRequestDto { Names = [foreign.File.Name], IncludeTakenNamesOnConflict = true });
             yield return new(new("PATCH", Node + "/metadata"), $"{path}/metadata", metadata);

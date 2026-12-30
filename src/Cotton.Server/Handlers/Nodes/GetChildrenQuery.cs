@@ -70,13 +70,14 @@ namespace Cotton.Server.Handlers.Nodes
                 .SingleOrDefaultAsync(cancellationToken: ct)
                     ?? throw new EntityNotFoundException(nameof(Node), FolderNotFoundMessage);
             NodeDirectory directory = new(_dbContext, parentNode);
+            NodeDto parentDto = NodeAccessDtoMapper.ToDto(parentNode, access);
             List<Guid> currentParentIds = await DirectoryListing.ResolveParentIdsAsync(
                 directory, parentNode.Id, request.Depth, ct);
             if (currentParentIds.Count == 0)
             {
                 return new(new NodeContentDto
                 {
-                    Node = parentNode.Adapt<NodeDto>(),
+                    Node = parentDto,
                     Nodes = [],
                     Files = [],
                     Id = request.NodeId,
@@ -98,6 +99,7 @@ namespace Cotton.Server.Handlers.Nodes
                 return await LoadTrashChildrenAsync(
                     request,
                     parentNode,
+                    parentDto,
                     nodesBaseQuery,
                     filesBaseQuery,
                     skip,
@@ -116,7 +118,7 @@ namespace Cotton.Server.Handlers.Nodes
 
             return new(new NodeContentDto
             {
-                Node = parentNode.Adapt<NodeDto>(),
+                Node = parentDto,
                 Nodes = nodes,
                 Files = files,
                 Id = request.NodeId,
@@ -146,6 +148,7 @@ namespace Cotton.Server.Handlers.Nodes
         private async Task<PagedResult<NodeContentDto>> LoadTrashChildrenAsync(
             GetChildrenQuery request,
             Node parentNode,
+            NodeDto parentDto,
             IQueryable<Node> nodesBaseQuery,
             IQueryable<NodeFile> filesBaseQuery,
             int skip,
@@ -204,7 +207,7 @@ namespace Cotton.Server.Handlers.Nodes
 
             return new(new NodeContentDto
             {
-                Node = parentNode.Adapt<NodeDto>(),
+                Node = parentDto,
                 Nodes = nodes,
                 Files = files,
                 Id = request.NodeId,

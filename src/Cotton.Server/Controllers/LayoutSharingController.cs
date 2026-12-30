@@ -7,6 +7,7 @@ using Cotton.Database.Models;
 using Cotton.Server.Auth;
 using Cotton.Server.Extensions;
 using Cotton.Server.Handlers.Layouts;
+using Cotton.Server.Handlers.Sharing;
 using Cotton.Server.Models;
 using Cotton.Server.Models.Dto;
 using Cotton.Server.Models.Requests;
@@ -30,6 +31,54 @@ namespace Cotton.Server.Controllers
         IStoragePipeline _storage,
         PublicShareLookupFailureLimiter _publicShareLookupFailures) : ControllerBase
     {
+        [Authorize]
+        [HttpGet("shared-with-me")]
+        public async Task<IActionResult> GetSharedNodes(CancellationToken cancellationToken)
+        {
+            IReadOnlyList<NodeUserShareDto> shares = await _mediator.Send(
+                new ListSharedNodesQuery(User.GetUserId()),
+                cancellationToken);
+            return Ok(shares);
+        }
+
+        [Authorize]
+        [HttpGet("nodes/{nodeId:guid}/shares")]
+        public async Task<IActionResult> GetNodeUserShares(
+            [FromRoute] Guid nodeId,
+            CancellationToken cancellationToken)
+        {
+            IReadOnlyList<NodeUserShareDto> shares = await _mediator.Send(
+                new ListNodeUserSharesQuery(User.GetUserId(), nodeId),
+                cancellationToken);
+            return Ok(shares);
+        }
+
+        [Authorize]
+        [HttpPut("nodes/{nodeId:guid}/shares")]
+        public async Task<IActionResult> GrantNodeUserShare(
+            [FromRoute] Guid nodeId,
+            [FromBody] GrantNodeUserShareRequestDto request,
+            CancellationToken cancellationToken)
+        {
+            NodeUserShareDto share = await _mediator.Send(
+                new GrantNodeUserShareRequest(User.GetUserId(), nodeId, request.Username),
+                cancellationToken);
+            return Ok(share);
+        }
+
+        [Authorize]
+        [HttpDelete("nodes/{nodeId:guid}/shares/{userId:guid}")]
+        public async Task<IActionResult> RevokeNodeUserShare(
+            [FromRoute] Guid nodeId,
+            [FromRoute] Guid userId,
+            CancellationToken cancellationToken)
+        {
+            bool revoked = await _mediator.Send(
+                new RevokeNodeUserShareRequest(User.GetUserId(), nodeId, userId),
+                cancellationToken);
+            return revoked ? NoContent() : NotFound();
+        }
+
         [Authorize]
         [HttpGet("nodes/{nodeId:guid}/share-link")]
         public async Task<IActionResult> GetNodeShareLink(

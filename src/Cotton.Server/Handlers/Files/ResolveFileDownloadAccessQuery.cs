@@ -4,6 +4,8 @@
 using Cotton.Database;
 using Cotton.Database.Models;
 using Cotton.Server.Extensions;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
 using Cotton.Server.Models.Requests;
 using Cotton.Server.Services;
 using Cotton.Server.Services.DatabaseIntegrity;
@@ -18,7 +20,8 @@ namespace Cotton.Server.Handlers.Files
     public class ResolveFileDownloadAccessQueryHandler(
         CottonDbContext database,
         FileDownloadTokenService tokens,
-        IDatabaseIntegrityVerifier integrity)
+        IDatabaseIntegrityVerifier integrity,
+        IMediator mediator)
         : IRequestHandler<ResolveFileDownloadAccessQuery, FileDownloadAccess?>
     {
         public async Task<FileDownloadAccess?> Handle(ResolveFileDownloadAccessQuery request, CancellationToken ct)
@@ -36,7 +39,12 @@ namespace Cotton.Server.Handlers.Files
                 {
                     return null;
                 }
-                return new FileDownloadAccess(download.UserId);
+                NodeAccess? nodeAccess = await mediator.Send(
+                    new ResolveNodeFileAccessQuery(download.UserId, request.NodeFileId),
+                    ct);
+                return nodeAccess is null
+                    ? null
+                    : new FileDownloadAccess(nodeAccess.OwnerId);
             }
 
             DownloadToken? shareToken = await database.DownloadTokens

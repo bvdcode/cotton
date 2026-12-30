@@ -40,9 +40,7 @@ namespace Cotton.Server.Handlers.Nodes
                 return new GetNodeAncestorsResult(GetNodeAncestorsStatus.NodeNotFound);
             }
 
-            Layout layout = await _layouts.GetOrCreateLatestUserLayoutAsync(
-                access.OwnerId,
-                ct);
+            Layout layout = await _layouts.GetOrCreateLatestUserLayoutAsync(access.OwnerId, ct);
             IQueryable<Node> nodes = _dbContext.Nodes
                 .AsNoTracking()
                 .AccessibleTo(access.OwnerId)
@@ -53,11 +51,15 @@ namespace Cotton.Server.Handlers.Nodes
             List<NodeDto> ancestors = [];
             try
             {
-                await foreach (Node node in NodeHierarchy.ReadAncestorsAsync(nodes, request.NodeId, cancellationToken: ct))
+                await foreach (Node node in NodeHierarchy.ReadAncestorsAsync(
+                    nodes,
+                    request.NodeId,
+                    access.SharedRootId,
+                    cancellationToken: ct))
                 {
                     if (found)
                     {
-                        ancestors.Add(node.Adapt<NodeDto>());
+                        ancestors.Add(NodeAccessDtoMapper.ToDto(node, access));
                     }
                     found = true;
                 }

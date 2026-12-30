@@ -3,5 +3,5 @@
 
 namespace Cotton.Server.Models
 {
-    public record NodeAccess(Guid ActorId, Guid OwnerId);
+    public record NodeAccess(Guid ActorId, Guid OwnerId, Guid? SharedRootId);
 }

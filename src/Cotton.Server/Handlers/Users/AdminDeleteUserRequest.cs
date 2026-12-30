@@ -144,6 +144,11 @@ namespace Cotton.Server.Handlers.Users
             _dbContext.Routines.RemoveRange(routines);
             await _dbContext.SaveChangesAsync(cancellationToken);
             await _dbContext.NodeShareTokens.DeleteNodeShareTokensForUserAsync(userId, cancellationToken);
+            List<NodeUserShare> shares = await _dbContext.NodeUserShares
+                .Where(share => share.UserId == userId || share.Node.OwnerId == userId)
+                .ToListAsync(cancellationToken);
+            _dbContext.NodeUserShares.RemoveRange(shares);
+            await _dbContext.SaveChangesAsync(cancellationToken);
             await _dbContext.Notifications.DeleteNotificationsForUserAsync(userId, cancellationToken);
             await _dbContext.UserPasskeyCredentials.DeletePasskeysForUserAsync(userId, cancellationToken);
             await _dbContext.UserExternalIdentities.DeleteExternalIdentitiesForUserAsync(userId, cancellationToken);

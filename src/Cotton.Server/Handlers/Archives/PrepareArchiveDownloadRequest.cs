@@ -3,6 +3,8 @@
 
 using Cotton.Database.Models;
 using Cotton.Server.Handlers.Layouts;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
 using Cotton.Server.Services;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Mediator;
@@ -17,6 +19,7 @@ namespace Cotton.Server.Handlers.Archives
         public async Task Handle(PrepareArchiveDownloadRequest request, CancellationToken ct)
         {
             await RequireSharedAccessAsync(request.Ticket, ct);
+            await RequirePersonalAccessAsync(request.Ticket, ct);
             IAsyncEnumerable<ArchiveDownloadEntry> entries = await mediator.Send(new ReadArchiveEntriesQuery(request.Ticket), ct);
             await foreach (ArchiveDownloadEntry entry in entries.WithCancellation(ct))
             {
@@ -25,6 +28,22 @@ namespace Cotton.Server.Handlers.Archives
                     throw new BadRequestException(ArchiveDownloadLimits.PublicShareLimitMessage);
                 }
                 await request.Plan.AppendAsync(entry, ct);
+            }
+        }
+
+        private async Task RequirePersonalAccessAsync(ArchiveDownloadTicket ticket, CancellationToken ct)
+        {
+            if (ticket.ShareToken is not null)
+            {
+                return;
+            }
+
+            Guid? ownerId = await mediator.Send(
+                new ResolveArchiveResourceOwnerQuery(ticket.UserId, ticket.FileIds, ticket.NodeIds),
+                ct);
+            if (ownerId != ticket.ResourceOwnerId)
+            {
+                throw new EntityNotFoundException(nameof(Node), "Selected archive items are no longer available.");
             }
         }
 

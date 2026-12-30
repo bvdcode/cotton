@@ -78,7 +78,7 @@ namespace Cotton.Topology
             IReadOnlyCollection<Guid> nodeIds,
             CancellationToken cancellationToken = default)
         {
-            Dictionary<Guid, (Guid? ParentId, string Name, NodeType Type)> lineage =
+            Dictionary<Guid, NodeLineageEntry> lineage =
                 await LoadLineageAsync(nodes, nodeIds, cancellationToken);
             Dictionary<Guid, string> paths = new(nodeIds.Count);
             foreach (Guid id in nodeIds)
@@ -88,24 +88,25 @@ namespace Cotton.Topology
             return new(paths, lineage.Keys.ToArray());
         }
 
-        private static async Task<Dictionary<Guid, (Guid? ParentId, string Name, NodeType Type)>> LoadLineageAsync(
+        public static async Task<Dictionary<Guid, NodeLineageEntry>> LoadLineageAsync(
             IQueryable<Node> nodes,
             IReadOnlyCollection<Guid> nodeIds,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken = default)
         {
-            Dictionary<Guid, (Guid? ParentId, string Name, NodeType Type)> lineage = [];
+            Dictionary<Guid, NodeLineageEntry> lineage = [];
             HashSet<Guid> frontier = new(nodeIds);
             while (frontier.Count > 0)
             {
                 Guid[] ids = [.. frontier];
                 frontier.Clear();
-                var level = await nodes.AsNoTracking()
+                List<NodeLineageEntry> level = await nodes.AsNoTracking()
                     .Where(node => ids.Contains(node.Id))
-                    .Select(node => new { node.Id, node.ParentId, node.Name, node.Type })
+                    .Select(node => new NodeLineageEntry(
+                        node.Id, node.ParentId, node.OwnerId, node.LayoutId, node.Name, node.Type))
                     .ToListAsync(cancellationToken);
-                foreach (var node in level)
+                foreach (NodeLineageEntry node in level)
                 {
-                    if (!lineage.TryAdd(node.Id, (node.ParentId, node.Name, node.Type)))
+                    if (!lineage.TryAdd(node.Id, node))
                     {
                         continue;
                     }
@@ -121,13 +122,13 @@ namespace Cotton.Topology
         }
 
         private static string BuildPath(
-            IReadOnlyDictionary<Guid, (Guid? ParentId, string Name, NodeType Type)> lineage,
+            IReadOnlyDictionary<Guid, NodeLineageEntry> lineage,
             Guid id)
         {
             Stack<string> parts = new();
             HashSet<Guid> visited = [];
             Guid currentId = id;
-            while (lineage.TryGetValue(currentId, out (Guid? ParentId, string Name, NodeType Type) node))
+            while (lineage.TryGetValue(currentId, out NodeLineageEntry? node))
             {
                 if (!visited.Add(currentId) || parts.Count >= DefaultMaxDepth)
                 {
@@ -135,7 +136,7 @@ namespace Cotton.Topology
                 }
                 parts.Push(node.Name);
                 if (!node.ParentId.HasValue
-                    || (lineage.TryGetValue(node.ParentId.Value, out (Guid? ParentId, string Name, NodeType Type) parent) && parent.Type != node.Type))
+                    || (lineage.TryGetValue(node.ParentId.Value, out NodeLineageEntry? parent) && parent.Type != node.Type))
                 {
                     break;
                 }

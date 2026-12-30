@@ -4,6 +4,9 @@
 using Cotton.Server.Handlers.Archives;
 using Cotton.Server.Models.Requests;
 using EasyExtensions.Mediator;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Npgsql;
 using System.Net.Http.Headers;
 
 namespace Cotton.Server.IntegrationTests
@@ -11,6 +14,53 @@ namespace Cotton.Server.IntegrationTests
     [NonParallelizable]
     public class ArchiveStreamingTests : FileEndpointTestBase
     {
+        [Test]
+        public async Task ArchiveOwnerResolution_UsesTwoCommandsRegardlessOfSelectionSize()
+        {
+            _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync());
+            NodeDto root = (await _client.GetFromJsonAsync<NodeDto>("/api/v1/layouts/resolver"))!;
+            NodeFileManifestDto first = await UploadTextFileAsync(root, "count-first.txt", "contents");
+            NodeFileManifestDto second = await UploadTextFileAsync(root, "count-second.txt", "contents");
+
+            await using AsyncServiceScope scope = _factory!.Services.CreateAsyncScope();
+            CottonDbContext source = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
+            Guid ownerId = await source.Nodes.Where(node => node.Id == root.Id).Select(node => node.OwnerId).SingleAsync();
+            NpgsqlConnectionStringBuilder connection = new()
+            {
+                Host = TestPostgresHost,
+                Port = TestPostgresPort,
+                Database = CurrentDatabaseName,
+                Username = TestPostgresUsername,
+                Password = TestPostgresPassword,
+                Pooling = false,
+            };
+            string connectionString = connection.ConnectionString;
+            IMediator mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+            async Task<(Guid? OwnerId, int Commands)> CountAsync(Guid[] fileIds)
+            {
+                List<string> commands = [];
+                DbContextOptionsBuilder<CottonDbContext> options = new();
+                options.UseNpgsql(connectionString).LogTo(commands.Add, [RelationalEventId.CommandExecuted]);
+                await using CottonDbContext counted = new(options.Options);
+                ResolveArchiveResourceOwnerQueryHandler handler = new(counted, mediator);
+                Guid? resolved = await handler.Handle(
+                    new ResolveArchiveResourceOwnerQuery(ownerId, fileIds, [root.Id]),
+                    CancellationToken.None);
+                return (resolved, commands.Count);
+            }
+
+            (Guid? smallOwner, int smallCommands) = await CountAsync([first.Id]);
+            (Guid? largeOwner, int largeCommands) = await CountAsync([first.Id, second.Id]);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(smallOwner, Is.EqualTo(ownerId));
+                Assert.That(largeOwner, Is.EqualTo(ownerId));
+                Assert.That(smallCommands, Is.EqualTo(2));
+                Assert.That(largeCommands, Is.EqualTo(smallCommands));
+            });
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public async Task RootArchive_CrossesBatchBoundary_WithoutDuplicatesOrLengthMismatch(bool duplicateNames)
@@ -65,7 +115,7 @@ namespace Cotton.Server.IntegrationTests
             CottonDbContext db = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
             NodeFile tracked = await db.NodeFiles.SingleAsync(item => item.Id == file.Id);
             IMediator mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
-            ArchiveDownloadTicket ticket = new(tracked.OwnerId, "files.zip", [file.Id], [], false);
+            ArchiveDownloadTicket ticket = new(tracked.OwnerId, tracked.OwnerId, "files.zip", [file.Id], [], false);
             await using ArchiveDownloadPlan plan = new();
             await mediator.Send(new PrepareArchiveDownloadRequest(ticket, plan));
             Assert.That(db.Entry(tracked).State, Is.EqualTo(EntityState.Unchanged));
@@ -87,7 +137,7 @@ namespace Cotton.Server.IntegrationTests
             await db.FileManifests.Where(item => item.Id == file.FileManifestId)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.SizeBytes, 100));
             IMediator mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
-            ArchiveDownloadTicket ticket = new(ownerId, "files.zip", [file.Id], [], false);
+            ArchiveDownloadTicket ticket = new(ownerId, ownerId, "files.zip", [file.Id], [], false);
             await using ArchiveDownloadPlan plan = new();
 
             await Assert.ThrowsAsync<DatabaseIntegrityException>(() => mediator.Send(new PrepareArchiveDownloadRequest(ticket, plan)));

@@ -27,6 +27,10 @@ namespace Cotton.Server.Handlers.Files
             Guid[] wrapperIds = [.. batch.Files.Where(x => x.Node.Type == NodeType.Trash && !subtreeIds.Contains(x.NodeId))
                 .Select(x => x.NodeId).Distinct()];
             await _db.NodeShareTokens.DeleteNodeShareTokensForNodesAsync(subtreeIds, ct);
+            List<NodeUserShare> shares = await _db.NodeUserShares
+                .Where(share => subtreeIds.Contains(share.NodeId))
+                .ToListAsync(ct);
+            _db.NodeUserShares.RemoveRange(shares);
             await _db.DownloadTokens.DeleteDownloadTokensForFilesAsync(fileIds, ct);
             foreach (Node folder in batch.Folders.Where(x => x.Type == NodeType.Default))
             {

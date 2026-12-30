@@ -3,7 +3,9 @@
 
 using Cotton.Server.Handlers.Nodes;
 using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.IntegrationTests.Helpers;
 using Cotton.Server.Models;
+using Cotton.Server.Services.DatabaseIntegrity;
 using Cotton.Topology;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
@@ -22,7 +24,9 @@ namespace Cotton.Server.IntegrationTests
             ServiceCollection services = new();
             services.AddMediator();
             services.AddSingleton(DbContext);
+            services.AddSingleton<IDatabaseIntegrityVerifier, NoopDatabaseIntegrityVerifier>();
             services.AddTransient<IRequestHandler<ResolveNodeAccessQuery, NodeAccess?>, ResolveNodeAccessQueryHandler>();
+            services.AddTransient<IRequestHandler<ResolveNodesAccessQuery, IReadOnlyDictionary<Guid, NodeAccess>>, ResolveNodesAccessQueryHandler>();
             _services = services.BuildServiceProvider();
         }
 

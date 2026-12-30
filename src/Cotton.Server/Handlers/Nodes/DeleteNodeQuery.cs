@@ -96,6 +96,10 @@ namespace Cotton.Server.Handlers.Nodes
             if (command.SkipTrash && command.OnlyIfEmpty)
             {
                 await _dbContext.NodeShareTokens.DeleteNodeShareTokensForNodesAsync([node.Id], ct);
+                List<NodeUserShare> shares = await _dbContext.NodeUserShares
+                    .Where(share => share.NodeId == node.Id)
+                    .ToListAsync(ct);
+                _dbContext.NodeUserShares.RemoveRange(shares);
                 _dbContext.Nodes.Remove(node);
             }
             else
@@ -157,6 +161,11 @@ namespace Cotton.Server.Handlers.Nodes
             }
 
             await _dbContext.NodeShareTokens.DeleteNodeShareTokensForNodesAsync(nodeIds, ct);
+
+            List<NodeUserShare> shares = await _dbContext.NodeUserShares
+                .Where(share => nodeIds.Contains(share.NodeId))
+                .ToListAsync(ct);
+            _dbContext.NodeUserShares.RemoveRange(shares);
 
             await _dbContext.DownloadTokens.DeleteUserDownloadTokensForNodesAsync(command.UserId, nodeIds, ct);
 

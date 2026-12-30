@@ -4,7 +4,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Template;
-using System.IdentityModel.Tokens.Jwt;
 
 namespace Cotton.Server.IntegrationTests
 {
@@ -23,30 +22,7 @@ namespace Cotton.Server.IntegrationTests
             await SignInAsync(username, password);
             IReadOnlyList<ForeignAccessCase> cases = await CreateCasesAsync(foreign);
             await ConfirmRecentFactorAsync();
-            IReadOnlyList<string> original = await CaptureAsync(foreign.UserId);
-
-            List<string> violations = [];
-            foreach (ForeignAccessCase item in cases)
-            {
-                using HttpResponseMessage response = await SendAsync(item);
-                string body = await response.Content.ReadAsStringAsync();
-                if (response.StatusCode != item.Expected)
-                {
-                    violations.Add($"{item} returned {(int)response.StatusCode}, expected {(int)item.Expected}.");
-                }
-                if (body.Contains(foreign.Marker, StringComparison.OrdinalIgnoreCase))
-                {
-                    violations.Add($"{item} disclosed private data.");
-                }
-                IReadOnlyList<string> current = await CaptureAsync(foreign.UserId);
-                if (!current.SequenceEqual(original))
-                {
-                    violations.Add($"{item} changed private data.");
-                    original = current;
-                }
-            }
-
-            Assert.That(violations, Is.Empty);
+            await AssertForeignAccessCasesAsync(foreign, cases);
         }
 
         [Test]
@@ -145,25 +121,7 @@ namespace Cotton.Server.IntegrationTests
             return ForeignAccessCases.Create(foreign, folder, file, chunkHash);
         }
 
-        private async Task<HttpResponseMessage> SendAsync(ForeignAccessCase item)
-        {
-            using HttpRequestMessage request = new(new HttpMethod(item.Endpoint.Method), item.Path);
-            if (item.Body is not null)
-            {
-                request.Content = JsonContent.Create(item.Body, item.Body.GetType());
-            }
-            return await _client!.SendAsync(request);
-        }
 
-        private async Task ConfirmRecentFactorAsync()
-        {
-            JwtSecurityToken token = new JwtSecurityTokenHandler().ReadJwtToken(
-                _client!.DefaultRequestHeaders.Authorization!.Parameter);
-            Guid userId = Guid.Parse(token.Subject);
-            string sessionId = token.Claims.Single(claim => claim.Type == JwtRegisteredClaimNames.Sid).Value;
-            await using AsyncServiceScope scope = _factory!.Services.CreateAsyncScope();
-            scope.ServiceProvider.GetRequiredService<RecentFactorProof>().Prepare(userId, sessionId)();
-        }
 
         private async Task<string> ReadAccountListingsAsync()
         {
@@ -178,12 +136,6 @@ namespace Cotton.Server.IntegrationTests
             return listings.ToString();
         }
 
-        private async Task<IReadOnlyList<string>> CaptureAsync(Guid userId)
-        {
-            await using AsyncServiceScope scope = _factory!.Services.CreateAsyncScope();
-            CottonDbContext database = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
-            return await UserAccessData.CaptureAsync(database, userId);
-        }
 
         private static bool MatchesRoute(ForeignAccessCase item)
             => new TemplateMatcher(TemplateParser.Parse(item.Endpoint.Route), new RouteValueDictionary())

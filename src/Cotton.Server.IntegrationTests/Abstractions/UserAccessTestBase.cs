@@ -2,7 +2,9 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Routines;
+using Cotton.Server.IntegrationTests.Helpers;
 using System.Net.Http.Headers;
+using System.IdentityModel.Tokens.Jwt;
 
 namespace Cotton.Server.IntegrationTests.Abstractions
 {
@@ -102,6 +104,76 @@ namespace Cotton.Server.IntegrationTests.Abstractions
                 passkey.Id,
                 identity.Id,
                 sessions.Single().SessionId);
+        }
+
+        private protected async Task AssertForeignAccessCasesAsync(
+            PrivateUserData foreign,
+            IReadOnlyList<ForeignAccessCase> cases)
+            => await AssertForeignAccessCasesAsync(foreign, cases, item => item.Expected, _ => false);
+
+        private protected async Task AssertForeignAccessCasesAsync(
+            PrivateUserData foreign,
+            IReadOnlyList<ForeignAccessCase> cases,
+            Func<ForeignAccessCase, HttpStatusCode> expectedStatus,
+            Func<ForeignAccessCase, bool> mayDisclose)
+        {
+            IReadOnlyList<string> original = await CaptureAsync(foreign.UserId);
+            List<string> violations = [];
+            foreach (ForeignAccessCase item in cases)
+            {
+                using HttpRequestMessage request = new(new HttpMethod(item.Endpoint.Method), item.Path);
+                if (item.Body is not null)
+                {
+                    request.Content = JsonContent.Create(item.Body, item.Body.GetType());
+                }
+
+                using HttpResponseMessage response = await _client!.SendAsync(request);
+                string body = await response.Content.ReadAsStringAsync();
+                HttpStatusCode expected = expectedStatus(item);
+                if (response.StatusCode != expected)
+                {
+                    violations.Add($"{item} returned {(int)response.StatusCode}, expected {(int)expected}.");
+                }
+                if (!mayDisclose(item) && body.Contains(foreign.Marker, StringComparison.OrdinalIgnoreCase))
+                {
+                    violations.Add($"{item} disclosed private data.");
+                }
+                IReadOnlyList<string> current = await CaptureAsync(foreign.UserId);
+                if (!current.SequenceEqual(original))
+                {
+                    violations.Add($"{item} changed private data.");
+                    original = current;
+                }
+            }
+
+            Assert.That(violations, Is.Empty);
+        }
+
+        private protected async Task<HttpResponseMessage> SendAsync(ForeignAccessCase item)
+        {
+            using HttpRequestMessage request = new(new HttpMethod(item.Endpoint.Method), item.Path);
+            if (item.Body is not null)
+            {
+                request.Content = JsonContent.Create(item.Body, item.Body.GetType());
+            }
+            return await _client!.SendAsync(request);
+        }
+
+        private async Task<IReadOnlyList<string>> CaptureAsync(Guid userId)
+        {
+            await using AsyncServiceScope scope = _factory!.Services.CreateAsyncScope();
+            CottonDbContext database = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
+            return await UserAccessData.CaptureAsync(database, userId);
+        }
+
+        private protected async Task ConfirmRecentFactorAsync()
+        {
+            JwtSecurityToken token = new JwtSecurityTokenHandler().ReadJwtToken(
+                _client!.DefaultRequestHeaders.Authorization!.Parameter);
+            Guid userId = Guid.Parse(token.Subject);
+            string sessionId = token.Claims.Single(claim => claim.Type == JwtRegisteredClaimNames.Sid).Value;
+            await using AsyncServiceScope scope = _factory!.Services.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<RecentFactorProof>().Prepare(userId, sessionId)();
         }
     }
 }

@@ -38,7 +38,12 @@ namespace Cotton.Server.Handlers.Nodes
             Node? node = await _dbContext.Nodes.AccessibleTo(access.OwnerId)
                 .AsNoTracking()
                 .SingleOrDefaultAsync(x => x.Id == request.NodeId, ct);
-            return node?.Adapt<NodeDto>();
+            if (node is null)
+            {
+                return null;
+            }
+
+            return NodeAccessDtoMapper.ToDto(node, access);
         }
     }
 }
