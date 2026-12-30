@@ -1,4 +1,7 @@
-import { reportClientError } from "@shared/utils/clientDiagnostics";
+import {
+  reportClientError,
+  reportClientWarning,
+} from "@shared/utils/clientDiagnostics";
 import axios, {
   type AxiosError,
   type AxiosRequestConfig,
@@ -246,13 +249,21 @@ export interface RefreshAccessTokenOptions {
   allowWhenRefreshDisabled?: boolean;
 }
 
+const confirmTokenRefresh = async (): Promise<void> => {
+  try {
+    await httpClient.post<void>("auth/refresh/confirm");
+  } catch (error) {
+    reportClientWarning("Session refresh confirmation failed.", error);
+  }
+};
+
 const performTokenRefresh = async (): Promise<AuthSessionResponse | null> => {
   const revision = accessTokenRevision;
   try {
     const response = await httpClient.post<object>(
       "auth/refresh",
       {},
-      { withCredentials: true },
+      { params: { twoStep: true } },
     );
     const session = parseValidated(
       "auth/refresh",
@@ -264,6 +275,7 @@ const performTokenRefresh = async (): Promise<AuthSessionResponse | null> => {
     }
 
     setAccessToken(session.accessToken);
+    void confirmTokenRefresh();
     return session;
   } catch (error) {
     if (isMissingRefreshSession(error)) {

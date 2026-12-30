@@ -169,7 +169,7 @@ describe("authApi.restoreSession", () => {
     expect(post).toHaveBeenCalledWith(
       "auth/refresh",
       {},
-      { withCredentials: true },
+      { params: { twoStep: true } },
     );
     expect(getAccessToken()).toBe("oidc-token");
   });

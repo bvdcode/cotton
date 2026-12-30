@@ -133,6 +133,42 @@ describe("refreshAccessToken", () => {
     expect(getAccessToken()).toBe("fresh");
   });
 
+  it("confirms the new session only after its response arrived", async () => {
+    let resolveRefresh: ((value: object) => void) | undefined;
+    const post = vi
+      .spyOn(httpClient, "post")
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveRefresh = resolve;
+          }),
+      )
+      .mockResolvedValue({ data: undefined });
+
+    const refresh = refreshAccessToken();
+    expect(post.mock.calls).toEqual([
+      ["auth/refresh", {}, { params: { twoStep: true } }],
+    ]);
+
+    resolveRefresh?.(authSessionResponse);
+    await expect(refresh).resolves.toBe("fresh");
+    expect(post.mock.calls.slice(1)).toEqual([["auth/refresh/confirm"]]);
+  });
+
+  it.each([404, 500])(
+    "keeps the new session when its confirmation fails with HTTP %i",
+    async (status) => {
+      vi.spyOn(httpClient, "post")
+        .mockResolvedValueOnce(authSessionResponse)
+        .mockRejectedValueOnce(buildAxiosError(status));
+
+      await expect(refreshAccessToken()).resolves.toBe("fresh");
+
+      expect(getAccessToken()).toBe("fresh");
+      expect(logoutLocalMock).not.toHaveBeenCalled();
+    },
+  );
+
   it("rejects a successful response with an invalid contract", async () => {
     vi.spyOn(httpClient, "post").mockResolvedValue({ data: {} });
     setAccessToken("stale");
@@ -203,7 +239,7 @@ describe("refreshAccessToken", () => {
 
   it("does not restore an access token after local auth was cleared", async () => {
     let resolveRequest: ((value: object) => void) | undefined;
-    vi.spyOn(httpClient, "post").mockImplementation(
+    const post = vi.spyOn(httpClient, "post").mockImplementation(
       () =>
         new Promise((resolve) => {
           resolveRequest = resolve;
@@ -216,10 +252,14 @@ describe("refreshAccessToken", () => {
 
     await expect(refresh).resolves.toBeNull();
     expect(getAccessToken()).toBeNull();
+    expect(post).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("401 response recovery", () => {
+  const countRefreshCalls = (calls: Parameters<typeof httpClient.post>[]) =>
+    calls.filter(([url]) => url === "auth/refresh").length;
+
   const createResponse = (
     config: Parameters<AxiosAdapter>[0],
     status: number,
@@ -283,7 +323,7 @@ describe("401 response recovery", () => {
       httpClient.get("protected", { adapter }),
     ).resolves.toMatchObject({ data: { ok: true } });
     expect(requestCount).toBe(2);
-    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(countRefreshCalls(refresh.mock.calls)).toBe(1);
   });
 
   it("refreshes at most once per request when the retry also returns 401", async () => {
@@ -310,7 +350,7 @@ describe("401 response recovery", () => {
         response: { status: 401 },
       });
       expect(attempts).toBe((request + 1) * 2);
-      expect(refresh).toHaveBeenCalledTimes(request + 1);
+      expect(countRefreshCalls(refresh.mock.calls)).toBe(request + 1);
     }
   });
 
