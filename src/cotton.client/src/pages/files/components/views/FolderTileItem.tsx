@@ -115,11 +115,7 @@ export const FolderTileItem = ({
           tile.node.id,
           tile.node.name,
         )}
-        onShare={folderOperations.onShare?.bind(
-          folderOperations,
-          tile.node.id,
-          tile.node.name,
-        )}
+        onShare={folderOperations.onShare}
         onCopy={folderOperations.onCopy?.bind(folderOperations, tile.node.id)}
         onCut={folderOperations.onCut?.bind(folderOperations, tile.node.id)}
         onTogglePin={folderOperations.onTogglePin?.bind(

@@ -1790,6 +1790,9 @@
     "shareLinks": {
       "title": "Link di condivisione",
       "description": "Imposti per quanto tempo i link di condivisione generati restano validi.",
+      "clickMode": {
+        "label": "Clic su Condividi"
+      },
       "current": "Attuale: {{days}} giorni",
       "presets": {
         "week": "Settimana",
@@ -1801,7 +1804,7 @@
         "threeYears": "3 anni",
         "never": "Senza scadenza"
       },
-      "invalidateAll": "Invalida tutti i link di condivisione",
+      "invalidateAll": "Invalida tutti i link",
       "invalidating": "Invalidazione in corso...",
       "invalidated": "Tutti i link di condivisione sono stati invalidati.",
       "invalidateConfirmTitle": "Invalidare tutti i link di condivisione?",
@@ -2632,7 +2635,6 @@
       "folderMessage": "Dai un'occhiata alla cartella \"{{name}}\" su Cotton Cloud",
       "errors": {
         "link": "Impossibile generare il link di condivisione.",
-        "token": "Impossibile estrarre il token di condivisione.",
         "copy": "Impossibile copiare il link negli appunti."
       },
       "people": {
@@ -2671,6 +2673,13 @@
         "create": "Crea link",
         "link": "Link pubblico",
         "hideFolderContent": "Nascondi il contenuto della cartella"
+      },
+      "clickMode": {
+        "title": "Cosa deve fare Condividi?",
+        "quick": "Invia subito il link",
+        "quickDetails": "Tieni premuto per le opzioni",
+        "dialog": "Apri la finestra di condivisione",
+        "dialogDetails": "Link, scadenza e persone con accesso"
       }
     },
     "preview": {

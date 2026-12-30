@@ -1,3 +1,4 @@
+import type { ShareHandler } from "./share";
 import type { GenericSlide, Slide } from "yet-another-react-lightbox";
 
 type MediaKind = "image" | "video";
@@ -39,7 +40,7 @@ export interface MediaLightboxProps {
   getSignedMediaUrl: (id: string) => Promise<string>;
   smoothTransitions?: boolean;
   getDownloadUrl?: (id: string) => Promise<string>;
-  onShare?: (fileId: string, fileName: string) => Promise<void>;
+  onShare?: ShareHandler;
   onDelete?: (item: MediaItem) => void | Promise<void>;
 }
 
@@ -61,6 +62,7 @@ declare module "yet-another-react-lightbox" {
   interface Labels {
     Delete?: string;
     Metadata?: string;
+    Share?: string;
   }
 }
 

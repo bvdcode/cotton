@@ -5,7 +5,8 @@ import * as React from "react";
 import { toast } from "@shared/ui/notifications";
 import { useTranslation } from "react-i18next";
 import { downloadFile } from "../utils/fileHandlers";
-import { shareFile } from "../utils/shareFile";
+import type { ShareHandler } from "../types/share";
+import { useShare } from "./useShare";
 import { getFileTypeInfo } from "@shared/utils/fileTypes";
 import { buildAudioPlaylistFromFiles } from "../utils/audioPlaylistBuilder";
 import { useAudioPlayerStore } from "../store/audioPlayerStore";
@@ -36,7 +37,7 @@ interface UseFileInteractionHandlersResult {
     fileSizeBytes?: number,
   ) => void;
   handleDownloadFile: (fileId: string, fileName: string) => Promise<void>;
-  handleShareFile: (fileId: string, fileName: string) => Promise<void>;
+  handleShareFile: ShareHandler;
   lightboxOpen: boolean;
   lightboxIndex: number;
   mediaItems: ReturnType<typeof useMediaLightbox>["mediaItems"];
@@ -140,12 +141,7 @@ export const useFileInteractionHandlers = ({
     [filesById, t],
   );
 
-  const handleShareFile = React.useCallback(
-    async (fileId: string, fileName: string) => {
-      await shareFile(fileId, fileName, t);
-    },
-    [t],
-  );
+  const { share: handleShareFile } = useShare();
 
   const {
     lightboxOpen,

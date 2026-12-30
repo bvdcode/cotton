@@ -1784,6 +1784,9 @@
     "shareLinks": {
       "title": "Freigabelinks",
       "description": "Steuere, wie lange erzeugte Freigabelinks gültig bleiben.",
+      "clickMode": {
+        "label": "Klick auf Teilen"
+      },
       "current": "Aktuell: {{days}} Tage",
       "presets": {
         "week": "Woche",
@@ -1795,7 +1798,7 @@
         "threeYears": "3 Jahre",
         "never": "Unbegrenzt"
       },
-      "invalidateAll": "Alle Freigabelinks zurückziehen",
+      "invalidateAll": "Alle Links zurückziehen",
       "invalidating": "Wird zurückgezogen...",
       "invalidated": "Alle Freigabelinks wurden zurückgezogen.",
       "invalidateConfirmTitle": "Alle Freigabelinks zurückziehen?",
@@ -2626,7 +2629,6 @@
       "folderMessage": "Schau dir den Ordner \"{{name}}\" in der Cotton Cloud an",
       "errors": {
         "link": "Freigabelink konnte nicht erzeugt werden.",
-        "token": "Freigabe-Token konnte nicht extrahiert werden.",
         "copy": "Link konnte nicht in die Zwischenablage kopiert werden."
       },
       "people": {
@@ -2665,6 +2667,13 @@
         "create": "Link erstellen",
         "link": "Öffentlicher Link",
         "hideFolderContent": "Ordnerinhalt ausblenden"
+      },
+      "clickMode": {
+        "title": "Was soll Teilen tun?",
+        "quick": "Link sofort senden",
+        "quickDetails": "Für Optionen gedrückt halten",
+        "dialog": "Freigabefenster öffnen",
+        "dialogDetails": "Link, Ablauf und Personen mit Zugriff"
       }
     },
     "preview": {

@@ -15,10 +15,18 @@ import {
 import {
   useUserPreferencesStore,
   selectShareLinkExpireAfterMinutes,
+  selectShareClickMode,
 } from "../../../shared/store/userPreferencesStore";
 import { ShareLinkSettingsCard } from "./ShareLinkSettingsCard";
 import { TotpSettingsCard } from "./TotpSettingsCard";
 import { UserRole, type User } from "../../../features/auth/types";
+
+const chooseOption = (label: string, option: string) => {
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: label }));
+  fireEvent.click(
+    within(screen.getByRole("listbox")).getByRole("option", { name: option }),
+  );
+};
 
 beforeEach(async () => {
   await i18n.changeLanguage("en");
@@ -39,13 +47,12 @@ it("persists dismissal, keeps the header warning and resets dismissal after chan
     </ConfirmProvider>,
   );
   fireEvent.click(screen.getByRole("button", { name: /Share links/ }));
-  const group = screen.getByRole("group");
   for (const [name, minutes] of [
     ["3 years", 1576800],
     ["10 years", 5256000],
     ["Never", null],
   ] as const) {
-    fireEvent.click(within(group).getByRole("button", { name }));
+    chooseOption("Expires after", name);
     await waitFor(() =>
       expect(useUserPreferencesStore.getState().syncing).toBe(false),
     );
@@ -72,14 +79,14 @@ it("persists dismissal, keeps the header warning and resets dismissal after chan
   );
   fireEvent.click(screen.getByRole("button", { name: /Share links/ }));
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Month" }));
+  chooseOption("Expires after", "Month");
   await waitFor(() =>
     expect(useUserPreferencesStore.getState().syncing).toBe(false),
   );
   expect(
     screen.queryByRole("img", { name: "New share links never expire." }),
   ).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Never" }));
+  chooseOption("Expires after", "Never");
   await waitFor(() =>
     expect(useUserPreferencesStore.getState().syncing).toBe(false),
   );
@@ -106,3 +113,25 @@ it.each([
     expect(Boolean(warning)).toBe(warns);
   },
 );
+
+it("leaves the click mode empty until a choice is made", async () => {
+  useUserPreferencesStore.getState().hydrateFromRemote({});
+  render(
+    <ConfirmProvider>
+      <ShareLinkSettingsCard />
+    </ConfirmProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Share links/ }));
+
+  const field = screen.getByRole("combobox", { name: "Clicking Share" });
+  expect(field).not.toHaveTextContent(/Send a link|Open the share/);
+
+  chooseOption("Clicking Share", "Open the share window");
+  await waitFor(() =>
+    expect(useUserPreferencesStore.getState().syncing).toBe(false),
+  );
+  expect(field).toHaveTextContent("Open the share window");
+  expect(selectShareClickMode(useUserPreferencesStore.getState())).toBe(
+    "dialog",
+  );
+});

@@ -30,14 +30,14 @@ export const useLightboxSharing = (
   );
 
   const handleCustomShare = React.useCallback(
-    async ({ slide }: { slide: Slide }) => {
+    ({ slide }: { slide: Slide }) => {
       if (!isSlideWithTitle(slide)) {
         return;
       }
       if (!onShare) {
         return;
       }
-      await onShare(slide.fileId, slide.fileName);
+      onShare({ kind: "file", id: slide.fileId, name: slide.fileName });
     },
     [onShare],
   );

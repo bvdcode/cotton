@@ -55,6 +55,12 @@ const requiredGalleryUndoKeys = [
 ] as const;
 
 const translatedSharingKeys = [
+  "files.share.clickMode.title",
+  "files.share.clickMode.quick",
+  "files.share.clickMode.quickDetails",
+  "files.share.clickMode.dialog",
+  "files.share.clickMode.dialogDetails",
+  "profile.shareLinks.clickMode.label",
   "files.share.people.title",
   "files.share.people.username",
   "files.share.people.add",

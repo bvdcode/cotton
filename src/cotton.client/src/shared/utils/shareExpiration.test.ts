@@ -12,11 +12,16 @@ import {
   selectShareLinkExpireAfterMinutes,
 } from "../store/userPreferencesStore";
 import { toast } from "../ui/notifications";
-import { shareFile } from "./shareFile";
-import { shareFolder } from "./shareFolder";
-import { shareLinkAction } from "./shareLinkAction";
+import { shareQuickly } from "./shareQuickly";
+import { copyShareLink, openSystemShare } from "./shareLinkAction";
 
-vi.mock("./shareLinkAction", () => ({ shareLinkAction: vi.fn() }));
+vi.mock("./shareLinkAction", () => ({
+  copyShareLink: vi.fn(),
+  openSystemShare: vi.fn(),
+}));
+
+const file = { kind: "file", id: "file", name: "test.txt" } as const;
+const folder = { kind: "folder", id: "folder", name: "Folder" } as const;
 
 beforeEach(async () => {
   await i18n.changeLanguage("en");
@@ -68,12 +73,14 @@ it.each([43200, null])(
     );
     vi.spyOn(toast, "success").mockReturnValue("success");
     const notice = vi.spyOn(toast, "info").mockReturnValue("notice");
-    vi.mocked(shareLinkAction).mockResolvedValue({ kind: "aborted" });
-    await shareFile("file", "test.txt", i18n.t);
+    vi.mocked(copyShareLink).mockResolvedValue(false);
+    vi.mocked(openSystemShare).mockResolvedValue("aborted");
+    await shareQuickly(file, i18n.t);
     expect(notice).not.toHaveBeenCalled();
-    vi.mocked(shareLinkAction).mockResolvedValue({ kind: "copied" });
-    await shareFile("file", "test.txt", i18n.t);
-    await shareFolder("folder", "Folder", i18n.t);
+    vi.mocked(copyShareLink).mockResolvedValue(true);
+    vi.mocked(openSystemShare).mockResolvedValue("unavailable");
+    await shareQuickly(file, i18n.t);
+    await shareQuickly(folder, i18n.t);
     expect(notice).toHaveBeenCalledTimes(1);
     expect(notice.mock.calls[0][0]).toContain(
       minutes === null ? "Never" : "Month",
@@ -82,5 +89,41 @@ it.each([43200, null])(
       useUserPreferencesStore.getState().preferences
         .shareLinkExpirationNoticeShown,
     ).toBe("true");
+  },
+);
+
+it("copies the link and then opens the system share for the same address", async () => {
+  vi.spyOn(filesApi, "getShareLink").mockResolvedValue("/s/file-token");
+  vi.spyOn(userPreferencesApi, "update").mockResolvedValue({});
+  vi.spyOn(toast, "info").mockReturnValue("notice");
+  const success = vi.spyOn(toast, "success").mockReturnValue("success");
+  const failure = vi.spyOn(toast, "error").mockReturnValue("error");
+  vi.mocked(copyShareLink).mockResolvedValue(true);
+  vi.mocked(openSystemShare).mockResolvedValue("aborted");
+  await shareQuickly(file, i18n.t);
+  const url = `${window.location.origin}/s/file-token`;
+  expect(copyShareLink).toHaveBeenLastCalledWith(url);
+  expect(openSystemShare).toHaveBeenLastCalledWith(
+    expect.objectContaining({ url, title: file.name }),
+  );
+  expect(success).toHaveBeenCalledOnce();
+  expect(failure).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["unavailable", 1],
+  ["aborted", 0],
+  ["shared", 0],
+] as const)(
+  "reports a failed copy only when the link went nowhere (%s)",
+  async (outcome, errors) => {
+    vi.spyOn(filesApi, "getShareLink").mockResolvedValue("/s/file-token");
+    vi.spyOn(userPreferencesApi, "update").mockResolvedValue({});
+    vi.spyOn(toast, "info").mockReturnValue("notice");
+    const failure = vi.spyOn(toast, "error").mockReturnValue("error");
+    vi.mocked(copyShareLink).mockResolvedValue(false);
+    vi.mocked(openSystemShare).mockResolvedValue(outcome);
+    await shareQuickly(file, i18n.t);
+    expect(failure).toHaveBeenCalledTimes(errors);
   },
 );

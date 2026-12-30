@@ -10,7 +10,6 @@ type CapturedLightboxProps = {
   index?: number;
   open: boolean;
   slides: ReadonlyArray<Slide>;
-  share?: { share: (event: { slide: Slide }) => Promise<void> };
   on?: {
     view?: (event: { index: number }) => void;
   };
@@ -70,7 +69,6 @@ vi.mock("yet-another-react-lightbox/plugins/slideshow", () => ({
 vi.mock("yet-another-react-lightbox/plugins/thumbnails", () => ({
   default: {},
 }));
-vi.mock("yet-another-react-lightbox/plugins/share", () => ({ default: {} }));
 vi.mock("../../hooks/useActivityDetection", () => ({
   useActivityDetection: () => true,
 }));
@@ -129,8 +127,7 @@ const galleryItems: MediaItem[] = [
 ];
 
 describe("MediaLightbox", () => {
-  it("uses the supplied share action for the selected photo", async () => {
-    capturedLightboxProps.length = 0;
+  it("uses the supplied share action for the selected photo", () => {
     const onShare = vi.fn().mockResolvedValue(undefined);
     render(
       <MediaLightbox
@@ -143,13 +140,13 @@ describe("MediaLightbox", () => {
       />,
     );
 
-    const props = capturedLightboxProps.at(-1);
-    if (!props?.share) {
-      throw new Error("Gallery share action is missing");
-    }
-    await act(() => props.share?.share({ slide: props.slides[1] }));
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
 
-    expect(onShare).toHaveBeenCalledExactlyOnceWith("image-2", "second.jpg");
+    expect(onShare).toHaveBeenCalledExactlyOnceWith({
+      kind: "file",
+      id: "image-2",
+      name: "second.jpg",
+    });
   });
 
   it("removes playable slides before closing so videos cannot resume in the background", () => {

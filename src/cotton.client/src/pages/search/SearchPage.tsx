@@ -143,9 +143,9 @@ export const SearchPage: React.FC = () => {
           recordActiveSearchHistory();
           return handleDownloadFile(fileId, fileName);
         },
-        onShare: (fileId, fileName) => {
+        onShare: (target, origin) => {
           recordActiveSearchHistory();
-          return handleShareFile(fileId, fileName);
+          handleShareFile(target, origin);
         },
         onClick: (fileId, fileName, fileSizeBytes) => {
           recordActiveSearchHistory();

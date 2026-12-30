@@ -1,3 +1,4 @@
+import type { ShareHandler } from "@shared/types/share";
 import type React from "react";
 import type { FolderEncryptionPolicyState } from "@shared/crypto";
 import type { NodeDto } from "@shared/api/layoutsApi";
@@ -68,7 +69,7 @@ export interface ColumnOptions {
     onRestore?: (id: string, name: string) => void;
     onDelete?: (id: string, name: string) => void;
     onDownload?: (id: string, name: string) => void;
-    onShare?: (id: string, name: string) => void;
+    onShare?: ShareHandler;
     onCopy?: (id: string) => void;
     onCut?: (id: string) => void;
     onToggleEncryptionPolicy?: (id: string, currentlyEnabled: boolean) => void;
@@ -86,7 +87,7 @@ export interface ColumnOptions {
     onRestore?: (id: string, name: string) => void;
     onDownload?: (id: string, name: string) => void;
     onVersions?: (id: string, name: string) => void;
-    onShare?: (id: string, name: string) => void;
+    onShare?: ShareHandler;
     onCopy?: (id: string) => void;
     onCut?: (id: string) => void;
     onDelete?: (id: string, name: string) => void;

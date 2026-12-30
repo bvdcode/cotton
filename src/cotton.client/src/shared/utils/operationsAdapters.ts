@@ -4,6 +4,7 @@ import type {
 } from "@shared/types/FileListViewTypes";
 import type { FolderEncryptionPolicyState } from "@shared/crypto";
 import type { NodeDto } from "@shared/api/layoutsApi";
+import type { ShareHandler } from "@shared/types/share";
 
 export const buildFolderOperations = (
   folderOps: {
@@ -16,7 +17,7 @@ export const buildFolderOperations = (
     handleDeleteFolder: (folderId: string, folderName: string) => Promise<void>;
   },
   onFolderClick: (folderId: string) => void,
-  onFolderShare?: (folderId: string, folderName: string) => Promise<void>,
+  onFolderShare?: ShareHandler,
   onFolderCut?: (folderId: string) => void,
   onToggleEncryptionPolicy?: (
     folderId: string,
@@ -44,11 +45,7 @@ export const buildFolderOperations = (
           void onFolderDownload(folderId, folderName);
         }
       : undefined,
-    onShare: onFolderShare
-      ? (folderId: string, folderName: string) => {
-          void onFolderShare(folderId, folderName);
-        }
-      : undefined,
+    onShare: onFolderShare,
     onCut: onFolderCut,
     onTogglePin,
     isPinned,
@@ -75,7 +72,7 @@ export const buildFileOperations = (
   handlers: {
     onDownload?: (fileId: string, fileName: string) => Promise<void>;
     onVersions?: (fileId: string, fileName: string) => void;
-    onShare?: (fileId: string, fileName: string) => Promise<void>;
+    onShare?: ShareHandler;
     onCopy?: (fileId: string) => void;
     onCut?: (fileId: string) => void;
     onClick: (fileId: string, fileName: string, fileSizeBytes?: number) => void;
@@ -98,11 +95,7 @@ export const buildFileOperations = (
         }
       : undefined,
     onVersions: handlers.onVersions,
-    onShare: handlers.onShare
-      ? (fileId: string, fileName: string) => {
-          void handlers.onShare?.(fileId, fileName);
-        }
-      : undefined,
+    onShare: handlers.onShare,
     onCopy: handlers.onCopy,
     onCut: handlers.onCut,
     onClick: handlers.onClick,

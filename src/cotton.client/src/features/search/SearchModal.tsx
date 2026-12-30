@@ -203,7 +203,11 @@ export const SearchModal = ({ open, onClose }: SearchModalProps) => {
   const handleShareRow = useCallback(
     (row: Extract<SearchRow, { kind: "file" }>) => {
       recordActiveSearchHistory();
-      void handleShareFile(row.file.id, row.file.name);
+      handleShareFile({
+        kind: "file",
+        id: row.file.id,
+        name: row.file.name,
+      });
     },
     [handleShareFile, recordActiveSearchHistory],
   );

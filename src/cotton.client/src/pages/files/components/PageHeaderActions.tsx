@@ -1,5 +1,5 @@
 import type { PointerEvent, ReactElement } from "react";
-import { Box, Grow } from "@mui/material";
+import { Box, Zoom } from "@mui/material";
 import {
   ArrowUpward,
   Home,
@@ -14,6 +14,7 @@ import {
 import type { useTranslation } from "react-i18next";
 import type { PageHeaderProps, PageHeaderActionItem } from "./PageHeader";
 import type { useLongPress } from "@shared/hooks/useLongPress";
+import { HoldBubbles } from "@shared/ui/HoldBubbles";
 
 type PageHeaderActionFactoryOptions = Pick<
   PageHeaderProps,
@@ -129,14 +130,19 @@ export const buildActionIcon = (
 
   return (
     <Box sx={{ display: "inline-flex", position: "relative" }}>
-      <Grow in={!hold.ready} timeout={duration}>
+      <Zoom in={!hold.ready} timeout={duration} appear={false}>
         {icon}
-      </Grow>
-      <Grow in={hold.ready} timeout={duration}>
+      </Zoom>
+      <Zoom in={hold.ready} timeout={duration}>
         <Box sx={{ display: "inline-flex", position: "absolute", inset: 0 }}>
           {hold.icon}
         </Box>
-      </Grow>
+      </Zoom>
+      <HoldBubbles
+        origin={hold.origin}
+        active={hold.pressing}
+        ready={hold.ready}
+      />
     </Box>
   );
 };

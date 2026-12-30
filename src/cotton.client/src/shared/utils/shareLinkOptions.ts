@@ -1,12 +1,5 @@
 import { shareLinkExpirationPresets } from "./shareLinkExpiration";
 
-export interface ShareLinkTarget {
-  kind: "file" | "folder";
-  id: string;
-  name: string;
-  encrypted?: boolean;
-}
-
 export const shareLinkDurationUnits = [
   { key: "years", minutes: 60 * 24 * 365 },
   { key: "months", minutes: 60 * 24 * 30 },

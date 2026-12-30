@@ -13,7 +13,6 @@ import { useFolderSizes } from "../hooks/useFolderSizes";
 import { Star, StarBorder } from "@mui/icons-material";
 import { useTranslation } from "react-i18next";
 import type { usePinnedFolders } from "@shared/dashboard/usePinnedFolders";
-import { ShareLinkDialog } from "@shared/ui/ShareLinkDialog";
 
 interface FilesPageHeaderProps {
   pinnedFolders: ReturnType<typeof usePinnedFolders>;
@@ -33,7 +32,6 @@ interface FilesPageHeaderProps {
   tiles: FileSystemTile[];
   viewMode: ReturnType<typeof useFilesLayout>["viewMode"];
   readOnly?: boolean;
-  currentFolderEncrypted?: boolean;
 }
 
 export const FilesPageHeader: React.FC<FilesPageHeaderProps> = ({
@@ -54,7 +52,6 @@ export const FilesPageHeader: React.FC<FilesPageHeaderProps> = ({
   tiles,
   viewMode,
   readOnly = false,
-  currentFolderEncrypted = false,
 }) => {
   const { t } = useTranslation("home");
   const folderSizes = useFolderSizes(nodeId, !loading && stats.folders > 0);
@@ -116,15 +113,6 @@ export const FilesPageHeader: React.FC<FilesPageHeaderProps> = ({
         }
         goUpDropHandlers={readOnly ? undefined : move.goUpDropHandlers}
       />
-      {selectionActions.shareDialogTarget && (
-        <ShareLinkDialog
-          target={{
-            ...selectionActions.shareDialogTarget,
-            encrypted: currentFolderEncrypted,
-          }}
-          onClose={selectionActions.closeShareDialog}
-        />
-      )}
     </>
   );
 };

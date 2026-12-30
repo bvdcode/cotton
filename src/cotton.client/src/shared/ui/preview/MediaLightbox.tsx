@@ -9,7 +9,6 @@ import Download from "yet-another-react-lightbox/plugins/download";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import Slideshow from "yet-another-react-lightbox/plugins/slideshow";
 import Thumbnails from "yet-another-react-lightbox/plugins/thumbnails";
-import Share from "yet-another-react-lightbox/plugins/share";
 import "yet-another-react-lightbox/plugins/thumbnails.css";
 import { DeleteOutlined as DeleteIcon } from "@mui/icons-material";
 import type { MediaLightboxProps } from "@shared/types/mediaLightbox";
@@ -30,6 +29,7 @@ import { useLightboxIndex, useActiveVideoElement } from "./useLightboxState";
 import { useMediaLightboxRender } from "./mediaLightboxRender";
 import { useLightboxTouchControls } from "./useLightboxTouchControls";
 import { useLightboxSharing } from "./useLightboxSharing";
+import { LightboxShareButton } from "./LightboxShareButton";
 import { useActivityDetection } from "../../hooks/useActivityDetection";
 import { useGalleryMetadata } from "./useGalleryMetadata";
 
@@ -98,8 +98,8 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
   const plugins = React.useMemo(
     () =>
       isTouchDevice
-        ? [Video, Zoom, Slideshow, Download, Share]
-        : [Video, Zoom, Slideshow, Thumbnails, Download, Share],
+        ? [Video, Zoom, Slideshow, Download]
+        : [Video, Zoom, Slideshow, Thumbnails, Download],
     [isTouchDevice],
   );
 
@@ -290,9 +290,17 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
     [handleCustomDownload],
   );
 
-  const lightboxShare = React.useMemo(
-    () => (onShare ? { share: handleCustomShare } : undefined),
-    [handleCustomShare, onShare],
+  const currentSlide = slides[index];
+  const shareButton = React.useMemo(
+    () =>
+      onShare && currentSlide ? (
+        <LightboxShareButton
+          key="share"
+          slide={currentSlide}
+          onShare={handleCustomShare}
+        />
+      ) : null,
+    [currentSlide, handleCustomShare, onShare],
   );
 
   const deleteButton = React.useMemo(() => {
@@ -318,6 +326,7 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
     () => ({
       Delete: t("actions.delete", { ns: "common" }),
       Metadata: t("preview.metadata.label"),
+      Share: t("actions.share", { ns: "common" }),
     }),
     [t],
   );
@@ -329,11 +338,11 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
         "download",
         ...(deleteButton ? [deleteButton] : []),
         metadata.button,
-        ...(onShare ? ["share"] : []),
+        ...(shareButton ? [shareButton] : []),
         "close",
       ],
     }),
-    [deleteButton, metadata.button, onShare],
+    [deleteButton, metadata.button, shareButton],
   );
 
   const lightboxZoom = React.useMemo(
@@ -420,7 +429,6 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
       on={lightboxEvents}
       render={lightboxRender}
       download={lightboxDownload}
-      share={lightboxShare}
       zoom={lightboxZoom}
       slideshow={lightboxSlideshow}
       thumbnails={lightboxThumbnails}

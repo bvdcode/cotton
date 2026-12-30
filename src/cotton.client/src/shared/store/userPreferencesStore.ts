@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { User } from "../../features/auth/types";
 import type { ThemeMode } from "../theme";
 import type { GalleryMetadataPosition } from "../types/galleryMetadataPosition";
+import type { ShareClickMode } from "../types/shareClickMode";
 import { supportedLanguages, type SupportedLanguage } from "../../locales";
 import { reportClientError } from "../utils/clientDiagnostics";
 import {
@@ -24,6 +25,7 @@ export const USER_PREFERENCE_KEYS = {
   shareLinkNeverExpiresWarningDismissed:
     "shareLinkNeverExpiresWarningDismissed",
   shareLinkExpirationNoticeShown: "shareLinkExpirationNoticeShown",
+  shareClickMode: "shareClickMode",
 
   gallerySmoothTransitions: "gallerySmoothTransitions",
   galleryPreferPreview: "galleryPreferPreview",
@@ -93,6 +95,7 @@ interface UserPreferencesState {
   setNotificationsShowOnlyUnread: (showOnlyUnread: boolean) => void;
 
   setShareLinkExpireAfterMinutes: (expireAfterMinutes: number | null) => void;
+  setShareClickMode: (mode: ShareClickMode) => void;
 
   setGallerySmoothTransitions: (enabled: boolean) => void;
   setGalleryPreferPreview: (enabled: boolean) => void;
@@ -206,6 +209,12 @@ export const useUserPreferencesStore = create<UserPreferencesState>()((
       });
     },
 
+    setShareClickMode: (mode) => {
+      void get().updatePreferences({
+        [USER_PREFERENCE_KEYS.shareClickMode]: mode,
+      });
+    },
+
     setGallerySmoothTransitions: (enabled) => {
       void get().updatePreferences({
         [USER_PREFERENCE_KEYS.gallerySmoothTransitions]: enabled
@@ -299,6 +308,16 @@ export const selectShareLinkNeverExpiresWarningDismissed = (
   state.preferences[
     USER_PREFERENCE_KEYS.shareLinkNeverExpiresWarningDismissed
   ] === "true";
+
+export const selectShareClickMode = (
+  state: UserPreferencesState,
+): ShareClickMode | null => {
+  const mode = state.preferences[USER_PREFERENCE_KEYS.shareClickMode];
+  if (mode === "quick" || mode === "dialog") {
+    return mode;
+  }
+  return null;
+};
 
 export const selectGallerySmoothTransitions = (
   state: UserPreferencesState,

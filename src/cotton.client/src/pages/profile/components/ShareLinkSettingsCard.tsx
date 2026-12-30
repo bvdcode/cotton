@@ -1,17 +1,12 @@
 import { Link as LinkIcon } from "@mui/icons-material";
-import {
-  Alert,
-  Box,
-  Button,
-  ToggleButton,
-  ToggleButtonGroup,
-} from "@mui/material";
+import { Alert, Button, MenuItem, Stack, TextField } from "@mui/material";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useConfirm } from "material-ui-confirm";
 import {
   selectShareLinkExpireAfterMinutes,
   selectShareLinkNeverExpiresWarningDismissed,
+  selectShareClickMode,
   useUserPreferencesStore,
   USER_PREFERENCE_KEYS,
 } from "../../../shared/store/userPreferencesStore";
@@ -20,7 +15,7 @@ import { authApi } from "../../../shared/api/authApi";
 import { shareLinkExpirationPresets } from "../../../shared/utils/shareLinkExpiration";
 
 export const ShareLinkSettingsCard = () => {
-  const { t } = useTranslation("profile");
+  const { t } = useTranslation(["profile", "files"]);
   const confirm = useConfirm();
 
   const expireAfterMinutes = useUserPreferencesStore(
@@ -33,6 +28,8 @@ export const ShareLinkSettingsCard = () => {
   const warningDismissed = useUserPreferencesStore(
     selectShareLinkNeverExpiresWarningDismissed,
   );
+  const shareClickMode = useUserPreferencesStore(selectShareClickMode);
+  const setShareClickMode = useUserPreferencesStore((s) => s.setShareClickMode);
 
   const [invalidating, setInvalidating] = useState(false);
   const [invalidated, setInvalidated] = useState(false);
@@ -41,9 +38,22 @@ export const ShareLinkSettingsCard = () => {
   const selectedPreset = useMemo(
     () =>
       shareLinkExpirationPresets.find((p) => p.minutes === expireAfterMinutes)
-        ?.key ?? null,
+        ?.key ?? "",
     [expireAfterMinutes],
   );
+
+  const handleExpirationChange = (key: string) => {
+    const preset = shareLinkExpirationPresets.find((p) => p.key === key);
+    if (preset) {
+      setExpiration(preset.minutes);
+    }
+  };
+
+  const handleClickModeChange = (value: string) => {
+    if (value === "quick" || value === "dialog") {
+      setShareClickMode(value);
+    }
+  };
 
   const handleInvalidateAll = useCallback(async () => {
     await confirm({
@@ -80,61 +90,57 @@ export const ShareLinkSettingsCard = () => {
           : undefined
       }
     >
-      <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-        <Box
-          sx={{
-            display: "flex",
-            flexDirection: { xs: "column", sm: "row" },
-            gap: 1.5,
-            justifyContent: "space-between",
-            alignItems: { sm: "center" },
-          }}
+      <Stack spacing={2} sx={{ paddingY: 2 }}>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={2}
+          useFlexGap
+          sx={{ flexWrap: { sm: "wrap" } }}
         >
-          <ToggleButtonGroup
-            exclusive
+          <TextField
+            select
+            fullWidth
             size="small"
+            label={t("files:share.options.duration")}
+            sx={{ flex: { sm: "1 1 160px" } }}
             value={selectedPreset}
-            aria-label={t("shareLinks.description")}
-            onChange={(_, value: string | null) => {
-              if (!value) {
-                return;
-              }
-              const preset = shareLinkExpirationPresets.find(
-                (p) => p.key === value,
-              );
-              if (!preset) {
-                return;
-              }
-              setExpiration(preset.minutes);
-            }}
-            sx={{
-              width: { xs: "100%", sm: "auto" },
-              flexWrap: "wrap",
-              "& .MuiToggleButton-root": {
-                flex: { xs: "1 1 auto", sm: "0 0 auto" },
-                whiteSpace: "nowrap",
-              },
-            }}
+            onChange={(event) => handleExpirationChange(event.target.value)}
           >
             {shareLinkExpirationPresets.map((preset) => (
-              <ToggleButton key={preset.key} value={preset.key}>
+              <MenuItem key={preset.key} value={preset.key}>
                 {t(`shareLinks.presets.${preset.key}`)}
-              </ToggleButton>
+              </MenuItem>
             ))}
-          </ToggleButtonGroup>
+          </TextField>
+
+          <TextField
+            select
+            fullWidth
+            size="small"
+            label={t("shareLinks.clickMode.label")}
+            sx={{ flex: { sm: "2 1 280px" } }}
+            value={shareClickMode ?? ""}
+            onChange={(event) => handleClickModeChange(event.target.value)}
+          >
+            <MenuItem value="quick">
+              {t("files:share.clickMode.quick")}
+            </MenuItem>
+            <MenuItem value="dialog">
+              {t("files:share.clickMode.dialog")}
+            </MenuItem>
+          </TextField>
 
           <Button
             variant="outlined"
             color="error"
             onClick={handleInvalidateAll}
             disabled={invalidating}
-            sx={{ width: { xs: "100%", sm: "auto" }, whiteSpace: "nowrap" }}
           >
             {invalidating
               ? t("shareLinks.invalidating")
               : t("shareLinks.invalidateAll")}
           </Button>
-        </Box>
+        </Stack>
 
         {invalidated && (
           <Alert severity="success">{t("shareLinks.invalidated")}</Alert>
@@ -161,7 +167,7 @@ export const ShareLinkSettingsCard = () => {
             {t("shareLinks.neverExpiresDescription")}
           </Alert>
         )}
-      </Box>
+      </Stack>
     </ProfileAccordionCard>
   );
 };

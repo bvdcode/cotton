@@ -21,6 +21,7 @@ import { useAuth } from "../../features/auth";
 import { OPEN_SEARCH_EVENT, SearchModal } from "../../features/search";
 import { useServerSettingsQuery } from "../../shared/api/queries/serverSettings";
 import { AudioPlayerBar } from "../components/AudioPlayerBar";
+import { ShareHost } from "../../shared/ui/ShareHost";
 import { ErrorBoundary } from "../../shared/ui/ErrorBoundary";
 import { isSystemKeyboardShortcut } from "../../shared/utils/keyboardShortcuts";
 
@@ -192,6 +193,7 @@ export const AppLayout = ({ routes }: AppLayoutProps) => {
       <UploadFilePicker />
       <TaskQueueWidget />
       <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <ShareHost />
     </Box>
   );
 };

@@ -1,14 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MouseEvent, PointerEvent } from "react";
+import type { PressOrigin } from "../types/share";
+import { getPressOrigin } from "../utils/pressOrigin";
 
-const HOLD_DELAY_MS = 500;
+export const HOLD_DELAY_MS = 500;
 const MOVE_TOLERANCE_PX = 8;
 
-export const useLongPress = (onLongPress: () => void, disabled = false) => {
+export const useLongPress = (
+  onLongPress: (origin: PressOrigin) => void,
+  disabled = false,
+) => {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const start = useRef<{ id: number; x: number; y: number } | null>(null);
   const held = useRef(false);
   const [ready, setReady] = useState(false);
+  const [pressing, setPressing] = useState(false);
+  const [origin, setOrigin] = useState<PressOrigin | null>(null);
 
   const clear = useCallback(() => {
     if (timer.current !== null) {
@@ -21,10 +28,12 @@ export const useLongPress = (onLongPress: () => void, disabled = false) => {
   const cancel = useCallback(() => {
     clear();
     setReady(false);
+    setPressing(false);
   }, [clear]);
 
-  if (disabled && ready) {
+  if (disabled && (ready || pressing)) {
     setReady(false);
+    setPressing(false);
   }
 
   useEffect(() => {
@@ -46,6 +55,8 @@ export const useLongPress = (onLongPress: () => void, disabled = false) => {
         x: event.clientX,
         y: event.clientY,
       };
+      setOrigin(getPressOrigin(event.currentTarget));
+      setPressing(true);
       timer.current = setTimeout(() => {
         held.current = true;
         timer.current = null;
@@ -68,7 +79,7 @@ export const useLongPress = (onLongPress: () => void, disabled = false) => {
         !disabled && held.current && start.current?.id === event.pointerId;
       cancel();
       if (activate) {
-        onLongPress();
+        onLongPress(getPressOrigin(event.currentTarget));
       }
     },
     onPointerCancel: cancel,
@@ -84,5 +95,5 @@ export const useLongPress = (onLongPress: () => void, disabled = false) => {
       event.preventDefault();
     },
   };
-  return { handlers, ready };
+  return { handlers, ready, pressing, origin };
 };

@@ -1,4 +1,6 @@
 import type { DirectoryListingOptions } from "../types/DirectoryListingOptions";
+import type { ShareLinkTarget } from "../../types/share";
+import type { ShareLinkSettings } from "../../utils/createShareLink";
 
 const notificationsRoot = ["notifications"] as const;
 const layoutsRoot = ["layouts"] as const;
@@ -11,6 +13,7 @@ const fileVersionsRoot = ["fileVersions"] as const;
 const oidcRoot = ["oidc"] as const;
 const nodeChildrenRoot = ["nodeChildren"] as const;
 const nodeSharingRoot = ["nodeSharing"] as const;
+const shareLinkRoot = ["shareLink"] as const;
 
 export const queryKeys = {
   nodeNavigation: {
@@ -57,6 +60,8 @@ export const queryKeys = {
     node: (nodeId: string, userId: string) =>
       [...nodeSharingRoot, "node", nodeId, userId] as const,
   },
+  shareLink: (target: ShareLinkTarget, settings: ShareLinkSettings) =>
+    [...shareLinkRoot, target.kind, target.id, settings] as const,
   notifications: {
     all: () => notificationsRoot,
     list: (filters: { unreadOnly: boolean }) =>

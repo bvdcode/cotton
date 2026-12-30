@@ -16,6 +16,7 @@ import { RenamableItemCard } from "../RenamableItemCard";
 import { getFileIcon } from "@shared/utils/icons";
 import { formatBytes } from "../../../../shared/utils/formatBytes";
 import { getFileTypeInfo } from "@shared/utils/fileTypes";
+import type { ShareLinkTarget } from "@shared/types/share";
 import type {
   FileOperations,
   FileSystemTile,
@@ -155,11 +156,16 @@ const buildFileTileActions = (options: {
     });
   }
   if (!readOnly && fileOperations.onShare && !fileEncrypted) {
+    const shareTarget: ShareLinkTarget = {
+      kind: "file",
+      id: file.id,
+      name: file.name,
+    };
     actions.push({
       icon: <Share />,
-      onClick: () => fileOperations.onShare?.(file.id, file.name),
+      onClick: (origin) => fileOperations.onShare?.(shareTarget, origin),
       tooltip: t("actions.share", { ns: "common" }),
-      shareTarget: { kind: "file", id: file.id, name: file.name },
+      shareTarget,
     });
   }
   if (!readOnly && fileOperations.onStartRename) {

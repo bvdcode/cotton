@@ -1788,6 +1788,9 @@
     "shareLinks": {
       "title": "Liens de partage",
       "description": "Contrôlez la durée de validité des liens de partage générés.",
+      "clickMode": {
+        "label": "Clic sur Partager"
+      },
       "current": "Actuel : {{days}} jours",
       "presets": {
         "week": "Semaine",
@@ -1799,7 +1802,7 @@
         "threeYears": "3 ans",
         "never": "Sans expiration"
       },
-      "invalidateAll": "Invalider tous les liens de partage",
+      "invalidateAll": "Invalider tous les liens",
       "invalidating": "Invalidation en cours...",
       "invalidated": "Tous les liens de partage ont été invalidés.",
       "invalidateConfirmTitle": "Invalider tous les liens de partage ?",
@@ -2630,7 +2633,6 @@
       "folderMessage": "Découvrez le dossier « {{name}} » sur Cotton Cloud",
       "errors": {
         "link": "Échec de la génération du lien de partage.",
-        "token": "Échec de l'extraction du jeton de partage.",
         "copy": "Échec de la copie du lien dans le presse-papiers."
       },
       "people": {
@@ -2669,6 +2671,13 @@
         "create": "Créer le lien",
         "link": "Lien public",
         "hideFolderContent": "Masquer le contenu du dossier"
+      },
+      "clickMode": {
+        "title": "Que doit faire Partager ?",
+        "quick": "Envoyer le lien immédiatement",
+        "quickDetails": "Maintenez la pression pour afficher les options",
+        "dialog": "Ouvrir la fenêtre de partage",
+        "dialogDetails": "Lien, expiration et personnes autorisées"
       }
     },
     "preview": {

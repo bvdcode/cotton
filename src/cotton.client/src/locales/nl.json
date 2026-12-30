@@ -1787,6 +1787,9 @@
     "shareLinks": {
       "title": "Deellinks",
       "description": "Bepaal hoe lang gegenereerde deellinks geldig blijven.",
+      "clickMode": {
+        "label": "Op Delen klikken"
+      },
       "current": "Huidig: {{days}} dagen",
       "presets": {
         "week": "Week",
@@ -2631,7 +2634,6 @@
       "folderMessage": "Bekijk de map \"{{name}}\" op Cotton Cloud",
       "errors": {
         "link": "Genereren van deellink mislukt.",
-        "token": "Extractie van het deeltoken mislukt.",
         "copy": "Kopiëren van de link naar het klembord mislukt."
       },
       "people": {
@@ -2670,6 +2672,13 @@
         "create": "Link maken",
         "link": "Openbare link",
         "hideFolderContent": "Mapinhoud verbergen"
+      },
+      "clickMode": {
+        "title": "Wat moet Delen doen?",
+        "quick": "Link meteen verzenden",
+        "quickDetails": "Houd ingedrukt voor opties",
+        "dialog": "Deelvenster openen",
+        "dialogDetails": "Link, verloopdatum en mensen met toegang"
       }
     },
     "preview": {

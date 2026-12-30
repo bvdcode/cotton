@@ -1,3 +1,4 @@
+import type { ShareLinkTarget } from "../types/share";
 import { describe, expect, it, vi } from "vitest";
 import {
   buildFileOperations,
@@ -43,7 +44,12 @@ describe("buildFolderOperations", () => {
   it("forwards folder actions to the right callbacks", () => {
     const hook = makeFolderHook();
     const onClick = vi.fn();
-    const onShare = vi.fn().mockResolvedValue(undefined);
+    const onShare = vi.fn();
+    const shareTarget: ShareLinkTarget = {
+      kind: "folder",
+      id: "folder-2",
+      name: "Photos",
+    };
     const onCut = vi.fn();
     const onToggleEncryptionPolicy = vi.fn();
     const ops = buildFolderOperations(
@@ -59,7 +65,7 @@ describe("buildFolderOperations", () => {
     ops.onConfirmRename?.();
     ops.onCancelRename?.();
     ops.onDelete?.("folder-2", "Photos");
-    ops.onShare?.("folder-2", "Photos");
+    ops.onShare?.(shareTarget);
     ops.onCut?.("folder-2");
     ops.onToggleEncryptionPolicy?.("folder-2", true);
 
@@ -68,7 +74,7 @@ describe("buildFolderOperations", () => {
     expect(hook.handleConfirmRename).toHaveBeenCalled();
     expect(hook.handleCancelRename).toHaveBeenCalled();
     expect(hook.handleDeleteFolder).toHaveBeenCalledWith("folder-2", "Photos");
-    expect(onShare).toHaveBeenCalledWith("folder-2", "Photos");
+    expect(onShare).toHaveBeenCalledWith(shareTarget);
     expect(onCut).toHaveBeenCalledWith("folder-2");
     expect(onToggleEncryptionPolicy).toHaveBeenCalledWith("folder-2", true);
   });
@@ -123,7 +129,12 @@ describe("buildFileOperations", () => {
     const hook = makeFileHook();
     const onClick = vi.fn();
     const onDownload = vi.fn().mockResolvedValue(undefined);
-    const onShare = vi.fn().mockResolvedValue(undefined);
+    const onShare = vi.fn();
+    const shareTarget: ShareLinkTarget = {
+      kind: "file",
+      id: "file-1",
+      name: "report.pdf",
+    };
     const onVersions = vi.fn();
     const onCut = vi.fn();
     const onMediaClick = vi.fn();
@@ -142,7 +153,7 @@ describe("buildFileOperations", () => {
     ops.onCancelRename?.();
     ops.onDelete?.("file-1", "report.pdf");
     ops.onDownload?.("file-1", "report.pdf");
-    ops.onShare?.("file-1", "report.pdf");
+    ops.onShare?.(shareTarget);
     ops.onVersions?.("file-1", "report.pdf");
     ops.onCut?.("file-1");
     ops.onMediaClick?.("file-1");
@@ -153,7 +164,7 @@ describe("buildFileOperations", () => {
     expect(hook.handleCancelRename).toHaveBeenCalled();
     expect(hook.handleDeleteFile).toHaveBeenCalledWith("file-1", "report.pdf");
     expect(onDownload).toHaveBeenCalledWith("file-1", "report.pdf");
-    expect(onShare).toHaveBeenCalledWith("file-1", "report.pdf");
+    expect(onShare).toHaveBeenCalledWith(shareTarget);
     expect(onVersions).toHaveBeenCalledWith("file-1", "report.pdf");
     expect(onCut).toHaveBeenCalledWith("file-1");
     expect(onMediaClick).toHaveBeenCalledWith("file-1");

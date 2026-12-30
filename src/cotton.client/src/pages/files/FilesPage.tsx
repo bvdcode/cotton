@@ -246,6 +246,8 @@ export const FilesPage: React.FC = () => {
     activeCurrentNode,
     clipboardCount: move.clipboardCount,
     confirm,
+    currentFolderEncrypted:
+      encryption.currentFolderEncryptionPolicy.effectiveEnabled,
     currentFolderName: currentNode?.name,
     fileSelection,
     handleCutSelection: move.handleCutSelection,
@@ -288,9 +290,6 @@ export const FilesPage: React.FC = () => {
             tiles={tiles}
             viewMode={viewMode}
             readOnly={readOnly}
-            currentFolderEncrypted={
-              encryption.currentFolderEncryptionPolicy.effectiveEnabled
-            }
           />
         }
         layoutType={layoutType}

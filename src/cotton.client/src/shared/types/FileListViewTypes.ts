@@ -1,3 +1,4 @@
+import type { ShareHandler } from "./share";
 import type { NodeDto } from "../api/layoutsApi";
 import type { GridFilterModel, GridSortModel } from "@mui/x-data-grid";
 import type { NodeFileManifestDto } from "../api/nodesApi";
@@ -73,7 +74,7 @@ export interface FolderOperations {
   onRestore?: (folderId: string, name: string) => void;
   onDelete?: (folderId: string, name: string) => void;
   onDownload?: (folderId: string, name: string) => void;
-  onShare?: (folderId: string, name: string) => void;
+  onShare?: ShareHandler;
   onCopy?: (folderId: string) => void;
   onCut?: (folderId: string) => void;
   onTogglePin?: (folderId: string) => void;
@@ -101,7 +102,7 @@ export interface FileOperations {
   onDelete?: (fileId: string, name: string) => void;
   onDownload?: (fileId: string, name: string) => void;
   onVersions?: (fileId: string, name: string) => void;
-  onShare?: (fileId: string, name: string) => void;
+  onShare?: ShareHandler;
   onCopy?: (fileId: string) => void;
   onCut?: (fileId: string) => void;
   onClick: (fileId: string, name: string, sizeBytes?: number) => void;

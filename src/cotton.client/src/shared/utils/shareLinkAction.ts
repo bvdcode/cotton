@@ -4,6 +4,8 @@ export interface ShareLinkActionArgs {
   url: string;
 }
 
+export type SystemShareOutcome = "shared" | "aborted" | "unavailable";
+
 export type ShareLinkActionOutcome =
   | { kind: "shared" }
   | { kind: "copied" }
@@ -12,6 +14,32 @@ export type ShareLinkActionOutcome =
 
 function isAbortError<T>(error: T): boolean {
   return error instanceof Error && error.name === "AbortError";
+}
+
+export const canOpenSystemShare = (): boolean =>
+  typeof navigator !== "undefined" && typeof navigator.share === "function";
+
+export async function openSystemShare(
+  args: ShareLinkActionArgs,
+): Promise<SystemShareOutcome> {
+  if (!canOpenSystemShare()) {
+    return "unavailable";
+  }
+  try {
+    await navigator.share(args);
+    return "shared";
+  } catch (error) {
+    return isAbortError(error) ? "aborted" : "unavailable";
+  }
+}
+
+export async function copyShareLink(url: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(url);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -24,28 +52,14 @@ function isAbortError<T>(error: T): boolean {
 export async function shareLinkAction(
   args: ShareLinkActionArgs,
 ): Promise<ShareLinkActionOutcome> {
-  if (
-    typeof navigator !== "undefined" &&
-    typeof navigator.share === "function"
-  ) {
-    try {
-      await navigator.share({
-        title: args.title,
-        text: args.text,
-        url: args.url,
-      });
-      return { kind: "shared" };
-    } catch (e) {
-      if (isAbortError(e)) {
-        return { kind: "aborted" };
-      }
-    }
-  }
-
-  try {
-    await navigator.clipboard.writeText(args.url);
-    return { kind: "copied" };
-  } catch {
-    return { kind: "error", error: "copyFailed" };
+  const outcome = await openSystemShare(args);
+  switch (outcome) {
+    case "shared":
+    case "aborted":
+      return { kind: outcome };
+    case "unavailable":
+      return (await copyShareLink(args.url))
+        ? { kind: "copied" }
+        : { kind: "error", error: "copyFailed" };
   }
 }

@@ -1789,6 +1789,9 @@
     "shareLinks": {
       "title": "Odkazy ke sdílení",
       "description": "Ovlivněte, jak dlouho zůstanou vygenerované odkazy ke sdílení platné.",
+      "clickMode": {
+        "label": "Kliknutí na Sdílet"
+      },
       "current": "Aktuálně: {{days}} dní",
       "presets": {
         "week": "Týden",
@@ -1800,7 +1803,7 @@
         "threeYears": "3 roky",
         "never": "Bez omezení"
       },
-      "invalidateAll": "Zneplatnit všechny odkazy ke sdílení",
+      "invalidateAll": "Zneplatnit všechny odkazy",
       "invalidating": "Probíhá zneplatňování...",
       "invalidated": "Všechny odkazy ke sdílení byly zneplatněny.",
       "invalidateConfirmTitle": "Zneplatnit všechny odkazy ke sdílení?",
@@ -2647,7 +2650,6 @@
       "folderMessage": "Podívejte se na složku \"{{name}}\" v Cotton Cloud",
       "errors": {
         "link": "Vygenerování odkazu ke sdílení se nezdařilo.",
-        "token": "Extrakce tokenu ke sdílení se nezdařila.",
         "copy": "Zkopírování odkazu do schránky se nezdařilo."
       },
       "people": {
@@ -2686,6 +2688,13 @@
         "create": "Vytvořit odkaz",
         "link": "Veřejný odkaz",
         "hideFolderContent": "Skrýt obsah složky"
+      },
+      "clickMode": {
+        "title": "Co má Sdílet udělat?",
+        "quick": "Odeslat odkaz ihned",
+        "quickDetails": "Podržením otevřete možnosti",
+        "dialog": "Otevřít okno sdílení",
+        "dialogDetails": "Odkaz, platnost a osoby s přístupem"
       }
     },
     "preview": {

@@ -1,30 +1,25 @@
 import { MoreHoriz } from "@mui/icons-material";
 import { IconButton, Tooltip } from "@mui/material";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ShareLinkTarget } from "@shared/utils/shareLinkOptions";
-import { ShareLinkDialog } from "./ShareLinkDialog";
+import { useShare } from "@shared/hooks/useShare";
+import type { ShareLinkTarget } from "@shared/types/share";
+import { getPressOrigin } from "@shared/utils/pressOrigin";
 
 export const ShareOptionsButton = ({ target }: { target: ShareLinkTarget }) => {
   const { t } = useTranslation("files");
-  const [open, setOpen] = useState(false);
+  const { openShareDialog } = useShare();
   return (
-    <>
-      <Tooltip title={t("share.options.title")}>
-        <IconButton
-          size="small"
-          aria-label={t("share.options.title")}
-          onClick={(event) => {
-            event.stopPropagation();
-            setOpen(true);
-          }}
-        >
-          <MoreHoriz fontSize="small" />
-        </IconButton>
-      </Tooltip>
-      {open && (
-        <ShareLinkDialog target={target} onClose={() => setOpen(false)} />
-      )}
-    </>
+    <Tooltip title={t("share.options.title")}>
+      <IconButton
+        size="small"
+        aria-label={t("share.options.title")}
+        onClick={(event) => {
+          event.stopPropagation();
+          openShareDialog(target, getPressOrigin(event.currentTarget));
+        }}
+      >
+        <MoreHoriz fontSize="small" />
+      </IconButton>
+    </Tooltip>
   );
 };

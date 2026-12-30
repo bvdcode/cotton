@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import {
   ContentCut,
   ContentCopy,
@@ -15,8 +15,9 @@ import type { FileSelectionState } from "@shared/hooks/useFileSelection";
 import { useLongPress } from "@shared/hooks/useLongPress";
 import type { FileSystemTile } from "@shared/types/FileListViewTypes";
 import { downloadArchive } from "@shared/utils/fileHandlers";
-import { shareFolder } from "@shared/utils/shareFolder";
-import type { ShareLinkTarget } from "@shared/utils/shareLinkOptions";
+import { getPressOrigin } from "@shared/utils/pressOrigin";
+import { useShare } from "@shared/hooks/useShare";
+import type { ShareHandler, ShareLinkTarget } from "@shared/types/share";
 import type { PageHeaderProps } from "../components/PageHeader";
 import { buildSelectionArchiveRequest } from "../filesPageModel";
 import { useDeleteSelectedItems } from "./useDeleteSelectedItems";
@@ -24,6 +25,7 @@ import { useDeleteSelectedItems } from "./useDeleteSelectedItems";
 interface UseFilesSelectionActionsOptions {
   activeCurrentNode: NodeDto | null;
   clipboardCount: number;
+  currentFolderEncrypted: boolean;
   currentFolderName?: string | null;
   fileSelection: FileSelectionState;
   handleCutSelection: () => void;
@@ -42,16 +44,15 @@ interface UseFilesSelectionActionsOptions {
 
 interface FilesSelectionActions {
   customActionItems: PageHeaderProps["customActionItems"];
-  shareDialogTarget: ShareLinkTarget | null;
-  closeShareDialog: () => void;
   handleDownloadFolder: (folderId: string, folderName: string) => Promise<void>;
-  handleShareFolder: (folderId: string, folderName: string) => Promise<void>;
+  handleShareFolder: ShareHandler;
 }
 
 export const useFilesSelectionActions = ({
   activeCurrentNode,
   clipboardCount,
   confirm,
+  currentFolderEncrypted,
   currentFolderName,
   fileSelection,
   handleCutSelection,
@@ -66,29 +67,23 @@ export const useFilesSelectionActions = ({
   tiles,
   readOnly = false,
 }: UseFilesSelectionActionsOptions): FilesSelectionActions => {
-  const [shareDialogTarget, setShareDialogTarget] =
-    useState<ShareLinkTarget | null>(null);
-  const closeShareDialog = useCallback(() => setShareDialogTarget(null), []);
-  if (shareDialogTarget && shareDialogTarget.id !== nodeId) {
-    setShareDialogTarget(null);
-  }
-  const shareDisabled = loading || !activeCurrentNode;
-  const shareHold = useLongPress(() => {
-    if (activeCurrentNode) {
-      setShareDialogTarget({
+  const { share, openShareDialog } = useShare();
+  const shareTarget = useMemo<ShareLinkTarget | null>(
+    () =>
+      activeCurrentNode && {
         kind: "folder",
         id: activeCurrentNode.id,
         name: activeCurrentNode.name,
-      });
+        encrypted: currentFolderEncrypted,
+      },
+    [activeCurrentNode, currentFolderEncrypted],
+  );
+  const shareDisabled = loading || !shareTarget;
+  const shareHold = useLongPress((origin) => {
+    if (shareTarget) {
+      openShareDialog(shareTarget, origin);
     }
   }, shareDisabled || fileSelection.selectionMode);
-
-  const handleShareFolder = useCallback(
-    async (folderId: string, folderName: string) => {
-      await shareFolder(folderId, folderName, t);
-    },
-    [t],
-  );
 
   const handleDownloadFolder = useCallback(
     async (folderId: string, folderName: string) => {
@@ -134,14 +129,6 @@ export const useFilesSelectionActions = ({
     showToast,
   });
 
-  const handleShareCurrentFolder = useCallback(() => {
-    if (!activeCurrentNode) {
-      return;
-    }
-
-    void handleShareFolder(activeCurrentNode.id, activeCurrentNode.name);
-  }, [activeCurrentNode, handleShareFolder]);
-
   const customActionItems = useMemo(() => {
     const items: NonNullable<PageHeaderProps["customActionItems"]> = [];
 
@@ -150,7 +137,14 @@ export const useFilesSelectionActions = ({
         key: "share-current-folder",
         icon: <ShareIcon />,
         title: t("actions.share", { ns: "common" }),
-        onClick: handleShareCurrentFolder,
+        onClick: (event) => {
+          if (shareTarget) {
+            share(
+              shareTarget,
+              event ? getPressOrigin(event.currentTarget) : undefined,
+            );
+          }
+        },
         disabled: shareDisabled,
         hold: {
           ...shareHold,
@@ -225,11 +219,12 @@ export const useFilesSelectionActions = ({
     handleDeleteSelected,
     handleDownloadSelection,
     handlePasteHere,
-    handleShareCurrentFolder,
     loading,
     nodeId,
+    share,
     shareDisabled,
     shareHold,
+    shareTarget,
     t,
     readOnly,
   ]);
@@ -237,17 +232,9 @@ export const useFilesSelectionActions = ({
   return useMemo(
     () => ({
       customActionItems,
-      shareDialogTarget,
-      closeShareDialog,
       handleDownloadFolder,
-      handleShareFolder,
+      handleShareFolder: share,
     }),
-    [
-      closeShareDialog,
-      customActionItems,
-      handleDownloadFolder,
-      handleShareFolder,
-      shareDialogTarget,
-    ],
+    [customActionItems, handleDownloadFolder, share],
   );
 };

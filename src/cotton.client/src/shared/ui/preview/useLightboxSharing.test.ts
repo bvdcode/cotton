@@ -1,9 +1,9 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SlideWithTitle } from "@shared/types/mediaLightbox";
 import { filesApi } from "@shared/api/filesApi";
 import { useUserPreferencesStore } from "@shared/store/userPreferencesStore";
-import { shareFile } from "@shared/utils/shareFile";
+import { shareQuickly } from "@shared/utils/shareQuickly";
 import { shareLinkAction } from "@shared/utils/shareLinkAction";
 import i18n from "../../../i18n";
 import { useLightboxSharing } from "./useLightboxSharing";
@@ -12,7 +12,7 @@ vi.mock("@shared/api/filesApi", () => ({
   filesApi: { getShareLink: vi.fn() },
 }));
 vi.mock("@shared/ui/notifications", () => ({
-  toast: { error: vi.fn(), success: vi.fn() },
+  toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
 }));
 
 const slide: SlideWithTitle = {
@@ -49,16 +49,17 @@ describe("gallery sharing", () => {
           "/api/v1/files/photo-id/download?downloadToken=one-day-download",
         );
       const { result } = renderHook(() =>
-        useLightboxSharing(download, (id, name) =>
-          shareFile(id, name, i18n.getFixedT("en", "files")),
+        useLightboxSharing(download, (target) =>
+          shareQuickly(target, i18n.getFixedT("en", "files")),
         ),
       );
 
-      await act(() => result.current.handleCustomShare({ slide }));
+      await act(async () => result.current.handleCustomShare({ slide }));
 
       expect(filesApi.getShareLink).toHaveBeenCalledExactlyOnceWith(
         slide.fileId,
         minutes,
+        "",
       );
       expect(navigator.share).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -72,29 +73,35 @@ describe("gallery sharing", () => {
 
   it("reads the current preference for each share while the gallery stays open", async () => {
     const { result } = renderHook(() =>
-      useLightboxSharing(vi.fn(), (id, name) =>
-        shareFile(id, name, i18n.getFixedT("en", "files")),
+      useLightboxSharing(vi.fn(), (target) =>
+        shareQuickly(target, i18n.getFixedT("en", "files")),
       ),
     );
     useUserPreferencesStore.getState().hydrateFromRemote({
       shareLinkExpireAfterMinutes: "1440",
+      shareLinkExpirationNoticeShown: "true",
     });
-    await act(() => result.current.handleCustomShare({ slide }));
+    await act(async () => result.current.handleCustomShare({ slide }));
+    await waitFor(() => expect(navigator.share).toHaveBeenCalledTimes(1));
 
     useUserPreferencesStore.getState().hydrateFromRemote({
       shareLinkExpireAfterMinutes: "525600",
+      shareLinkExpirationNoticeShown: "true",
     });
-    await act(() => result.current.handleCustomShare({ slide }));
+    await act(async () => result.current.handleCustomShare({ slide }));
+    await waitFor(() => expect(navigator.share).toHaveBeenCalledTimes(2));
 
     expect(filesApi.getShareLink).toHaveBeenNthCalledWith(
       1,
       slide.fileId,
       1440,
+      "",
     );
     expect(filesApi.getShareLink).toHaveBeenNthCalledWith(
       2,
       slide.fileId,
       525600,
+      "",
     );
   });
 
@@ -114,7 +121,7 @@ describe("gallery sharing", () => {
       }),
     );
 
-    await act(() => result.current.handleCustomShare({ slide }));
+    await act(async () => result.current.handleCustomShare({ slide }));
 
     expect(navigator.share).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -126,7 +133,8 @@ describe("gallery sharing", () => {
   });
 
   it("downloads the original without creating a share", async () => {
-    const url = "/api/v1/files/photo-id/download?downloadToken=one-day-download";
+    const url =
+      "/api/v1/files/photo-id/download?downloadToken=one-day-download";
     const download = vi.fn().mockResolvedValue(url);
     const onShare = vi.fn().mockResolvedValue(undefined);
     const saveAs = vi.fn();

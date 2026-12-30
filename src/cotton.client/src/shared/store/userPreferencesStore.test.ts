@@ -3,7 +3,10 @@ import {
   userPreferencesApi,
   type UserPreferences,
 } from "../api/userPreferencesApi";
-import { useUserPreferencesStore } from "./userPreferencesStore";
+import {
+  selectShareClickMode,
+  useUserPreferencesStore,
+} from "./userPreferencesStore";
 
 vi.mock("../utils/clientDiagnostics", () => ({ reportClientError: vi.fn() }));
 
@@ -123,5 +126,32 @@ describe("user preference updates", () => {
       themeMode: "light",
     });
     expect(useUserPreferencesStore.getState().syncing).toBe(false);
+  });
+});
+
+describe("share click mode preference", () => {
+  it.each([
+    [{}, null],
+    [{ shareClickMode: "unexpected" }, null],
+    [{ shareClickMode: "quick" }, "quick"],
+    [{ shareClickMode: "dialog" }, "dialog"],
+  ] as const)("selects %s as %s", (preferences, expected) => {
+    useUserPreferencesStore.getState().hydrateFromRemote(preferences);
+
+    expect(selectShareClickMode(useUserPreferencesStore.getState())).toBe(
+      expected,
+    );
+  });
+
+  it("saves the selected mode under the share click mode key", async () => {
+    const update = vi
+      .spyOn(userPreferencesApi, "update")
+      .mockResolvedValue({ shareClickMode: "dialog" });
+
+    useUserPreferencesStore.getState().setShareClickMode("dialog");
+
+    await vi.waitFor(() =>
+      expect(update).toHaveBeenCalledWith({ shareClickMode: "dialog" }),
+    );
   });
 });

@@ -8,15 +8,16 @@ import {
 } from "@mui/material";
 import { MoreHoriz } from "@mui/icons-material";
 import { useTranslation } from "react-i18next";
-import { ShareLinkDialog } from "@shared/ui/ShareLinkDialog";
-import type { ShareLinkTarget } from "@shared/utils/shareLinkOptions";
+import { useShare } from "@shared/hooks/useShare";
+import type { PressOrigin, ShareLinkTarget } from "@shared/types/share";
+import { getPressOrigin } from "@shared/utils/pressOrigin";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { ReactNode, MouseEvent } from "react";
 import { memo, useState } from "react";
 
 export interface FileSystemItemCardAction {
   icon: ReactNode;
-  onClick: () => void;
+  onClick: (origin?: PressOrigin) => void;
   tooltip?: string;
   shareTarget?: ShareLinkTarget;
 }
@@ -51,7 +52,7 @@ const useActionMenu = () => {
   };
   const runAction = (action: FileSystemItemCardAction) => {
     setMenuAnchorEl(null);
-    action.onClick();
+    action.onClick(menuAnchorEl ? getPressOrigin(menuAnchorEl) : undefined);
   };
 
   return {
@@ -226,7 +227,7 @@ const FileSystemItemCardImpl = ({
 }: FileSystemItemCardProps) => {
   const clickable = typeof onClick === "function";
   const [isHovered, setIsHovered] = useState(false);
-  const [shareTarget, setShareTarget] = useState<ShareLinkTarget | null>(null);
+  const { openShareDialog } = useShare();
   const hasActions = actions.length > 0;
   const {
     actionsOpen,
@@ -316,15 +317,12 @@ const FileSystemItemCardImpl = ({
           onRunAction={runAction}
           onShareOptions={(target) => {
             handleCloseMenu();
-            setShareTarget(target);
+            openShareDialog(
+              target,
+              menuAnchorEl ? getPressOrigin(menuAnchorEl) : undefined,
+            );
           }}
           open={actionsOpen}
-        />
-      )}
-      {shareTarget && (
-        <ShareLinkDialog
-          target={shareTarget}
-          onClose={() => setShareTarget(null)}
         />
       )}
     </Box>

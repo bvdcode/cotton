@@ -217,7 +217,10 @@ describe("folder list actions", () => {
       "folder-1",
       "Reports",
     );
-    expect(operations.onShare).toHaveBeenCalledWith("folder-1", "Reports");
+    expect(operations.onShare).toHaveBeenCalledWith(
+      { kind: "folder", id: "folder-1", name: "Reports", encrypted: false },
+      expect.objectContaining({ size: expect.any(Number) }),
+    );
     expect(operations.onCut).toHaveBeenCalledWith("folder-1");
     expect(operations.onToggleEncryptionPolicy).toHaveBeenCalledWith(
       "folder-1",

@@ -1787,6 +1787,9 @@
     "shareLinks": {
       "title": "Enlaces para compartir",
       "description": "Controla cuánto tiempo son válidos los enlaces generados.",
+      "clickMode": {
+        "label": "Al hacer clic en Compartir"
+      },
       "current": "Actual: {{days}} días",
       "presets": {
         "week": "Semana",
@@ -2629,7 +2632,6 @@
       "folderMessage": "Mira la carpeta \"{{name}}\" en Cotton Cloud",
       "errors": {
         "link": "No se pudo generar el enlace para compartir.",
-        "token": "No se pudo extraer el token de compartición.",
         "copy": "No se pudo copiar el enlace al portapapeles."
       },
       "people": {
@@ -2668,6 +2670,13 @@
         "create": "Crear enlace",
         "link": "Enlace público",
         "hideFolderContent": "Ocultar contenido de la carpeta"
+      },
+      "clickMode": {
+        "title": "¿Qué debe hacer Compartir?",
+        "quick": "Enviar el enlace de inmediato",
+        "quickDetails": "Mantén pulsado para ver las opciones",
+        "dialog": "Abrir la ventana de compartir",
+        "dialogDetails": "Enlace, caducidad y personas con acceso"
       }
     },
     "preview": {

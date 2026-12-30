@@ -1789,6 +1789,9 @@
     "shareLinks": {
       "title": "Links de compartilhamento",
       "description": "Controle por quanto tempo os links de compartilhamento gerados permanecem válidos.",
+      "clickMode": {
+        "label": "Ao clicar em Compartilhar"
+      },
       "current": "Atual: {{days}} dias",
       "presets": {
         "week": "Semana",
@@ -1800,7 +1803,7 @@
         "threeYears": "3 anos",
         "never": "Sem validade"
       },
-      "invalidateAll": "Invalidar todos os links de compartilhamento",
+      "invalidateAll": "Invalidar todos os links",
       "invalidating": "Invalidando...",
       "invalidated": "Todos os links de compartilhamento foram invalidados.",
       "invalidateConfirmTitle": "Invalidar todos os links de compartilhamento?",
@@ -2633,7 +2636,6 @@
       "folderMessage": "Confira a pasta \"{{name}}\" no Cotton Cloud",
       "errors": {
         "link": "Falha ao gerar o link de compartilhamento.",
-        "token": "Falha ao extrair o token de compartilhamento.",
         "copy": "Falha ao copiar o link para a área de transferência."
       },
       "people": {
@@ -2672,6 +2674,13 @@
         "create": "Criar link",
         "link": "Link público",
         "hideFolderContent": "Ocultar conteúdo da pasta"
+      },
+      "clickMode": {
+        "title": "O que o compartilhamento deve fazer?",
+        "quick": "Enviar o link imediatamente",
+        "quickDetails": "Pressione e segure para ver as opções",
+        "dialog": "Abrir a janela de compartilhamento",
+        "dialogDetails": "Link, validade e pessoas com acesso"
       }
     },
     "preview": {

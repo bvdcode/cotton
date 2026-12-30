@@ -1,10 +1,16 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  fireEvent,
+  render as renderPlain,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import type { ReactElement, ReactNode } from "react";
 import { AxiosError } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { filesApi } from "@shared/api/filesApi";
 import { layoutsApi } from "@shared/api/layoutsApi";
 import { useUserPreferencesStore } from "@shared/store/userPreferencesStore";
-import { FileSystemItemCard } from "@pages/files/components/FileSystemItemCard";
 import { createHttpResponse } from "../../../test/httpFixtures";
 import { ShareLinkDialog } from "@shared/ui/ShareLinkDialog";
 
@@ -34,6 +40,25 @@ vi.mock("@shared/api/queries/nodeSharing", () => ({
 const target = { kind: "file", id: "file-1", name: "Photo.jpg" } as const;
 
 afterEach(() => vi.unstubAllGlobals());
+
+const render = (ui: ReactElement) => {
+  const client = new QueryClient();
+  return renderPlain(ui, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+};
+
+const findLink = (value: string) =>
+  waitFor(() =>
+    expect(
+      screen.getByRole("textbox", { name: "share.options.link" }),
+    ).toHaveValue(value ? `${window.location.origin}/s/${value}` : ""),
+  );
+
+const createButton = () =>
+  screen.findByRole("button", { name: "share.options.create" });
 
 const selectUnit = (unit: string) => {
   fireEvent.mouseDown(
@@ -85,21 +110,23 @@ describe("ShareLinkDialog", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("adds a person with Enter without creating a link", () => {
+  it("adds a person with Enter without creating another link", async () => {
     render(
       <ShareLinkDialog
         target={{ kind: "folder", id: "folder-1", name: "Shared" }}
         onClose={vi.fn()}
       />,
     );
+    await findLink("folder-link");
     const username = screen.getByRole("textbox", {
       name: "share.people.username",
     });
     fireEvent.change(username, { target: { value: "  alice  " } });
     fireEvent.keyDown(username, { key: "Enter" });
     expect(addPerson).toHaveBeenCalledWith("alice", expect.anything());
-    expect(layoutsApi.getNodeShareLink).not.toHaveBeenCalled();
+    expect(layoutsApi.getNodeShareLink).toHaveBeenCalledTimes(1);
   });
+
   it.each([
     [7, "weeks", 1],
     [30, "months", 1],
@@ -115,17 +142,14 @@ describe("ShareLinkDialog", () => {
       });
       render(<ShareLinkDialog target={target} onClose={vi.fn()} />);
       expect(screen.getByRole("dialog")).toHaveAccessibleName(
-        `share.options.title · ${target.name}`,
+        `common:actions.share · ${target.name}`,
       );
       expect(screen.getByRole("spinbutton")).toHaveValue(value);
       expect(screen.getByRole("combobox")).toHaveTextContent(
         `share.options.units.${unit}`,
       );
-      fireEvent.click(
-        screen.getByRole("button", { name: "share.options.create" }),
-      );
-      await screen.findByRole("textbox", { name: "share.options.link" });
-      expect(filesApi.getShareLink).toHaveBeenCalledWith(
+      await findLink("photo-link");
+      expect(filesApi.getShareLink).toHaveBeenCalledExactlyOnceWith(
         target.id,
         days * 24 * 60,
         "",
@@ -140,6 +164,7 @@ describe("ShareLinkDialog", () => {
         onClose={vi.fn()}
       />,
     );
+    await findLink("folder-link");
     const uploads = screen.getByRole("switch", {
       name: "share.options.allowUpload",
     });
@@ -155,11 +180,13 @@ describe("ShareLinkDialog", () => {
     expect(hidden).toBeDisabled();
     fireEvent.click(uploads);
     fireEvent.click(hidden);
-    fireEvent.click(
-      screen.getByRole("button", { name: "share.options.create" }),
+    fireEvent.click(await createButton());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "share.options.create" }),
+      ).not.toBeInTheDocument(),
     );
-    await screen.findByRole("textbox", { name: "share.options.link" });
-    expect(layoutsApi.getNodeShareLink).toHaveBeenCalledWith(
+    expect(layoutsApi.getNodeShareLink).toHaveBeenLastCalledWith(
       "folder",
       1440,
       "",
@@ -168,30 +195,38 @@ describe("ShareLinkDialog", () => {
     );
   });
 
-  it("only offers uploads for folder links and sends the selected permission", async () => {
+  it("hides a link that no longer matches the settings until a new one exists", async () => {
     render(
       <ShareLinkDialog
         target={{ kind: "folder", id: "folder", name: "Uploads" }}
         onClose={vi.fn()}
       />,
     );
+    await findLink("folder-link");
     const permission = screen.getByRole("switch", {
       name: "share.options.allowUpload",
     });
     expect(permission).not.toBeChecked();
     fireEvent.click(permission);
-    fireEvent.click(
-      screen.getByRole("button", { name: "share.options.create" }),
+    await findLink("");
+    expect(
+      screen.getByRole("button", { name: "common:actions.copy" }),
+    ).toBeDisabled();
+    fireEvent.click(await createButton());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "share.options.create" }),
+      ).not.toBeInTheDocument(),
     );
-    await screen.findByRole("textbox", { name: "share.options.link" });
-    expect(layoutsApi.getNodeShareLink).toHaveBeenCalledWith(
+    expect(layoutsApi.getNodeShareLink).toHaveBeenLastCalledWith(
       "folder",
       1440,
       "",
       true,
       false,
     );
-    expect(permission).toBeDisabled();
+    await findLink("folder-link");
+    expect(permission).toBeEnabled();
   });
 
   it("keeps standard Escape closing available", async () => {
@@ -211,7 +246,7 @@ describe("ShareLinkDialog", () => {
     expect(
       screen.queryByRole("switch", { name: "share.options.allowUpload" }),
     ).not.toBeInTheDocument();
-    expect(filesApi.getShareLink).not.toHaveBeenCalled();
+    await findLink("photo-link");
     expect(screen.getByRole("spinbutton")).toHaveValue(1);
     fireEvent.change(
       screen.getByRole("textbox", { name: "share.options.name" }),
@@ -221,11 +256,13 @@ describe("ShareLinkDialog", () => {
       target: { value: "2" },
     });
     selectUnit("hours");
-    fireEvent.click(
-      screen.getByRole("button", { name: "share.options.create" }),
+    fireEvent.click(await createButton());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "share.options.create" }),
+      ).not.toBeInTheDocument(),
     );
-    await screen.findByRole("textbox", { name: "share.options.link" });
-    expect(filesApi.getShareLink).toHaveBeenCalledExactlyOnceWith(
+    expect(filesApi.getShareLink).toHaveBeenLastCalledWith(
       "file-1",
       120,
       "holiday-Фото",
@@ -237,35 +274,22 @@ describe("ShareLinkDialog", () => {
     expect(layoutsApi.getNodeShareLink).not.toHaveBeenCalled();
   });
 
-  it("creates unlimited folder links and copies the public URL without regenerating it", async () => {
+  it("copies the link that was created on opening without regenerating it", async () => {
     const copy = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText: copy },
-    });
+    vi.stubGlobal("navigator", { clipboard: { writeText: copy } });
     render(
       <ShareLinkDialog
         target={{ kind: "folder", id: "folder-1", name: "Books" }}
         onClose={vi.fn()}
       />,
     );
-    selectUnit("never");
-    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole("button", { name: "share.options.create" }),
-    );
-    const link = await screen.findByRole("textbox", {
-      name: "share.options.link",
-    });
-    await waitFor(() => expect(link).toHaveFocus());
-    expect(link).toHaveValue(`${window.location.origin}/s/folder-link`);
-    expect(layoutsApi.getNodeShareLink).toHaveBeenCalledExactlyOnceWith(
-      "folder-1",
-      null,
-      "",
-      false,
-      false,
-    );
+    await findLink("folder-link");
+    expect(
+      screen.queryByRole("button", { name: "share.options.create" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "common:actions.share" }),
+    ).not.toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "common:actions.copy" }),
     );
@@ -274,27 +298,73 @@ describe("ShareLinkDialog", () => {
         `${window.location.origin}/s/folder-link`,
       ),
     );
-    expect(layoutsApi.getNodeShareLink).toHaveBeenCalledTimes(1);
-    expect(
-      screen.queryByRole("button", { name: "share.options.create" }),
-    ).not.toBeInTheDocument();
+    expect(layoutsApi.getNodeShareLink).toHaveBeenCalledExactlyOnceWith(
+      "folder-1",
+      1440,
+      "",
+      false,
+      false,
+    );
+  });
+
+  it("creates unlimited links", async () => {
+    render(<ShareLinkDialog target={target} onClose={vi.fn()} />);
+    await findLink("photo-link");
+    selectUnit("never");
+    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+    fireEvent.click(await createButton());
+    await waitFor(() =>
+      expect(filesApi.getShareLink).toHaveBeenLastCalledWith(
+        "file-1",
+        null,
+        "",
+      ),
+    );
+  });
+
+  it("sends the created link to the system share", async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { share: send });
+    render(<ShareLinkDialog target={target} onClose={vi.fn()} />);
+    await findLink("photo-link");
+    fireEvent.click(
+      screen.getByRole("button", { name: "common:actions.share" }),
+    );
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        title: target.name,
+        url: `${window.location.origin}/s/photo-link`,
+      }),
+    );
+  });
+
+  it("lets a failed first link be requested again", async () => {
+    vi.mocked(filesApi.getShareLink).mockRejectedValueOnce(
+      new Error("offline"),
+    );
+    render(<ShareLinkDialog target={target} onClose={vi.fn()} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "share.errors.link",
+    );
+    fireEvent.click(await createButton());
+    await findLink("photo-link");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("keeps the form editable when the custom address is already taken", async () => {
+    render(<ShareLinkDialog target={target} onClose={vi.fn()} />);
+    await findLink("photo-link");
     vi.mocked(filesApi.getShareLink).mockRejectedValueOnce(
       new AxiosError("Conflict", "409", undefined, undefined, {
         ...createHttpResponse({}),
         status: 409,
       }),
     );
-    render(<ShareLinkDialog target={target} onClose={vi.fn()} />);
     fireEvent.change(
       screen.getByRole("textbox", { name: "share.options.name" }),
       { target: { value: "photo" } },
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "share.options.create" }),
-    );
+    fireEvent.click(await createButton());
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "share.options.nameTaken",
     );
@@ -302,10 +372,12 @@ describe("ShareLinkDialog", () => {
       screen.getByRole("textbox", { name: "share.options.name" }),
       { target: { value: "photo-2" } },
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "share.options.create" }),
+    fireEvent.click(await createButton());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "share.options.create" }),
+      ).not.toBeInTheDocument(),
     );
-    await screen.findByRole("textbox", { name: "share.options.link" });
     expect(filesApi.getShareLink).toHaveBeenLastCalledWith(
       "file-1",
       1440,
@@ -313,13 +385,14 @@ describe("ShareLinkDialog", () => {
     );
   });
 
-  it("rejects URL delimiters and durations outside server limits", () => {
+  it("rejects URL delimiters and durations outside server limits", async () => {
     render(<ShareLinkDialog target={target} onClose={vi.fn()} />);
-    const create = screen.getByRole("button", { name: "share.options.create" });
+    await findLink("photo-link");
     fireEvent.change(
       screen.getByRole("textbox", { name: "share.options.name" }),
       { target: { value: "books?x=1" } },
     );
+    const create = await createButton();
     expect(create).toBeDisabled();
     fireEvent.change(
       screen.getByRole("textbox", { name: "share.options.name" }),
@@ -332,8 +405,8 @@ describe("ShareLinkDialog", () => {
     fireEvent.change(screen.getByRole("spinbutton"), {
       target: { value: "3650" },
     });
-    expect(create).toBeEnabled();
-    expect(filesApi.getShareLink).not.toHaveBeenCalled();
+    expect(await createButton()).toBeEnabled();
+    expect(filesApi.getShareLink).toHaveBeenCalledTimes(1);
   });
 
   it("preserves unlimited profile defaults", () => {
@@ -345,52 +418,5 @@ describe("ShareLinkDialog", () => {
       "share.options.units.never",
     );
     expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
-  });
-
-  it("opens options separately from quick sharing and does not navigate the card", async () => {
-    const quickShare = vi.fn();
-    const navigate = vi.fn();
-    render(
-      <FileSystemItemCard
-        title="Photo.jpg"
-        icon={null}
-        onClick={navigate}
-        actions={[
-          {
-            icon: null,
-            tooltip: "Share",
-            onClick: quickShare,
-            shareTarget: target,
-          },
-        ]}
-      />,
-    );
-    const menuButton =
-      document.querySelector<HTMLButtonElement>(".card-menu-button");
-    if (!menuButton) {
-      throw new Error("Menu button missing");
-    }
-    fireEvent.click(menuButton);
-    fireEvent.click(
-      screen.getByRole("button", { name: "share.options.title" }),
-    );
-    const dialog = await screen.findByRole("dialog");
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    expect(quickShare).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole("textbox", { name: "share.options.name" }),
-    );
-    fireEvent.keyDown(dialog, { key: "Enter" });
-    expect(navigate).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole("button", { name: "common:actions.cancel" }),
-    );
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
-    );
-    fireEvent.click(menuButton);
-    fireEvent.click(screen.getByRole("menuitem", { name: /Share/ }));
-    expect(quickShare).toHaveBeenCalledTimes(1);
-    expect(navigate).not.toHaveBeenCalled();
   });
 });

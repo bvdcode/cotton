@@ -1792,6 +1792,9 @@
     "shareLinks": {
       "title": "Linki udostępniania",
       "description": "Określ, jak długo wygenerowane linki udostępniania pozostają ważne.",
+      "clickMode": {
+        "label": "Kliknięcie „Udostępnij”"
+      },
       "current": "Obecnie: {{days}} dni",
       "presets": {
         "week": "Tydzień",
@@ -1803,7 +1806,7 @@
         "threeYears": "3 lata",
         "never": "Bezterminowo"
       },
-      "invalidateAll": "Unieważnij wszystkie linki udostępniania",
+      "invalidateAll": "Unieważnij wszystkie linki",
       "invalidating": "Unieważnianie...",
       "invalidated": "Wszystkie linki udostępniania zostały unieważnione.",
       "invalidateConfirmTitle": "Unieważnić wszystkie linki udostępniania?",
@@ -2650,7 +2653,6 @@
       "folderMessage": "Zobacz folder \"{{name}}\" w Cotton Cloud",
       "errors": {
         "link": "Nie udało się wygenerować linku udostępniania.",
-        "token": "Nie udało się wyodrębnić tokena udostępniania.",
         "copy": "Nie udało się skopiować linku do schowka."
       },
       "people": {
@@ -2689,6 +2691,13 @@
         "create": "Utwórz link",
         "link": "Link publiczny",
         "hideFolderContent": "Ukryj zawartość folderu"
+      },
+      "clickMode": {
+        "title": "Co ma zrobić Udostępnij?",
+        "quick": "Wyślij link od razu",
+        "quickDetails": "Przytrzymaj, aby zobaczyć opcje",
+        "dialog": "Otwórz okno udostępniania",
+        "dialogDetails": "Link, termin ważności i osoby z dostępem"
       }
     },
     "preview": {

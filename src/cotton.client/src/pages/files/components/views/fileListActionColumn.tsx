@@ -17,7 +17,8 @@ import {
 } from "@mui/icons-material";
 import type { GridColDef } from "@mui/x-data-grid";
 import { ShareOptionsButton } from "@shared/ui/ShareOptionsButton";
-import type { ShareLinkTarget } from "@shared/utils/shareLinkOptions";
+import type { PressOrigin, ShareLinkTarget } from "@shared/types/share";
+import { getPressOrigin } from "@shared/utils/pressOrigin";
 import {
   isFileEncrypted,
   isFolderEncryptionPolicyEnabled,
@@ -28,7 +29,7 @@ type RowActionButton = {
   key: string;
   icon: React.ReactNode;
   title: string;
-  onClick: () => void;
+  onClick: (origin: PressOrigin) => void;
   shareTarget?: ShareLinkTarget;
 };
 
@@ -38,7 +39,7 @@ const actionButton = (action: RowActionButton): React.ReactElement => (
       size="small"
       onClick={(event) => {
         event.stopPropagation();
-        action.onClick();
+        action.onClick(getPressOrigin(event.currentTarget));
       }}
       title={action.title}
     >
@@ -168,17 +169,18 @@ const buildFolderActionButtons = (
     });
   }
   if (operations.onShare) {
+    const shareTarget: ShareLinkTarget = {
+      kind: "folder",
+      id: row.id,
+      name: row.name,
+      encrypted: row.encryptionPolicy?.effectiveEnabled ?? false,
+    };
     actions.push({
       key: "share",
       icon: <Share fontSize="small" />,
       title: options.labels.share,
-      onClick: () => operations.onShare?.(row.id, row.name),
-      shareTarget: {
-        kind: "folder",
-        id: row.id,
-        name: row.name,
-        encrypted: row.encryptionPolicy?.effectiveEnabled ?? false,
-      },
+      onClick: (origin) => operations.onShare?.(shareTarget, origin),
+      shareTarget,
     });
   }
   if (operations.onCopy) {
@@ -260,12 +262,17 @@ const buildFileActionButtons = (
   }
 
   if (operations.onShare && !fileEncrypted) {
+    const shareTarget: ShareLinkTarget = {
+      kind: "file",
+      id: row.id,
+      name: row.name,
+    };
     actions.push({
       key: "share",
       icon: <Share fontSize="small" />,
       title: options.labels.share,
-      onClick: () => operations.onShare?.(row.id, row.name),
-      shareTarget: { kind: "file", id: row.id, name: row.name },
+      onClick: (origin) => operations.onShare?.(shareTarget, origin),
+      shareTarget,
     });
   }
   if (operations.onStartRename) {

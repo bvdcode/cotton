@@ -6,6 +6,7 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HoldBubbles } from "../ui/HoldBubbles";
 import { useLongPress } from "./useLongPress";
 
 class TestPointerEvent extends MouseEvent {
@@ -28,11 +29,14 @@ function HoldButton({
   onClick: () => void;
   disabled?: boolean;
 }) {
-  const { handlers, ready } = useLongPress(onHold, disabled);
+  const { handlers, ready, pressing, origin } = useLongPress(onHold, disabled);
   return (
-    <button {...handlers} onClick={onClick}>
-      {ready ? "Home" : "Up"}
-    </button>
+    <>
+      <button {...handlers} onClick={onClick}>
+        {ready ? "Home" : "Up"}
+      </button>
+      <HoldBubbles origin={origin} active={pressing} ready={ready} />
+    </>
   );
 }
 
@@ -48,6 +52,26 @@ afterEach(() => {
 });
 
 describe("useLongPress", () => {
+  it("shows bubbles while the button is held and passes its position on release", () => {
+    const onHold = vi.fn();
+    render(<HoldButton onHold={onHold} onClick={vi.fn()} />);
+    const button = screen.getByRole("button");
+    vi.spyOn(button, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(100, 40, 60, 40),
+    );
+    expect(screen.queryByTestId("hold-bubbles")).not.toBeInTheDocument();
+    fireEvent.pointerDown(button, { button: 0 });
+    expect(screen.getByTestId("hold-bubbles")).toHaveStyle({
+      left: "110px",
+      top: "40px",
+    });
+    act(() => vi.advanceTimersByTime(500));
+    fireEvent.pointerUp(button);
+    expect(onHold).toHaveBeenCalledExactlyOnceWith({ x: 130, y: 60, size: 40 });
+    act(() => vi.advanceTimersByTime(300));
+    expect(screen.queryByTestId("hold-bubbles")).not.toBeInTheDocument();
+  });
+
   it("resets the armed icon and cancels navigation when the pointer leaves", () => {
     const onHold = vi.fn();
     render(<HoldButton onHold={onHold} onClick={vi.fn()} />);

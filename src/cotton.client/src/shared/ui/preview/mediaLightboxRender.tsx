@@ -2,7 +2,6 @@ import React from "react";
 import type { Slide } from "yet-another-react-lightbox";
 import {
   Close,
-  Share as ShareIcon,
   Pause as PauseIcon,
   Download as DownloadIcon,
   Slideshow as SlideshowIcon,
@@ -42,7 +41,6 @@ export const useMediaLightboxRender = ({
       iconZoomOut: () => null,
       iconLoading: () => <CircularProgress size={28} />,
       iconClose: () => <Close />,
-      iconShare: () => <ShareIcon />,
       iconDownload: () => <DownloadIcon />,
       iconSlideshowPause: () => <PauseIcon />,
       iconSlideshowPlay: () => <SlideshowIcon />,

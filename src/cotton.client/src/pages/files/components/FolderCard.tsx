@@ -14,6 +14,7 @@ import {
 } from "@mui/icons-material";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import type { ShareHandler, ShareLinkTarget } from "@shared/types/share";
 import type { NodeDto } from "../../../shared/api/layoutsApi";
 import {
   isFolderEncryptionPolicyEnabled,
@@ -36,7 +37,7 @@ interface FolderCardProps {
   onRestore?: () => void;
   onDelete?: () => void;
   onDownload?: () => void;
-  onShare?: () => void;
+  onShare?: ShareHandler;
   onCut?: () => void;
   onCopy?: () => void;
   onTogglePin?: () => void;
@@ -144,19 +145,21 @@ const addShareAction = (
   actions: FolderAction[],
   options: FolderActionOptions,
 ) => {
-  if (options.onShare) {
+  const { onShare } = options;
+  if (onShare) {
+    const shareTarget: ShareLinkTarget = {
+      kind: "folder",
+      id: options.folder.id,
+      name: options.folder.name,
+      encrypted:
+        options.encryptionPolicyInherited ||
+        options.explicitEncryptionPolicyEnabled,
+    };
     actions.push({
       icon: <Share />,
-      onClick: options.onShare,
+      onClick: (origin) => onShare(shareTarget, origin),
       tooltip: options.t("common:actions.share"),
-      shareTarget: {
-        kind: "folder",
-        id: options.folder.id,
-        name: options.folder.name,
-        encrypted:
-          options.encryptionPolicyInherited ||
-          options.explicitEncryptionPolicyEnabled,
-      },
+      shareTarget,
     });
   }
 };
