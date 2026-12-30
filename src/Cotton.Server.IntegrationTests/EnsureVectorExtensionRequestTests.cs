@@ -29,6 +29,7 @@ namespace Cotton.Server.IntegrationTests
             ServiceCollection services = new();
             services.AddLogging();
             services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
+            Quartz.Logging.LogContext.SetCurrentLogProvider(NullLoggerFactory.Instance);
             services.AddQuartz(options =>
             {
                 options.SchedulerName = $"VectorSetupTests-{Guid.NewGuid():N}";

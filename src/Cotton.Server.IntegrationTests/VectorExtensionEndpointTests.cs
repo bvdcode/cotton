@@ -224,6 +224,7 @@ namespace Cotton.Server.IntegrationTests
             builder.WebHost.UseTestServer();
             builder.Services.AddSingleton(context);
             builder.Services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
+            Quartz.Logging.LogContext.SetCurrentLogProvider(NullLoggerFactory.Instance);
             builder.Services.AddMediator();
             if (indexBuilder is not null)
             {
