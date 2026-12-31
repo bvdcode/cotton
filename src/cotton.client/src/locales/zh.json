@@ -1388,29 +1388,29 @@
       "failedLoginAttempt": {
         "title": "登录尝试失败",
         "content": {
-          "withDevice": "有人尝试登录你的账户 '{{username}}'，但失败了。本次尝试来自 {{city}}、{{region}}、{{country}} 的 {{device}}（{{ip}}）。",
-          "withoutDevice": "有人尝试登录你的账户 '{{username}}'，但失败了。本次尝试来自 {{city}}、{{region}}、{{country}}（{{ip}}）。"
+          "withDevice": "有人尝试登录你的账户 '{{username}}'，但失败了。本次尝试来自 {{location}} 的 {{device}}（{{ip}}）。",
+          "withoutDevice": "有人尝试登录你的账户 '{{username}}'，但失败了。本次尝试来自 {{location}}（{{ip}}）。"
         }
       },
       "successfulLogin": {
         "title": "你的账户有新的登录",
         "content": {
-          "withDevice": "你的账户已从 {{city}}、{{region}}、{{country}} 的 {{device}}（{{ip}}）访问。如果这不是你本人操作，请立即保护账户。",
-          "withoutDevice": "你的账户已从 {{city}}、{{region}}、{{country}}（{{ip}}）访问。如果这不是你本人操作，请立即保护账户。"
+          "withDevice": "你的账户已从 {{location}} 的 {{device}}（{{ip}}）访问。如果这不是你本人操作，请立即保护账户。",
+          "withoutDevice": "你的账户已从 {{location}}（{{ip}}）访问。如果这不是你本人操作，请立即保护账户。"
         }
       },
       "otpDisabled": {
         "title": "双重身份验证已关闭",
         "content": {
-          "withDevice": "你的账户双重身份验证已从 {{city}}、{{region}}、{{country}} 的 {{device}}（{{ip}}）关闭。账户现在安全性较低。如果这不是你本人操作，请立即保护账户。",
-          "withoutDevice": "你的账户双重身份验证已从 {{city}}、{{region}}、{{country}}（{{ip}}）关闭。账户现在安全性较低。如果这不是你本人操作，请立即保护账户。"
+          "withDevice": "你的账户双重身份验证已从 {{location}} 的 {{device}}（{{ip}}）关闭。账户现在安全性较低。如果这不是你本人操作，请立即保护账户。",
+          "withoutDevice": "你的账户双重身份验证已从 {{location}}（{{ip}}）关闭。账户现在安全性较低。如果这不是你本人操作，请立即保护账户。"
         }
       },
       "otpEnabled": {
         "title": "双重身份验证已启用",
         "content": {
-          "withDevice": "你的账户双重身份验证已从 {{city}}、{{region}}、{{country}} 的 {{device}}（{{ip}}）启用。账户现在更安全。",
-          "withoutDevice": "你的账户双重身份验证已从 {{city}}、{{region}}、{{country}}（{{ip}}）启用。账户现在更安全。"
+          "withDevice": "你的账户双重身份验证已从 {{location}} 的 {{device}}（{{ip}}）启用。账户现在更安全。",
+          "withoutDevice": "你的账户双重身份验证已从 {{location}}（{{ip}}）启用。账户现在更安全。"
         }
       },
       "otpRecovered": {
@@ -1420,22 +1420,22 @@
       "totpFailedAttempt": {
         "title": "身份验证代码无效",
         "content": {
-          "withDevice": "有人输入了无效的双重身份验证代码（失败次数：{{totpFailedAttempts}}）。本次尝试来自 {{city}}、{{region}}、{{country}} 的 {{device}}（{{ip}}）。如果这不是你本人操作，你的账户可能正在遭受攻击。",
-          "withoutDevice": "有人输入了无效的双重身份验证代码（失败次数：{{totpFailedAttempts}}）。本次尝试来自 {{city}}、{{region}}、{{country}}（{{ip}}）。如果这不是你本人操作，你的账户可能正在遭受攻击。"
+          "withDevice": "有人输入了无效的双重身份验证代码（失败次数：{{totpFailedAttempts}}）。本次尝试来自 {{location}} 的 {{device}}（{{ip}}）。如果这不是你本人操作，你的账户可能正在遭受攻击。",
+          "withoutDevice": "有人输入了无效的双重身份验证代码（失败次数：{{totpFailedAttempts}}）。本次尝试来自 {{location}}（{{ip}}）。如果这不是你本人操作，你的账户可能正在遭受攻击。"
         }
       },
       "totpLockout": {
         "title": "账户已临时锁定",
         "content": {
-          "withDevice": "你的账户因 {{maxFailedAttempts}} 次身份验证失败而被临时锁定。最后一次尝试来自 {{city}}、{{region}}、{{country}} 的 {{device}}（{{ip}}）。请稍后再试。",
-          "withoutDevice": "你的账户因 {{maxFailedAttempts}} 次身份验证失败而被临时锁定。最后一次尝试来自 {{city}}、{{region}}、{{country}}（{{ip}}）。请稍后再试。"
+          "withDevice": "你的账户因 {{maxFailedAttempts}} 次身份验证失败而被临时锁定。最后一次尝试来自 {{location}} 的 {{device}}（{{ip}}）。请稍后再试。",
+          "withoutDevice": "你的账户因 {{maxFailedAttempts}} 次身份验证失败而被临时锁定。最后一次尝试来自 {{location}}（{{ip}}）。请稍后再试。"
         }
       },
       "webDavTokenReset": {
         "title": "WebDAV 访问令牌已更改",
         "content": {
-          "withDevice": "你的 WebDAV 访问令牌已从 {{city}}、{{region}}、{{country}} 的 {{device}}（{{ip}}）重置。请在 WebDAV 客户端中更新令牌。",
-          "withoutDevice": "你的 WebDAV 访问令牌已从 {{city}}、{{region}}、{{country}}（{{ip}}）重置。请在 WebDAV 客户端中更新令牌。"
+          "withDevice": "你的 WebDAV 访问令牌已从 {{location}} 的 {{device}}（{{ip}}）重置。请在 WebDAV 客户端中更新令牌。",
+          "withoutDevice": "你的 WebDAV 访问令牌已从 {{location}}（{{ip}}）重置。请在 WebDAV 客户端中更新令牌。"
         }
       },
       "sharedLinkOpened": {
@@ -1452,8 +1452,8 @@
       "sharedFileDownloaded": {
         "title": "共享文件已下载",
         "content": {
-          "withDevice": "你的共享文件 '{{fileName}}' 已从 {{city}}、{{region}}、{{country}} 的 {{device}}（{{ip}}）下载。",
-          "withoutDevice": "你的共享文件 '{{fileName}}' 已从 {{city}}、{{region}}、{{country}}（{{ip}}）下载。"
+          "withDevice": "你的共享文件 '{{fileName}}' 已从 {{location}} 的 {{device}}（{{ip}}）下载。",
+          "withoutDevice": "你的共享文件 '{{fileName}}' 已从 {{location}}（{{ip}}）下载。"
         }
       },
       "uploadHashMismatch": {
