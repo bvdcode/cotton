@@ -60,6 +60,7 @@ describe("gallery sharing", () => {
         slide.fileId,
         minutes,
         "",
+        undefined,
       );
       expect(navigator.share).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -96,12 +97,14 @@ describe("gallery sharing", () => {
       slide.fileId,
       1440,
       "",
+      undefined,
     );
     expect(filesApi.getShareLink).toHaveBeenNthCalledWith(
       2,
       slide.fileId,
       525600,
       "",
+      undefined,
     );
   });
 

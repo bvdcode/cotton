@@ -129,16 +129,24 @@ export const filesApi = {
     nodeFileId: Guid,
     expireAfterMinutes: number | null,
     customToken?: string,
+    replacedToken?: string,
   ): Promise<string> => {
     const token = customToken?.trim();
     return requestFileLink(
-      JSON.stringify(["share", nodeFileId, expireAfterMinutes, token]),
+      JSON.stringify([
+        "share",
+        nodeFileId,
+        expireAfterMinutes,
+        token,
+        replacedToken,
+      ]),
       () =>
         httpClient
           .get<string>(`files/${nodeFileId}/download-link`, {
             params: {
               expireAfterMinutes: expireAfterMinutes ?? "",
               ...(token ? { customToken: token } : {}),
+              replacedToken,
             },
           })
           .then((response) => response.data),

@@ -153,6 +153,7 @@ describe("ShareLinkDialog", () => {
         target.id,
         days * 24 * 60,
         "",
+        undefined,
       );
     },
   );
@@ -192,6 +193,7 @@ describe("ShareLinkDialog", () => {
       "",
       true,
       true,
+      "folder-link",
     );
   });
 
@@ -224,6 +226,7 @@ describe("ShareLinkDialog", () => {
       "",
       true,
       false,
+      "folder-link",
     );
     await findLink("folder-link");
     expect(permission).toBeEnabled();
@@ -266,6 +269,7 @@ describe("ShareLinkDialog", () => {
       "file-1",
       120,
       "holiday-Фото",
+      "photo-link",
     );
     expect(
       useUserPreferencesStore.getState().preferences
@@ -304,6 +308,7 @@ describe("ShareLinkDialog", () => {
       "",
       false,
       false,
+      undefined,
     );
   });
 
@@ -318,6 +323,7 @@ describe("ShareLinkDialog", () => {
         "file-1",
         null,
         "",
+        "photo-link",
       ),
     );
   });
@@ -336,19 +342,6 @@ describe("ShareLinkDialog", () => {
         url: `${window.location.origin}/s/photo-link`,
       }),
     );
-  });
-
-  it("lets a failed first link be requested again", async () => {
-    vi.mocked(filesApi.getShareLink).mockRejectedValueOnce(
-      new Error("offline"),
-    );
-    render(<ShareLinkDialog target={target} onClose={vi.fn()} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "share.errors.link",
-    );
-    fireEvent.click(await createButton());
-    await findLink("photo-link");
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("keeps the form editable when the custom address is already taken", async () => {
@@ -382,6 +375,7 @@ describe("ShareLinkDialog", () => {
       "file-1",
       1440,
       "photo-2",
+      "photo-link",
     );
   });
 

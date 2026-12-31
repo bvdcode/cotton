@@ -60,8 +60,18 @@ export const queryKeys = {
     node: (nodeId: string, userId: string) =>
       [...nodeSharingRoot, "node", nodeId, userId] as const,
   },
-  shareLink: (target: ShareLinkTarget, settings: ShareLinkSettings) =>
-    [...shareLinkRoot, target.kind, target.id, settings] as const,
+  shareLink: (
+    target: ShareLinkTarget,
+    settings: ShareLinkSettings,
+    replacedToken?: string,
+  ) =>
+    [
+      ...shareLinkRoot,
+      target.kind,
+      target.id,
+      settings,
+      replacedToken,
+    ] as const,
   notifications: {
     all: () => notificationsRoot,
     list: (filters: { unreadOnly: boolean }) =>

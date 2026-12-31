@@ -7,6 +7,7 @@ using Cotton.Database.Models.Enums;
 using Cotton.Server.Extensions;
 using Cotton.Server.Models;
 using Cotton.Server.Services;
+using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -18,11 +19,13 @@ namespace Cotton.Server.Handlers.Files
         Guid NodeFileId,
         int? ExpireAfterMinutes,
         string? CustomToken,
-        bool DeleteAfterUse) : IRequest<CreateFileShareLinkResult>;
+        bool DeleteAfterUse,
+        string? ReplacedToken = null) : IRequest<CreateFileShareLinkResult>;
 
     public class CreateFileShareLinkRequestHandler(
         CottonDbContext _dbContext,
-        PublicShareTokenGenerator _publicShareTokens)
+        PublicShareTokenGenerator _publicShareTokens,
+        IDatabaseIntegrityVerifier _integrity)
         : IRequestHandler<CreateFileShareLinkRequest, CreateFileShareLinkResult>
     {
         public async Task<CreateFileShareLinkResult> Handle(
@@ -50,7 +53,8 @@ namespace Cotton.Server.Handlers.Files
                     ? request.CustomToken
                     : await _publicShareTokens.CreateUniqueAsync(ct),
             };
-            bool created = await _dbContext.TryCreatePublicShareTokenAsync(token, ct);
+            DownloadToken? replaced = await FindReplacedLinkAsync(request, ct);
+            bool created = await _dbContext.TryCreatePublicShareTokenAsync(token, replaced, ct);
             if (!created)
             {
                 return new CreateFileShareLinkResult(CreateFileShareLinkStatus.TokenConflict);
@@ -58,6 +62,26 @@ namespace Cotton.Server.Handlers.Files
             return new CreateFileShareLinkResult(
                 CreateFileShareLinkStatus.Created,
                 Routes.V1.Files + $"/{nodeFile.Id}/download?token={token.Token}");
+        }
+
+        private async Task<DownloadToken?> FindReplacedLinkAsync(CreateFileShareLinkRequest request, CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(request.ReplacedToken))
+            {
+                return null;
+            }
+
+            DateTime now = DateTime.UtcNow;
+            DownloadToken? link = await _dbContext.DownloadTokens.SingleOrDefaultAsync(
+                x => x.Token == request.ReplacedToken
+                    && x.NodeFileId == request.NodeFileId
+                    && x.CreatedByUserId == request.UserId
+                    && (x.ExpiresAt == null || x.ExpiresAt > now), ct);
+            if (link is not null)
+            {
+                _integrity.RequireValid(_dbContext, link, "share-links.replace");
+            }
+            return link;
         }
     }
 }

@@ -86,7 +86,8 @@ namespace Cotton.Server.Controllers
             [FromQuery] ShareLinkExpirationOptions expiration,
             [FromQuery] string? customToken = "",
             [FromQuery] bool allowUpload = false,
-            [FromQuery] bool hideFolderContent = false)
+            [FromQuery] bool hideFolderContent = false,
+            [FromQuery] string? replacedToken = null)
         {
             Guid userId = User.GetUserId();
             CreateNodeShareLinkRequest request = new(
@@ -95,7 +96,8 @@ namespace Cotton.Server.Controllers
                 expiration.ExpireAfterMinutes,
                 customToken,
                 allowUpload,
-                hideFolderContent);
+                hideFolderContent,
+                replacedToken);
             CreateNodeShareLinkResult result = await _mediator.Send(
                 request,
                 HttpContext.RequestAborted);

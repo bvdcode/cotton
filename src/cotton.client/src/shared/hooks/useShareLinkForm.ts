@@ -17,6 +17,7 @@ import {
   copyShareLink,
   openSystemShare,
 } from "@shared/utils/shareLinkAction";
+import { shareLinks } from "@shared/utils/shareLinks";
 import { buildShareMessage } from "@shared/utils/shareQuickly";
 import {
   getShareLinkDuration,
@@ -38,6 +39,7 @@ const getInitialSettings = (): ShareLinkSettings => ({
 export const useShareLinkForm = (target: ShareLinkTarget) => {
   const { t } = useTranslation(["files", "common"]);
   const [applied, setApplied] = useState(getInitialSettings);
+  const [replacedToken, setReplacedToken] = useState<string>();
   const [initialDuration] = useState(() =>
     getShareLinkDuration(applied.minutes),
   );
@@ -51,8 +53,8 @@ export const useShareLinkForm = (target: ShareLinkTarget) => {
   const [copyFailed, setCopyFailed] = useState(false);
   const [copied, markCopied] = useCopyFeedback();
   const request = useQuery({
-    queryKey: queryKeys.shareLink(target, applied),
-    queryFn: () => createShareLink(target, applied),
+    queryKey: queryKeys.shareLink(target, applied, replacedToken),
+    queryFn: () => createShareLink(target, applied, replacedToken),
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
@@ -71,11 +73,16 @@ export const useShareLinkForm = (target: ShareLinkTarget) => {
   const link = changed ? "" : (request.data ?? "");
 
   const createLink = () => {
-    if (minutes === undefined || !validName) {
+    if (minutes === undefined || !validName || pending) {
       return;
     }
     setCopyFailed(false);
     if (changed) {
+      if (request.data) {
+        setReplacedToken(
+          shareLinks.tryExtractTokenFromDownloadUrl(request.data) ?? undefined,
+        );
+      }
       setApplied({
         minutes,
         name: name.trim(),

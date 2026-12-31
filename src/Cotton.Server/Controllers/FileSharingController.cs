@@ -86,14 +86,16 @@ namespace Cotton.Server.Controllers
             [FromRoute] Guid nodeFileId,
             [FromQuery] ShareLinkExpirationOptions expiration,
             [FromQuery] string? customToken = "",
-            [FromQuery] bool deleteAfterUse = false)
+            [FromQuery] bool deleteAfterUse = false,
+            [FromQuery] string? replacedToken = null)
         {
             CreateFileShareLinkRequest request = new(
                 User.GetUserId(),
                 nodeFileId,
                 expiration.ExpireAfterMinutes,
                 customToken,
-                deleteAfterUse);
+                deleteAfterUse,
+                replacedToken);
             CreateFileShareLinkResult result = await _mediator.Send(request, HttpContext.RequestAborted);
             return result.Status switch
             {

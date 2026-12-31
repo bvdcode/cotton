@@ -7,6 +7,7 @@ using Cotton.Database.Models.Enums;
 using Cotton.Server.Extensions;
 using Cotton.Server.Models;
 using Cotton.Server.Services;
+using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
@@ -20,11 +21,13 @@ namespace Cotton.Server.Handlers.Layouts
         int? ExpireAfterMinutes,
         string? CustomToken,
         bool AllowUpload = false,
-        bool HideFolderContent = false) : IRequest<CreateNodeShareLinkResult>;
+        bool HideFolderContent = false,
+        string? ReplacedToken = null) : IRequest<CreateNodeShareLinkResult>;
 
     public class CreateNodeShareLinkRequestHandler(
         CottonDbContext _dbContext,
-        PublicShareTokenGenerator _publicShareTokens)
+        PublicShareTokenGenerator _publicShareTokens,
+        IDatabaseIntegrityVerifier _integrity)
         : IRequestHandler<CreateNodeShareLinkRequest, CreateNodeShareLinkResult>
     {
         public async Task<CreateNodeShareLinkResult> Handle(
@@ -61,7 +64,8 @@ namespace Cotton.Server.Handlers.Layouts
                 HideFolderContent = request.HideFolderContent,
             };
 
-            bool created = await _dbContext.TryCreatePublicShareTokenAsync(shareToken, ct);
+            NodeShareToken? replaced = await FindReplacedLinkAsync(request, ct);
+            bool created = await _dbContext.TryCreatePublicShareTokenAsync(shareToken, replaced, ct);
             if (!created)
             {
                 return new CreateNodeShareLinkResult(CreateNodeShareLinkStatus.TokenConflict);
@@ -69,6 +73,26 @@ namespace Cotton.Server.Handlers.Layouts
             return new CreateNodeShareLinkResult(
                 CreateNodeShareLinkStatus.Created,
                 $"/s/{shareToken.Token}");
+        }
+
+        private async Task<NodeShareToken?> FindReplacedLinkAsync(CreateNodeShareLinkRequest request, CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(request.ReplacedToken))
+            {
+                return null;
+            }
+
+            DateTime now = DateTime.UtcNow;
+            NodeShareToken? link = await _dbContext.NodeShareTokens.SingleOrDefaultAsync(
+                x => x.Token == request.ReplacedToken
+                    && x.NodeId == request.NodeId
+                    && x.CreatedByUserId == request.UserId
+                    && (x.ExpiresAt == null || x.ExpiresAt > now), ct);
+            if (link is not null)
+            {
+                _integrity.RequireValid(_dbContext, link, "share-links.replace");
+            }
+            return link;
         }
     }
 }

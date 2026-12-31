@@ -13,10 +13,11 @@ export interface ShareLinkSettings {
 const requestShareLink = (
   target: ShareLinkTarget,
   { minutes, name, allowUpload, hideFolderContent }: ShareLinkSettings,
+  replacedToken?: string,
 ): Promise<string> => {
   switch (target.kind) {
     case "file":
-      return filesApi.getShareLink(target.id, minutes, name);
+      return filesApi.getShareLink(target.id, minutes, name, replacedToken);
     case "folder":
       return layoutsApi.getNodeShareLink(
         target.id,
@@ -24,6 +25,7 @@ const requestShareLink = (
         name,
         allowUpload,
         hideFolderContent,
+        replacedToken,
       );
   }
 };
@@ -31,8 +33,9 @@ const requestShareLink = (
 export const createShareLink = async (
   target: ShareLinkTarget,
   settings: ShareLinkSettings,
+  replacedToken?: string,
 ): Promise<string> => {
-  const response = await requestShareLink(target, settings);
+  const response = await requestShareLink(target, settings, replacedToken);
   const token = shareLinks.tryExtractTokenFromDownloadUrl(response);
   if (!token) {
     throw new Error("Share link response has no token.");

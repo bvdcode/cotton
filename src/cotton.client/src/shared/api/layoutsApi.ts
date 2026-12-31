@@ -135,6 +135,7 @@ export const layoutsApi = {
     customToken?: string,
     allowUpload = false,
     hideFolderContent = false,
+    replacedToken?: string,
   ): Promise<string> => {
     const response = await httpClient.get<string>(
       `/layouts/nodes/${nodeId}/share-link`,
@@ -145,6 +146,7 @@ export const layoutsApi = {
           ...(customToken?.trim() ? { customToken: customToken.trim() } : {}),
           allowUpload,
           hideFolderContent,
+          replacedToken,
         },
       },
     );

@@ -298,6 +298,72 @@ namespace Cotton.Server.IntegrationTests
             await AssertOneActiveLinkAsync(DbContext, "second-name");
         }
 
+        [TestCase(false, "new-name")]
+        [TestCase(false, "old-name")]
+        [TestCase(true, "new-name")]
+        [TestCase(true, "old-name")]
+        public async Task ReplacingALinkExpiresThePreviousOne(bool folder, string newName)
+        {
+            Guid oldId = await AddHistoryAsync(folder, "old-name", null);
+            Guid targetId = folder ? _folderId : _fileId;
+            await using CottonDbContext database = CreateContext();
+
+            Assert.That(await CreateLinkAsync(database, folder, newName, "old-name", targetId), Is.True);
+
+            await AssertOneActiveLinkAsync(DbContext, newName);
+            Assert.That(await ReadExpirationAsync(folder, oldId), Is.LessThanOrEqualTo(DateTime.UtcNow));
+            _ = await ReadSignatureAsync(folder, oldId);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task FailedReplacementKeepsThePreviousLink(bool folder)
+        {
+            Guid oldId = await AddHistoryAsync(folder, "old-name", null);
+            await AddHistoryAsync(!folder, "occupied-name", null);
+            Guid targetId = folder ? _folderId : _fileId;
+            await using CottonDbContext database = CreateContext();
+
+            Assert.That(await CreateLinkAsync(database, folder, "occupied-name", "old-name", targetId), Is.False);
+
+            Assert.That(await ReadExpirationAsync(folder, oldId), Is.Null);
+            Assert.That(database.ChangeTracker.Entries().Any(x => x.State != EntityState.Unchanged), Is.False);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task ReplacingIgnoresLinksOfAnotherItem(bool folder)
+        {
+            Guid otherId = await AddHistoryAsync(folder, "other-item", null);
+            await using CottonDbContext database = CreateContext();
+
+            Assert.That(await CreateLinkAsync(database, folder, "new-name", "other-item"), Is.True);
+
+            Assert.That(await ReadExpirationAsync(folder, otherId), Is.Null);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task ReplacingIgnoresLinksCreatedByAnotherUser(bool folder)
+        {
+            Guid ownerId = _ownerId;
+            Guid targetId = folder ? _folderId : _fileId;
+            await using (CottonDbContext seed = CreateContext())
+            {
+                User stranger = new() { Username = "stranger", PasswordPhc = "test", WebDavTokenPhc = "test" };
+                seed.Users.Add(stranger);
+                await seed.SaveChangesAsync();
+                _ownerId = stranger.Id;
+            }
+            Guid strangerLinkId = await AddHistoryAsync(folder, "stranger-link", null);
+            _ownerId = ownerId;
+            await using CottonDbContext database = CreateContext();
+
+            Assert.That(await CreateLinkAsync(database, folder, "new-name", "stranger-link", targetId), Is.True);
+
+            Assert.That(await ReadExpirationAsync(folder, strangerLinkId), Is.Null);
+        }
+
         private CottonDbContext CreateContext(DbCommandInterceptor? interceptor = null)
         {
             DatabaseIntegrityChangeSigner signer = new(_protector, _descriptors, NullDatabaseIntegrityFailureReporter.Instance);
@@ -311,18 +377,27 @@ namespace Cotton.Server.IntegrationTests
             return new(options.Options);
         }
 
-        private async Task<bool> CreateLinkAsync(CottonDbContext database, bool folder, string name)
+        private async Task<bool> CreateLinkAsync(
+            CottonDbContext database,
+            bool folder,
+            string name,
+            string? replacedToken = null,
+            Guid? targetId = null)
         {
             PublicShareTokenGenerator generator = new(database);
+            DatabaseIntegrityVerifier verifier = new(_protector, _descriptors,
+                NullDatabaseIntegrityFailureReporter.Instance, NullLogger<DatabaseIntegrityVerifier>.Instance);
             if (folder)
             {
-                CreateNodeShareLinkRequestHandler handler = new(database, generator);
-                CreateNodeShareLinkResult result = await handler.Handle(new(_ownerId, _otherFolderId, 60, name), CancellationToken.None);
+                CreateNodeShareLinkRequestHandler handler = new(database, generator, verifier);
+                CreateNodeShareLinkResult result = await handler.Handle(
+                    new(_ownerId, targetId ?? _otherFolderId, 60, name, ReplacedToken: replacedToken), CancellationToken.None);
                 Assert.That(result.Status, Is.AnyOf(CreateNodeShareLinkStatus.Created, CreateNodeShareLinkStatus.TokenConflict));
                 return result.Status == CreateNodeShareLinkStatus.Created;
             }
-            CreateFileShareLinkRequestHandler fileHandler = new(database, generator);
-            CreateFileShareLinkResult fileResult = await fileHandler.Handle(new(_ownerId, _otherFileId, 60, name, false), CancellationToken.None);
+            CreateFileShareLinkRequestHandler fileHandler = new(database, generator, verifier);
+            CreateFileShareLinkResult fileResult = await fileHandler.Handle(
+                new(_ownerId, targetId ?? _otherFileId, 60, name, false, replacedToken), CancellationToken.None);
             Assert.That(fileResult.Status, Is.AnyOf(CreateFileShareLinkStatus.Created, CreateFileShareLinkStatus.TokenConflict));
             return fileResult.Status == CreateFileShareLinkStatus.Created;
         }
@@ -341,6 +416,16 @@ namespace Cotton.Server.IntegrationTests
             database.DownloadTokens.Add(fileToken);
             await database.SaveChangesAsync();
             return fileToken.Id;
+        }
+
+        private async Task<DateTime?> ReadExpirationAsync(bool folder, Guid id)
+        {
+            await using CottonDbContext database = CreateContext();
+            if (folder)
+            {
+                return await database.NodeShareTokens.Where(x => x.Id == id).Select(x => x.ExpiresAt).SingleAsync();
+            }
+            return await database.DownloadTokens.Where(x => x.Id == id).Select(x => x.ExpiresAt).SingleAsync();
         }
 
         private async Task<(byte[] Payload, byte[] Mac)> ReadSignatureAsync(bool folder, Guid id)

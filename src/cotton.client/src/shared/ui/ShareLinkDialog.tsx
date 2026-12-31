@@ -166,7 +166,9 @@ export const ShareLinkDialog = ({
           <Button
             type="submit"
             variant="contained"
-            disabled={!form.validName || form.minutes === undefined}
+            disabled={
+              form.pending || !form.validName || form.minutes === undefined
+            }
           >
             {t("share.options.create")}
           </Button>
