@@ -17,6 +17,14 @@ import { useContentTiles } from "../../../../shared/hooks/useContentTiles";
 import { ListView } from "./ListView";
 import { queryKeys } from "@shared/api/queries/queryKeys";
 
+vi.mock("react-i18next", () => {
+  const translation = {
+    t: (key: string) => key,
+    i18n: { resolvedLanguage: "en" },
+  };
+  return { useTranslation: () => translation };
+});
+
 vi.mock("@shared/store/authStore", () => ({
   useAuthStore: (select: (state: { user: { id: string } }) => string) =>
     select({ user: { id: "user-1" } }),

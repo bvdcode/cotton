@@ -11,6 +11,7 @@ import type {
   GridRowSelectionModel,
 } from "@mui/x-data-grid";
 import { useTranslation } from "react-i18next";
+import { useDataGridLocaleText } from "@shared/hooks/useDataGridLocaleText";
 import { getFileTypeInfo } from "@shared/utils/fileTypes";
 import type { IFileListView } from "@shared/types/FileListViewTypes";
 import { createFileListColumns, type FileListRow } from "./fileListColumns";
@@ -45,6 +46,7 @@ export const ListView: React.FC<IFileListView> = ({
   moveSupport,
 }) => {
   const { t } = useTranslation("files");
+  const localeText = useDataGridLocaleText(emptyStateText);
   const [failedPreviews, setFailedPreviews] = React.useState<Set<string>>(
     new Set(),
   );
@@ -334,9 +336,7 @@ export const ListView: React.FC<IFileListView> = ({
         </Box>
       )}
       <DataGrid
-        localeText={
-          emptyStateText ? { noRowsLabel: emptyStateText } : undefined
-        }
+        localeText={localeText}
         key={paginationMode}
         apiRef={apiRef}
         sx={{
