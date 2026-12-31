@@ -12,6 +12,8 @@ import {
 } from "../../../shared/store/userPreferencesStore";
 import { ProfileAccordionCard } from "./ProfileAccordionCard";
 import { authApi } from "../../../shared/api/authApi";
+import { queryClient } from "../../../shared/api/queries/queryClient";
+import { invalidateSharedLinksQueries } from "../../../shared/api/queries/sharedLinks";
 import { shareLinkExpirationPresets } from "../../../shared/utils/shareLinkExpiration";
 
 export const ShareLinkSettingsCard = () => {
@@ -67,6 +69,7 @@ export const ShareLinkSettingsCard = () => {
         setInvalidating(true);
         try {
           await authApi.invalidateShareLinks();
+          void invalidateSharedLinksQueries(queryClient);
           setInvalidated(true);
         } catch {
           setInvalidateError(t("shareLinks.errors.invalidateFailed"));

@@ -3797,6 +3797,14 @@
     "hideExpired": "Nascondi link scaduti",
     "history": "Link scaduti",
     "emptyHistory": "Nessun link scaduto",
+    "access": {
+      "label": "Accesso condiviso: {{name}}",
+      "links": "Link pubblici",
+      "view": "Visualizzazione",
+      "viewAndUpload": "Visualizzazione e caricamento",
+      "upload": "Solo caricamento",
+      "oneTime": "Monouso"
+    },
     "tabs": {
       "sharedWithMe": "Condivisi con me",
       "links": "Link"

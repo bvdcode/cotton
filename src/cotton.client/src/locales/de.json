@@ -3791,6 +3791,14 @@
     "hideExpired": "Abgelaufene Links ausblenden",
     "history": "Abgelaufene Links",
     "emptyHistory": "Keine abgelaufenen Links",
+    "access": {
+      "label": "Freigaben: {{name}}",
+      "links": "Öffentliche Links",
+      "view": "Ansehen",
+      "viewAndUpload": "Ansehen und Hochladen",
+      "upload": "Nur Hochladen",
+      "oneTime": "Einmalig"
+    },
     "tabs": {
       "sharedWithMe": "Mit mir geteilt",
       "links": "Links"

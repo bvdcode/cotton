@@ -30,6 +30,10 @@ it("keeps a revoked link in history when the browser clock lags behind the serve
   const revoked: SharedLink = {
     id: "revoked",
     kind: "Folder",
+    targetId: "folder",
+    allowUpload: false,
+    hideFolderContent: false,
+    deleteAfterUse: false,
     name: "Revoked link",
     token: "revoked",
     createdAt: expiredAt,

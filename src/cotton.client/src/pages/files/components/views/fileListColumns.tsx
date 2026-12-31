@@ -20,6 +20,7 @@ import {
   isVideoFile,
 } from "@shared/utils/fileTypes";
 import { InlineRenameField } from "../InlineRenameField";
+import { SharedItemBadge } from "../SharedItemBadge";
 import {
   isFileEncrypted,
   isFolderEncryptionPolicyEnabled,
@@ -102,6 +103,7 @@ export const createNameColumn = (
   options: Pick<
     ColumnOptions,
     | "labels"
+    | "readOnly"
     | "columnFlex"
     | "newFolderName"
     | "onNewFolderNameChange"
@@ -224,6 +226,9 @@ export const createNameColumn = (
         >
           {row.name}
         </Typography>
+        {!options.readOnly && (
+          <SharedItemBadge itemId={row.id} name={row.name} />
+        )}
       </Box>
     );
   },

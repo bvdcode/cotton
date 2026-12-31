@@ -3798,6 +3798,14 @@
     "hideExpired": "Ocultar links expirados",
     "history": "Links expirados",
     "emptyHistory": "Nenhum link expirado",
+    "access": {
+      "label": "Acesso compartilhado: {{name}}",
+      "links": "Links públicos",
+      "view": "Visualização",
+      "viewAndUpload": "Visualização e envio",
+      "upload": "Somente envio",
+      "oneTime": "Uso único"
+    },
     "tabs": {
       "sharedWithMe": "Compartilhado comigo",
       "links": "Links"

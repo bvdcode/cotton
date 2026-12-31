@@ -349,6 +349,47 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
+        public async Task OwnerListsOnlyGrantsForOwnActiveFolders()
+        {
+            Guid recipient = await CreateMemberAsync("granted-recipient");
+            NodeDto root = await GetRootAsync();
+            NodeDto folder = await CreateFolderAsync(root.Id, "granted-folder");
+            NodeDto trashed = await CreateFolderAsync(root.Id, "granted-trashed");
+            await GrantAsync(folder.Id, "granted-recipient");
+            await GrantAsync(trashed.Id, "granted-recipient");
+            using HttpResponseMessage trash = await _client!.DeleteAsync($"/api/v1/layouts/nodes/{trashed.Id}");
+            trash.EnsureSuccessStatusCode();
+
+            NodeUserShareDto[] granted = await ReadGrantedAsync();
+            Assert.That(granted.Where(share => share.UserId == recipient).Select(share => share.NodeId), Is.EqualTo(new[] { folder.Id }));
+
+            await SignInAsync("granted-recipient");
+            Assert.That(await ReadGrantedAsync(), Is.Empty);
+        }
+
+        [Test]
+        public async Task SharedLinksDescribeTheirTargetsAndRights()
+        {
+            await SignInAsync(AdministratorUsername, AdministratorPassword);
+            NodeDto folder = await CreateFolderAsync((await GetRootAsync()).Id, "described-folder");
+            NodeFileManifestDto file = await UploadTextFileAsync(folder, "described.txt", "described");
+            await _client!.GetStringAsync($"/api/v1/layouts/nodes/{folder.Id}/share-link?allowUpload=true&hideFolderContent=true");
+            await _client.GetStringAsync($"/api/v1/files/{file.Id}/download-link?deleteAfterUse=true");
+
+            using JsonDocument response = JsonDocument.Parse(await _client.GetStringAsync("/api/v1/share-links"));
+            Dictionary<Guid, JsonElement> links = response.RootElement.GetProperty("links").EnumerateArray()
+                .ToDictionary(link => link.GetProperty("targetId").GetGuid());
+            Assert.Multiple(() =>
+            {
+                Assert.That(links[folder.Id].GetProperty("allowUpload").GetBoolean(), Is.True);
+                Assert.That(links[folder.Id].GetProperty("hideFolderContent").GetBoolean(), Is.True);
+                Assert.That(links[folder.Id].GetProperty("deleteAfterUse").GetBoolean(), Is.False);
+                Assert.That(links[file.Id].GetProperty("deleteAfterUse").GetBoolean(), Is.True);
+                Assert.That(links[file.Id].GetProperty("allowUpload").GetBoolean(), Is.False);
+            });
+        }
+
+        [Test]
         public async Task RecipientIsNotifiedOnceForEachNewGrant()
         {
             Guid recipient = await CreateMemberAsync("share-notified");
@@ -646,6 +687,9 @@ namespace Cotton.Server.IntegrationTests
             CottonDbContext database = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
             Assert.That(await database.NodeUserShares.AnyAsync(share => share.UserId == recipient || share.Node.OwnerId == owner), Is.False);
         }
+
+        private async Task<NodeUserShareDto[]> ReadGrantedAsync()
+            => await _client!.GetFromJsonAsync<NodeUserShareDto[]>("/api/v1/layouts/shared-by-me") ?? [];
 
         private async Task<List<Notification>> ReadFolderNotificationsAsync(Guid userId)
         {

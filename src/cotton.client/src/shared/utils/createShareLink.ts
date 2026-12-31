@@ -1,5 +1,7 @@
 import { filesApi } from "../api/filesApi";
 import { layoutsApi } from "../api/layoutsApi";
+import { queryClient } from "../api/queries/queryClient";
+import { invalidateSharedLinksQueries } from "../api/queries/sharedLinks";
 import type { ShareLinkTarget } from "../types/share";
 import { shareLinks } from "./shareLinks";
 
@@ -36,6 +38,7 @@ export const createShareLink = async (
   replacedToken?: string,
 ): Promise<string> => {
   const response = await requestShareLink(target, settings, replacedToken);
+  void invalidateSharedLinksQueries(queryClient);
   const token = shareLinks.tryExtractTokenFromDownloadUrl(response);
   if (!token) {
     throw new Error("Share link response has no token.");

@@ -190,6 +190,13 @@ export const layoutsApi = {
       signal,
     }),
 
+  listGrantedShares: async (
+    signal?: AbortSignal,
+  ): Promise<NodeUserShareDto[]> =>
+    getValidated("/layouts/shared-by-me", z.array(nodeUserShareSchema), {
+      signal,
+    }),
+
   listNodeShares: async (
     nodeId: Guid,
     signal?: AbortSignal,

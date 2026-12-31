@@ -13,6 +13,7 @@ import {
 import { alpha, useTheme } from "@mui/material/styles";
 import { useTranslation } from "react-i18next";
 import { RenamableItemCard } from "../RenamableItemCard";
+import { SharedItemBadge } from "../SharedItemBadge";
 import { getFileIcon } from "@shared/utils/icons";
 import { formatBytes } from "../../../../shared/utils/formatBytes";
 import { getFileTypeInfo } from "@shared/utils/fileTypes";
@@ -286,14 +287,21 @@ const FileTileItem = ({
         icon={<FilePreviewIcon file={tile.file} tileSize={tileSize} />}
         title={tile.file.name}
         cornerAdornment={
-          fileEncrypted ? (
-            <LockOutlined
-              fontSize="small"
-              titleAccess={t("clientEncryption.fileEncryptedHint", {
-                ns: "common",
-              })}
-            />
-          ) : undefined
+          (!readOnly || fileEncrypted) && (
+            <>
+              {!readOnly && (
+                <SharedItemBadge itemId={tile.file.id} name={tile.file.name} />
+              )}
+              {fileEncrypted && (
+                <LockOutlined
+                  fontSize="small"
+                  titleAccess={t("clientEncryption.fileEncryptedHint", {
+                    ns: "common",
+                  })}
+                />
+              )}
+            </>
+          )
         }
         subtitle={new Date(tile.file.createdAt).toLocaleDateString(
           i18n?.resolvedLanguage,

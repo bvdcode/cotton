@@ -2,6 +2,7 @@ import React from "react";
 import { LockOutlined, Star } from "@mui/icons-material";
 import { useTranslation } from "react-i18next";
 import { FolderCard } from "../FolderCard";
+import { SharedItemBadge } from "../SharedItemBadge";
 import { isFolderEncryptionPolicyEnabled } from "../../../../shared/crypto";
 import { hasEncryptedFolderName } from "@shared/crypto/folderDisplayMeta";
 import type {
@@ -79,8 +80,11 @@ export const FolderTileItem = ({
       <FolderCard
         folder={tile.node}
         cornerAdornment={
-          (effectiveEncryption || isPinned) && (
+          (effectiveEncryption || isPinned || !readOnly) && (
             <>
+              {!readOnly && (
+                <SharedItemBadge itemId={tile.node.id} name={tile.node.name} />
+              )}
               {effectiveEncryption && (
                 <LockOutlined
                   titleAccess={t(

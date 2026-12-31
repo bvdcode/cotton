@@ -42,6 +42,16 @@ namespace Cotton.Server.Controllers
         }
 
         [Authorize]
+        [HttpGet("shared-by-me")]
+        public async Task<IActionResult> GetGrantedNodeShares(CancellationToken cancellationToken)
+        {
+            IReadOnlyList<NodeUserShareDto> shares = await _mediator.Send(
+                new ListGrantedNodeSharesQuery(User.GetUserId()),
+                cancellationToken);
+            return Ok(shares);
+        }
+
+        [Authorize]
         [HttpGet("nodes/{nodeId:guid}/shares")]
         public async Task<IActionResult> GetNodeUserShares(
             [FromRoute] Guid nodeId,

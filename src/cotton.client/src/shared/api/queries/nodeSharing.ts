@@ -25,6 +25,16 @@ export const useReceivedNodeSharesQuery = () => {
   });
 };
 
+export const useGrantedNodeSharesQuery = (nodeId: string) => {
+  const userId = useAuthStore((state) => state.user?.id ?? "");
+  return useQuery({
+    queryKey: queryKeys.nodeSharing.granted(userId),
+    queryFn: ({ signal }) => layoutsApi.listGrantedShares(signal),
+    enabled: userId.length > 0,
+    select: (shares) => shares.filter((share) => share.nodeId === nodeId),
+  });
+};
+
 export const useNodeSharesQuery = (nodeId: string | null, enabled: boolean) => {
   const userId = useAuthStore((state) => state.user?.id ?? "");
   return useQuery<NodeUserShareDto[]>({
@@ -40,9 +50,14 @@ export const useAddNodeShareMutation = (nodeId: string) => {
   return useMutation({
     mutationFn: (username: string) => layoutsApi.addNodeShare(nodeId, username),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.nodeSharing.node(nodeId, userId),
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.nodeSharing.node(nodeId, userId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.nodeSharing.granted(userId),
+        }),
+      ]);
     },
   });
 };
@@ -54,9 +69,14 @@ export const useRemoveNodeShareMutation = (nodeId: string) => {
     mutationFn: (userIdToRemove: string) =>
       layoutsApi.removeNodeShare(nodeId, userIdToRemove),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.nodeSharing.node(nodeId, userId),
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.nodeSharing.node(nodeId, userId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.nodeSharing.granted(userId),
+        }),
+      ]);
     },
   });
 };

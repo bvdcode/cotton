@@ -3794,6 +3794,14 @@
     "hideExpired": "Ocultar enlaces caducados",
     "history": "Enlaces caducados",
     "emptyHistory": "No hay enlaces caducados",
+    "access": {
+      "label": "Acceso compartido: {{name}}",
+      "links": "Enlaces públicos",
+      "view": "Ver",
+      "viewAndUpload": "Ver y subir",
+      "upload": "Solo subir",
+      "oneTime": "De un solo uso"
+    },
     "tabs": {
       "sharedWithMe": "Compartido conmigo",
       "links": "Enlaces"

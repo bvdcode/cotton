@@ -82,6 +82,7 @@ namespace Cotton.Server.IntegrationTests.Helpers
             new("*", "api/v1/hub/events/negotiate"),
             new("GET", "api/v1/layouts/resolver"),
             new("GET", "api/v1/layouts/resolver/{*path}"),
+            new("GET", "api/v1/layouts/shared-by-me"),
             new("GET", "api/v1/layouts/shared-with-me"),
             new("GET", "api/v1/notifications"),
             new("GET", "api/v1/notifications/batch"),

@@ -3796,6 +3796,14 @@
     "hideExpired": "Verlopen links verbergen",
     "history": "Verlopen links",
     "emptyHistory": "Geen verlopen links",
+    "access": {
+      "label": "Gedeelde toegang: {{name}}",
+      "links": "Openbare links",
+      "view": "Bekijken",
+      "viewAndUpload": "Bekijken en uploaden",
+      "upload": "Alleen uploaden",
+      "oneTime": "Eenmalig"
+    },
     "tabs": {
       "sharedWithMe": "Met mij gedeeld",
       "links": "Links"

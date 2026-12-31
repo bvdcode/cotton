@@ -3839,6 +3839,14 @@
     "hideExpired": "Ukryj wygasłe linki",
     "history": "Wygasłe linki",
     "emptyHistory": "Brak wygasłych linków",
+    "access": {
+      "label": "Udostępnianie: {{name}}",
+      "links": "Linki publiczne",
+      "view": "Wyświetlanie",
+      "viewAndUpload": "Wyświetlanie i przesyłanie",
+      "upload": "Tylko przesyłanie",
+      "oneTime": "Jednorazowy"
+    },
     "tabs": {
       "sharedWithMe": "Udostępnione mi",
       "links": "Linki"

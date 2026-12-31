@@ -14,6 +14,7 @@ const oidcRoot = ["oidc"] as const;
 const nodeChildrenRoot = ["nodeChildren"] as const;
 const nodeSharingRoot = ["nodeSharing"] as const;
 const shareLinkRoot = ["shareLink"] as const;
+const sharedLinksRoot = ["sharedLinks"] as const;
 
 export const queryKeys = {
   nodeNavigation: {
@@ -57,8 +58,16 @@ export const queryKeys = {
     all: () => nodeSharingRoot,
     received: (userId: string) =>
       [...nodeSharingRoot, "received", userId] as const,
+    granted: (userId: string) =>
+      [...nodeSharingRoot, "granted", userId] as const,
     node: (nodeId: string, userId: string) =>
       [...nodeSharingRoot, "node", nodeId, userId] as const,
+  },
+  sharedLinks: {
+    all: () => sharedLinksRoot,
+    user: (userId: string) => [...sharedLinksRoot, userId] as const,
+    list: (userId: string, includeExpired: boolean) =>
+      [...sharedLinksRoot, userId, includeExpired] as const,
   },
   shareLink: (
     target: ShareLinkTarget,

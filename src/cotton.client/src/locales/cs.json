@@ -3836,6 +3836,14 @@
     "hideExpired": "Skrýt neplatné odkazy",
     "history": "Neplatné odkazy",
     "emptyHistory": "Žádné neplatné odkazy",
+    "access": {
+      "label": "Sdílení: {{name}}",
+      "links": "Veřejné odkazy",
+      "view": "Zobrazení",
+      "viewAndUpload": "Zobrazení a nahrávání",
+      "upload": "Pouze nahrávání",
+      "oneTime": "Jednorázový"
+    },
     "tabs": {
       "sharedWithMe": "Sdílené se mnou",
       "links": "Odkazy"

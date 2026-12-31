@@ -3795,6 +3795,14 @@
     "hideExpired": "Masquer les liens expirés",
     "history": "Liens expirés",
     "emptyHistory": "Aucun lien expiré",
+    "access": {
+      "label": "Partages : {{name}}",
+      "links": "Liens publics",
+      "view": "Consultation",
+      "viewAndUpload": "Consultation et envoi",
+      "upload": "Envoi uniquement",
+      "oneTime": "Usage unique"
+    },
     "tabs": {
       "sharedWithMe": "Partagé avec moi",
       "links": "Liens"

@@ -33,19 +33,10 @@ namespace Cotton.Server.Handlers.Sharing
                 ?? throw new EntityNotFoundException<Node>("Folder not found.");
             integrity.RequireValid(dbContext, node, "node-user-shares.list-target");
 
-            List<NodeUserShare> shares = await dbContext.NodeUserShares
-                .Include(item => item.Node)
-                    .ThenInclude(item => item.Owner)
-                .Include(item => item.User)
+            return await dbContext.NodeUserShares
                 .Where(item => item.NodeId == node.Id)
                 .OrderBy(item => item.User.Username)
-                .ToListAsync(ct);
-            foreach (NodeUserShare share in shares)
-            {
-                integrity.RequireValid(dbContext, share, "node-user-shares.list");
-            }
-
-            return shares.Select(NodeShareDtoMapper.ToDto).ToArray();
+                .ToValidDtosAsync(dbContext, integrity, "node-user-shares.list", ct);
         }
     }
 }

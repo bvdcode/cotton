@@ -3804,6 +3804,14 @@
     "hideExpired": "隐藏已过期链接",
     "history": "已过期链接",
     "emptyHistory": "没有已过期的链接",
+    "access": {
+      "label": "共享访问：{{name}}",
+      "links": "公开链接",
+      "view": "查看",
+      "viewAndUpload": "查看和上传",
+      "upload": "仅上传",
+      "oneTime": "一次性"
+    },
     "tabs": {
       "sharedWithMe": "与我共享",
       "links": "链接"

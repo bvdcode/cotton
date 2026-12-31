@@ -9,6 +9,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../features/auth";
+import { queryKeys } from "@shared/api/queries/queryKeys";
+import {
+  getSharedLinksServerTime,
+  sharedLinksQueryOptions,
+  type SharedLinksSnapshot,
+} from "@shared/api/queries/sharedLinks";
 import { sharedLinksApi, type SharedLink } from "@shared/api/sharedLinksApi";
 import { applyDisplayMetaToFile } from "@shared/crypto/displayMeta";
 import { applyDisplayMetaToNode } from "@shared/crypto/folderDisplayMeta";
@@ -18,11 +24,6 @@ import { useConfirm } from "material-ui-confirm";
 import { SharedLinkList } from "./SharedLinkList";
 
 const emptyLinks: SharedLink[] = [];
-type SharedLinksSnapshot = Awaited<ReturnType<typeof sharedLinksApi.list>>;
-
-function getServerTime(snapshot: SharedLinksSnapshot, clock: number) {
-  return snapshot.serverTime + Math.max(0, clock - snapshot.receivedAt);
-}
 
 async function projectSharedLinks(links: SharedLink[]): Promise<SharedLink[]> {
   return Promise.all(
@@ -44,21 +45,20 @@ export function SharedLinksContent() {
   const confirm = useConfirm();
   const [showExpired, setShowExpired] = useState(false);
   const [clock, setClock] = useState(() => performance.now());
-  const scope = ["sharedLinks", user?.id] as const;
+  const userId = user?.id ?? "";
+  const scope = queryKeys.sharedLinks.user(userId);
   const query = useQuery({
-    queryKey: [...scope, false],
-    queryFn: ({ signal }) => sharedLinksApi.list(false, signal),
+    ...sharedLinksQueryOptions(userId, false),
     enabled: Boolean(user),
     gcTime: 0,
   });
   const history = useQuery({
-    queryKey: [...scope, true],
-    queryFn: ({ signal }) => sharedLinksApi.list(true, signal),
+    ...sharedLinksQueryOptions(userId, true),
     enabled: Boolean(user) && showExpired,
     gcTime: 0,
   });
   const snapshot = (showExpired ? history.data : undefined) ?? query.data;
-  const now = snapshot ? getServerTime(snapshot, clock) : 0;
+  const now = snapshot ? getSharedLinksServerTime(snapshot, clock) : 0;
   const links = useDisplayProjection(
     snapshot?.links ?? emptyLinks,
     projectSharedLinks,
@@ -96,7 +96,7 @@ export function SharedLinksContent() {
             return current;
           }
           const expiresAt = new Date(
-            getServerTime(current, revokedAt),
+            getSharedLinksServerTime(current, revokedAt),
           ).toISOString();
           return {
             ...current,

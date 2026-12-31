@@ -11,30 +11,10 @@ import {
 } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import type { SharedLink } from "@shared/api/sharedLinksApi";
+import { formatTimeUntil } from "@shared/utils/formatTimeUntil";
 import { shareLinks } from "@shared/utils/shareLinks";
 
 const targetIcons = { File: DescriptionOutlined, Folder: FolderOutlined };
-const minuteMs = 60_000;
-const hourMs = 60 * minuteMs;
-const dayMs = 24 * hourMs;
-const units = [
-  { unit: "year", ms: 365 * dayMs },
-  { unit: "month", ms: 30 * dayMs },
-  { unit: "day", ms: dayMs },
-  { unit: "hour", ms: hourMs },
-  { unit: "minute", ms: minuteMs },
-] as const;
-
-function formatTimeUntil(format: Intl.RelativeTimeFormat, difference: number) {
-  const distance = Math.abs(difference);
-  const { unit, ms } = units.find((unit) => distance >= unit.ms) ?? {
-    unit: "second",
-    ms: 1_000,
-  };
-  const count = Math.floor(distance / ms);
-  return format.format(difference > 0 ? Math.max(1, count) : -count, unit);
-}
-
 const errorText = (theme: Theme) => ({
   color: theme.palette.error.light,
   ...theme.applyStyles("light", { color: theme.palette.error.dark }),

@@ -3,9 +3,13 @@ import { getValidated, httpClient } from "./httpClient";
 import { baseDtoSchema, metadataSchema } from "./schemas/node";
 
 const sharedLinkFields = baseDtoSchema.extend({
+  targetId: z.string().min(1),
   token: z.string().min(1),
   name: z.string(),
   expiresAt: z.iso.datetime({ offset: true }).nullable(),
+  allowUpload: z.boolean(),
+  hideFolderContent: z.boolean(),
+  deleteAfterUse: z.boolean(),
   metadata: metadataSchema,
 });
 

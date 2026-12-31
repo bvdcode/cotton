@@ -17,6 +17,7 @@ import { useContentTiles } from "../../../../shared/hooks/useContentTiles";
 import { ListView } from "./ListView";
 import { queryKeys } from "@shared/api/queries/queryKeys";
 
+vi.mock("../SharedItemBadge", () => ({ SharedItemBadge: () => null }));
 vi.mock("react-i18next", () => {
   const translation = {
     t: (key: string) => key,

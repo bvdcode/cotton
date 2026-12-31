@@ -9,6 +9,7 @@ import type {
 import { ENCRYPTED_FLAG_KEY } from "@shared/crypto";
 import { TilesView } from "./TilesView";
 
+vi.mock("../SharedItemBadge", () => ({ SharedItemBadge: () => null }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
