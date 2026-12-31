@@ -1437,6 +1437,10 @@
           "withoutDevice": "Odkaz na „{{name}}“ byl otevřen z {{location}} ({{ip}})."
         }
       },
+      "folderShared": {
+        "title": "Byla s vámi sdílena složka",
+        "content": "{{username}} s vámi sdílí složku „{{name}}“."
+      },
       "sharedFileDownloaded": {
         "title": "Sdílený soubor byl stažen",
         "content": {

@@ -221,6 +221,13 @@ namespace Cotton.Localization
             return $"Your shared link to '{name}' was opened from {device} in {location}.";
         }
 
+        public static string FolderSharedTitle => "A folder was shared with you";
+
+        public static string FolderSharedContent(string name, string username)
+        {
+            return $"{username} shared the folder '{name}' with you.";
+        }
+
         public static string UploadHashMismatchTitle => "Upload verification failed";
 
         public static string FormatHashTail(string hash)

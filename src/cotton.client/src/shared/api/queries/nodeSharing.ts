@@ -1,7 +1,20 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { layoutsApi, type NodeUserShareDto } from "../layoutsApi";
 import { queryKeys } from "./queryKeys";
 import { useAuthStore } from "../../store/authStore";
+
+export const invalidateNodeSharingQueries = (
+  queryClient: QueryClient,
+): void => {
+  void queryClient.invalidateQueries({
+    queryKey: queryKeys.nodeSharing.all(),
+  });
+};
 
 export const useReceivedNodeSharesQuery = () => {
   const userId = useAuthStore((state) => state.user?.id ?? "");

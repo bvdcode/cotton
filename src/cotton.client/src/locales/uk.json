@@ -1443,6 +1443,10 @@
           "withoutDevice": "Посилання на «{{name}}» відкрили з {{location}} ({{ip}})."
         }
       },
+      "folderShared": {
+        "title": "З вами поділилися папкою",
+        "content": "{{username}} надає вам доступ до папки «{{name}}»."
+      },
       "sharedFileDownloaded": {
         "title": "Спільний файл завантажено",
         "content": {

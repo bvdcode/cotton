@@ -1233,6 +1233,10 @@
           "withoutDevice": "Your shared link to '{{name}}' was opened from {{location}} ({{ip}})."
         }
       },
+      "folderShared": {
+        "title": "Folder shared with you",
+        "content": "{{username}} shared the folder '{{name}}' with you."
+      },
       "sharedFileDownloaded": {
         "title": "Shared file downloaded",
         "content": {

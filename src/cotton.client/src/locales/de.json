@@ -1432,6 +1432,10 @@
           "withoutDevice": "Ihr Freigabelink zu '{{name}}' wurde in {{location}} geöffnet ({{ip}})."
         }
       },
+      "folderShared": {
+        "title": "Ordner für Sie freigegeben",
+        "content": "{{username}} hat den Ordner '{{name}}' für Sie freigegeben."
+      },
       "sharedFileDownloaded": {
         "title": "Freigegebene Datei heruntergeladen",
         "content": {

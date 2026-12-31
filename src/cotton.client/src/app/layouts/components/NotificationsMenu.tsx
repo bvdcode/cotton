@@ -1,4 +1,3 @@
-import { reportClientDebug } from "@shared/utils/clientDiagnostics";
 import {
   Badge,
   Box,
@@ -23,7 +22,6 @@ import {
   FilterListOff,
 } from "@mui/icons-material";
 import { useTranslation } from "react-i18next";
-import { useConfirm } from "material-ui-confirm";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTheme, type Theme } from "@mui/material/styles";
 import {
@@ -37,8 +35,7 @@ import {
   selectNotificationsShowOnlyUnread,
   useUserPreferencesStore,
 } from "../../../shared/store/userPreferencesStore";
-import { renderNotificationText } from "../../../shared/notifications/renderNotification";
-import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
+import { NotificationListItem } from "./NotificationListItem";
 
 const notificationListSx: SxProps<Theme> = {
   maxHeight: { sm: 420 },
@@ -65,8 +62,7 @@ const notificationPaperSx: SxProps<Theme> = (theme) => ({
 });
 
 export const NotificationsMenu = () => {
-  const { t } = useTranslation(["notifications", "common"]);
-  const confirm = useConfirm();
+  const { t } = useTranslation("notifications");
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
@@ -123,15 +119,6 @@ export const NotificationsMenu = () => {
   const handleClose = useCallback(() => {
     setAnchorEl(null);
   }, []);
-
-  const handleHover = useCallback(
-    (id: string, readAt: string | null) => {
-      if (!readAt) {
-        markAsRead(id);
-      }
-    },
-    [markAsRead],
-  );
 
   const handleMarkAllAsRead = useCallback(() => {
     markAllAsRead();
@@ -248,107 +235,22 @@ export const NotificationsMenu = () => {
 
         <Divider />
 
-        <List dense disablePadding ref={listRef} sx={notificationListSx} tabIndex={0}>
+        <List
+          dense
+          disablePadding
+          ref={listRef}
+          sx={notificationListSx}
+          tabIndex={0}
+        >
           {notifications.length > 0 ? (
-            notifications.map((n) => {
-              const rendered = renderNotificationText(n, t);
-
-              return (
-                <ListItem
-                  key={n.id}
-                  onMouseEnter={() => handleHover(n.id, n.readAt)}
-                  onClick={async () => {
-                    try {
-                      const result = await confirm({
-                        title: rendered.title,
-                        description: rendered.content ? (
-                          <Typography
-                            variant="body2"
-                            sx={{
-                              color: "text.secondary",
-                              whiteSpace: "pre-line",
-                            }}
-                          >
-                            {rendered.content}
-                          </Typography>
-                        ) : undefined,
-                        hideCancelButton: true,
-                        confirmationText: t("common:ok"),
-                      });
-
-                      if (result?.confirmed) {
-                        markAsRead(n.id);
-                      }
-                    } catch (err) {
-                      reportClientDebug("notification confirm failed", err);
-                    }
-                  }}
-                  sx={{
-                    px: 2,
-                    py: 1,
-                    cursor: "pointer",
-                    borderBottom: "1px solid",
-                    borderColor: "divider",
-                    "&:last-of-type": { borderBottom: 0 },
-                    bgcolor: n.readAt ? "transparent" : "action.selected",
-                    "&:hover": {
-                      bgcolor: "action.hover",
-                    },
-                  }}
-                >
-                  <ListItemText
-                    primary={
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 1,
-                          minWidth: 0,
-                        }}
-                      >
-                        <Typography
-                          variant="body2"
-                          noWrap
-                          sx={{
-                            fontWeight: n.readAt ? 400 : 600,
-                            flex: 1,
-                            minWidth: 0,
-                          }}
-                        >
-                          {rendered.title}
-                        </Typography>
-                        <Typography
-                          variant="caption"
-                          sx={{
-                            color: n.readAt ? "text.secondary" : "text.primary",
-                            flexShrink: 0,
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {formatTimeAgo(n.createdAt, t)}
-                        </Typography>
-                      </Box>
-                    }
-                    secondary={
-                      rendered.content ? (
-                        <Typography
-                          variant="caption"
-                          sx={{
-                            color: "text.secondary",
-                            display: "-webkit-box",
-                            WebkitLineClamp: 2,
-                            WebkitBoxOrient: "vertical",
-                            overflow: "hidden",
-                          }}
-                        >
-                          {rendered.content}
-                        </Typography>
-                      ) : null
-                    }
-                  />
-                </ListItem>
-              );
-            })
+            notifications.map((notification) => (
+              <NotificationListItem
+                key={notification.id}
+                notification={notification}
+                onRead={markAsRead}
+                onNavigate={handleClose}
+              />
+            ))
           ) : notificationsPending ? (
             <ListItem sx={{ px: 2, py: 1.5 }}>
               <Box

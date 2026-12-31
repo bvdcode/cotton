@@ -1445,6 +1445,10 @@
           "withoutDevice": "指向“{{name}}”的共享链接已在 {{location}} 打开（{{ip}}）。"
         }
       },
+      "folderShared": {
+        "title": "有人与您共享了文件夹",
+        "content": "{{username}} 与您共享了文件夹“{{name}}”。"
+      },
       "sharedFileDownloaded": {
         "title": "共享文件已下载",
         "content": {

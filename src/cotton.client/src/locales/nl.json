@@ -1437,6 +1437,10 @@
           "withoutDevice": "Uw gedeelde link naar '{{name}}' is geopend vanuit {{location}} ({{ip}})."
         }
       },
+      "folderShared": {
+        "title": "Map met u gedeeld",
+        "content": "{{username}} heeft de map '{{name}}' met u gedeeld."
+      },
       "sharedFileDownloaded": {
         "title": "Gedeeld bestand gedownload",
         "content": {

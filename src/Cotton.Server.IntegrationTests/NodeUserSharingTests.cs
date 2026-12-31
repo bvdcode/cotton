@@ -349,6 +349,54 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
+        public async Task RecipientIsNotifiedOnceForEachNewGrant()
+        {
+            Guid recipient = await CreateMemberAsync("share-notified");
+            NodeDto folder = await CreateFolderAsync((await GetRootAsync()).Id, "notified-folder");
+
+            await GrantAsync(folder.Id, "share-notified");
+            await GrantAsync(folder.Id, "share-notified");
+            List<Notification> received = await ReadFolderNotificationsAsync(recipient);
+            Assert.That(received, Has.Count.EqualTo(1));
+            Assert.Multiple(() =>
+            {
+                Assert.That(received[0].Metadata["nodeId"], Is.EqualTo(folder.Id.ToString()));
+                Assert.That(received[0].Metadata["name"], Is.EqualTo("notified-folder"));
+                Assert.That(received[0].Metadata["username"], Is.EqualTo(AdministratorUsername));
+                Assert.That(received[0].Content, Does.Contain("notified-folder"));
+            });
+
+            using HttpResponseMessage revoke = await _client!.DeleteAsync(
+                $"/api/v1/layouts/nodes/{folder.Id}/shares/{recipient}");
+            revoke.EnsureSuccessStatusCode();
+            await GrantAsync(folder.Id, "share-notified");
+            Assert.That(await ReadFolderNotificationsAsync(recipient), Has.Count.EqualTo(2));
+        }
+
+        [Test]
+        public async Task FailedNotificationDoesNotFailTheGrant()
+        {
+            Guid recipient = await CreateMemberAsync("share-unnotified");
+            NodeDto folder = await CreateFolderAsync((await GetRootAsync()).Id, "unnotified-folder");
+            await using AsyncServiceScope scope = _factory!.Services.CreateAsyncScope();
+            CottonDbContext database = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
+            Guid owner = await database.Nodes.Where(node => node.Id == folder.Id).Select(node => node.OwnerId).SingleAsync();
+            GrantNodeUserShareRequestHandler handler = new(
+                database,
+                scope.ServiceProvider.GetRequiredService<ILayoutMutationGate>(),
+                scope.ServiceProvider.GetRequiredService<IDatabaseIntegrityVerifier>(),
+                new RecordingNotificationsProvider { ThrowOnNotification = true },
+                NullLogger<GrantNodeUserShareRequestHandler>.Instance);
+
+            NodeUserShareDto share = await handler.Handle(
+                new GrantNodeUserShareRequest(owner, folder.Id, "share-unnotified"),
+                CancellationToken.None);
+
+            Assert.That(share.UserId, Is.EqualTo(recipient));
+            Assert.That(await database.NodeUserShares.AnyAsync(item => item.Id == share.Id), Is.True);
+        }
+
+        [Test]
         public async Task ArchiveSupportsFilesAndFoldersButRejectsMixedOwners()
         {
             string ownerToken = await LoginAsync();
@@ -597,6 +645,17 @@ namespace Cotton.Server.IntegrationTests
             await using AsyncServiceScope scope = _factory!.Services.CreateAsyncScope();
             CottonDbContext database = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
             Assert.That(await database.NodeUserShares.AnyAsync(share => share.UserId == recipient || share.Node.OwnerId == owner), Is.False);
+        }
+
+        private async Task<List<Notification>> ReadFolderNotificationsAsync(Guid userId)
+        {
+            await using AsyncServiceScope scope = _factory!.Services.CreateAsyncScope();
+            CottonDbContext database = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
+            List<Notification> notifications = await database.Notifications
+                .AsNoTracking()
+                .Where(notification => notification.UserId == userId)
+                .ToListAsync();
+            return notifications.Where(notification => notification.Metadata.ContainsKey("nodeId")).ToList();
         }
 
         private async Task GrantAsync(Guid nodeId, string username)

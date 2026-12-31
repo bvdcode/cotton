@@ -1440,6 +1440,10 @@
           "withoutDevice": "Link do „{{name}}” otwarto z {{location}} ({{ip}})."
         }
       },
+      "folderShared": {
+        "title": "Udostępniono Ci folder",
+        "content": "{{username}} udostępnia Ci folder „{{name}}”."
+      },
       "sharedFileDownloaded": {
         "title": "Pobrano udostępniony plik",
         "content": {

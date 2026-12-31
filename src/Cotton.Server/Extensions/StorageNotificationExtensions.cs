@@ -46,6 +46,32 @@ namespace Cotton.Server.Extensions
                     metadata));
         }
 
+        public static async Task SendFolderSharedNotificationAsync(
+            this INotificationsProvider notifications,
+            Guid userId,
+            Guid nodeId,
+            string folderName,
+            string ownerUsername)
+        {
+            ArgumentNullException.ThrowIfNull(notifications);
+
+            Dictionary<string, string> metadata = new()
+            {
+                ["nodeId"] = nodeId.ToString(),
+                ["name"] = folderName,
+                ["username"] = ownerUsername,
+            };
+            await notifications.SendNotificationAsync(
+                userId,
+                NotificationTemplates.FolderSharedTitle,
+                NotificationTemplates.FolderSharedContent(folderName, ownerUsername),
+                NotificationPriority.None,
+                NotificationTemplateMetadata.Create(
+                    NotificationTemplateKeys.FolderSharedTitle,
+                    NotificationTemplateKeys.FolderSharedContent,
+                    metadata));
+        }
+
         public static async Task SendUploadHashMismatchNotificationAsync(
             this INotificationsProvider notifications,
             Guid userId,

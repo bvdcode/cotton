@@ -1,10 +1,12 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { invalidateNodeSharingQueries } from "../../shared/api/queries/nodeSharing";
 import {
   invalidateNotificationQueries,
   prependCachedNotification,
 } from "../../shared/api/queries/notifications";
 import { notificationSchema } from "../../shared/api/schemas/notification";
+import { getSharedFolderId } from "../../shared/notifications/sharedFolderNotification";
 import { eventHub, HUB_METHODS } from "../../shared/signalr";
 import {
   selectNotificationSoundEnabled,
@@ -37,6 +39,7 @@ export function useEventHub() {
 
     const unsubscribeConnected = eventHub.onConnected(() => {
       invalidateNotificationQueries(queryClient);
+      invalidateNodeSharingQueries(queryClient);
     });
 
     void eventHub.start();
@@ -48,6 +51,9 @@ export function useEventHub() {
         if (!parsed.success) return;
 
         prependCachedNotification(queryClient, parsed.data);
+        if (getSharedFolderId(parsed.data)) {
+          invalidateNodeSharingQueries(queryClient);
+        }
         if (soundEnabled) {
           playNotificationSound();
         }

@@ -1436,6 +1436,10 @@
           "withoutDevice": "Votre lien de partage vers « {{name}} » a été ouvert depuis {{location}} ({{ip}})."
         }
       },
+      "folderShared": {
+        "title": "Dossier partagé avec vous",
+        "content": "{{username}} a partagé le dossier « {{name}} » avec vous."
+      },
       "sharedFileDownloaded": {
         "title": "Fichier partagé téléchargé",
         "content": {

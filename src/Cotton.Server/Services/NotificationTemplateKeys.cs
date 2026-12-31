@@ -40,6 +40,9 @@ namespace Cotton.Server.Services
         public const string SharedLinkOpenedWithDeviceContent = "notifications:server.sharedLinkOpened.content.withDevice";
         public const string SharedLinkOpenedWithoutDeviceContent = "notifications:server.sharedLinkOpened.content.withoutDevice";
 
+        public const string FolderSharedTitle = "notifications:server.folderShared.title";
+        public const string FolderSharedContent = "notifications:server.folderShared.content";
+
         public const string UploadHashMismatchTitle = "notifications:server.uploadHashMismatch.title";
         public const string UploadHashMismatchContent = "notifications:server.uploadHashMismatch.content";
 

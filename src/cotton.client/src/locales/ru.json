@@ -3962,6 +3962,10 @@
           "withoutDevice": "Ссылку на «{{name}}» открыли из {{location}} ({{ip}})."
         }
       },
+      "folderShared": {
+        "title": "С вами поделились папкой",
+        "content": "{{username}} открывает вам доступ к папке «{{name}}»."
+      },
       "sharedFileDownloaded": {
         "title": "Файл по ссылке скачан",
         "content": {

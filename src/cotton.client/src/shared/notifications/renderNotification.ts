@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 import i18n from "../../i18n";
 import type { NotificationDto } from "../api/notificationsApi";
 
-const TITLE_KEY_METADATA = "i18n.titleKey";
+export const TITLE_KEY_METADATA = "i18n.titleKey";
 const CONTENT_KEY_METADATA = "i18n.contentKey";
 const PARAMETER_PREFIX = "i18n.param.";
 const UNKNOWN_GEO_LABEL = "Unknown";

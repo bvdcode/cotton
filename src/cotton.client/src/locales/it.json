@@ -1438,6 +1438,10 @@
           "withoutDevice": "Il tuo link condiviso a '{{name}}' è stato aperto da {{location}} ({{ip}})."
         }
       },
+      "folderShared": {
+        "title": "Cartella condivisa con te",
+        "content": "{{username}} ha condiviso la cartella '{{name}}' con te."
+      },
       "sharedFileDownloaded": {
         "title": "File condiviso scaricato",
         "content": {

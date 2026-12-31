@@ -1439,6 +1439,10 @@
           "withoutDevice": "Seu link compartilhado para '{{name}}' foi aberto de {{location}} ({{ip}})."
         }
       },
+      "folderShared": {
+        "title": "Pasta compartilhada com você",
+        "content": "{{username}} compartilhou a pasta '{{name}}' com você."
+      },
       "sharedFileDownloaded": {
         "title": "Ficheiro partilhado transferido",
         "content": {

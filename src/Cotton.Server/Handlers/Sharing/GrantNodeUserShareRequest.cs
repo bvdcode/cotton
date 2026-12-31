@@ -5,6 +5,7 @@ using Cotton.Database;
 using Cotton.Database.Models;
 using Cotton.Database.Models.Enums;
 using Cotton.Server.Abstractions;
+using Cotton.Server.Extensions;
 using Cotton.Server.Models.Dto;
 using Cotton.Server.Services.DatabaseIntegrity;
 using Cotton.Validators;
@@ -24,7 +25,9 @@ namespace Cotton.Server.Handlers.Sharing
     public class GrantNodeUserShareRequestHandler(
         CottonDbContext dbContext,
         ILayoutMutationGate layoutGate,
-        IDatabaseIntegrityVerifier integrity)
+        IDatabaseIntegrityVerifier integrity,
+        INotificationsProvider notifications,
+        ILogger<GrantNodeUserShareRequestHandler> logger)
         : IRequestHandler<GrantNodeUserShareRequest, NodeUserShareDto>
     {
         public async Task<NodeUserShareDto> Handle(
@@ -39,6 +42,19 @@ namespace Cotton.Server.Handlers.Sharing
                 throw new BadRequestException(error);
             }
 
+            (NodeUserShare share, bool created) = await GrantAsync(request, username, ct);
+            if (created)
+            {
+                await NotifyRecipientAsync(share);
+            }
+            return NodeShareDtoMapper.ToDto(share);
+        }
+
+        private async Task<(NodeUserShare Share, bool Created)> GrantAsync(
+            GrantNodeUserShareRequest request,
+            string username,
+            CancellationToken ct)
+        {
             Node node = await dbContext.Nodes
                 .AsNoTracking()
                 .SingleOrDefaultAsync(item => item.Id == request.NodeId
@@ -78,6 +94,7 @@ namespace Cotton.Server.Handlers.Sharing
                     .ThenInclude(item => item.Owner)
                 .Include(item => item.User)
                 .SingleOrDefaultAsync(item => item.NodeId == currentNode.Id && item.UserId == recipient.Id, ct);
+            bool created = share is null;
             if (share is null)
             {
                 share = new NodeUserShare
@@ -97,7 +114,23 @@ namespace Cotton.Server.Handlers.Sharing
 
             await dbContext.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
-            return NodeShareDtoMapper.ToDto(share);
+            return (share, created);
+        }
+
+        private async Task NotifyRecipientAsync(NodeUserShare share)
+        {
+            try
+            {
+                await notifications.SendFolderSharedNotificationAsync(
+                    share.UserId,
+                    share.NodeId,
+                    share.Node.Name,
+                    share.Node.Owner.Username);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Failed to notify user {UserId} about shared folder {NodeId}.", share.UserId, share.NodeId);
+            }
         }
     }
 }
