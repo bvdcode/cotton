@@ -3783,8 +3783,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "Er zijn geen mappen met je gedeeld.",
-    "loadError": "Gedeelde mappen konden niet worden geladen.",
+    "empty": "Geen actieve deellinks",
+    "loadError": "Deellinks konden niet worden geladen.",
     "revoke": "Intrekken",
     "revokeTitle": "Link intrekken?",
     "revokeConfirm": "De link naar ‘{{name}}’ vervalt direct.",

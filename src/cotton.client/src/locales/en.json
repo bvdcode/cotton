@@ -3579,8 +3579,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "No folders have been shared with you.",
-    "loadError": "Could not load shared folders.",
+    "empty": "No active share links",
+    "loadError": "Could not load share links.",
     "revoke": "Revoke",
     "revokeTitle": "Revoke link?",
     "revokeConfirm": "The link to “{{name}}” will expire immediately.",

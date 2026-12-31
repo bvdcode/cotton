@@ -3826,8 +3826,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "Nie udostępniono Ci żadnych folderów.",
-    "loadError": "Nie udało się wczytać udostępnionych folderów.",
+    "empty": "Brak aktywnych linków",
+    "loadError": "Nie udało się wczytać linków.",
     "revoke": "Unieważnij",
     "revokeTitle": "Unieważnić link?",
     "revokeConfirm": "Link do „{{name}}” wygaśnie natychmiast.",

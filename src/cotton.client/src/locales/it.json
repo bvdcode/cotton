@@ -3784,8 +3784,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "Nessuna cartella è stata condivisa con te.",
-    "loadError": "Impossibile caricare le cartelle condivise.",
+    "empty": "Nessun link di condivisione attivo",
+    "loadError": "Impossibile caricare i link di condivisione.",
     "revoke": "Revoca",
     "revokeTitle": "Revocare il link?",
     "revokeConfirm": "Il link a «{{name}}» scadrà subito.",

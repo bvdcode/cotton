@@ -3778,8 +3778,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "Keine Ordner wurden mit Ihnen geteilt.",
-    "loadError": "Geteilte Ordner konnten nicht geladen werden.",
+    "empty": "Keine aktiven Freigabelinks",
+    "loadError": "Freigabelinks konnten nicht geladen werden.",
     "revoke": "Widerrufen",
     "revokeTitle": "Link widerrufen?",
     "revokeConfirm": "Der Link zu „{{name}}“ läuft sofort ab.",

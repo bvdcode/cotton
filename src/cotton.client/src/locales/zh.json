@@ -3791,8 +3791,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "没有与您共享的文件夹。",
-    "loadError": "无法加载共享文件夹。",
+    "empty": "没有有效的共享链接",
+    "loadError": "无法加载共享链接。",
     "revoke": "撤销",
     "revokeTitle": "撤销链接？",
     "revokeConfirm": "指向“{{name}}”的链接将立即失效。",

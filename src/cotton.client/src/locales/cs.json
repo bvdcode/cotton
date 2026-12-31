@@ -3823,8 +3823,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "Žádné složky s vámi nejsou sdílené.",
-    "loadError": "Sdílené složky se nepodařilo načíst.",
+    "empty": "Žádné aktivní odkazy",
+    "loadError": "Odkazy se nepodařilo načíst.",
     "revoke": "Zneplatnit",
     "revokeTitle": "Zneplatnit odkaz?",
     "revokeConfirm": "Platnost odkazu na „{{name}}“ ihned skončí.",

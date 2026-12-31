@@ -3781,8 +3781,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "No se han compartido carpetas contigo.",
-    "loadError": "No se pudieron cargar las carpetas compartidas.",
+    "empty": "No hay enlaces activos",
+    "loadError": "No se pudieron cargar los enlaces.",
     "revoke": "Revocar",
     "revokeTitle": "¿Revocar el enlace?",
     "revokeConfirm": "El enlace a «{{name}}» caducará inmediatamente.",

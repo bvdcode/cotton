@@ -3782,8 +3782,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "Aucun dossier ne vous a été partagé.",
-    "loadError": "Impossible de charger les dossiers partagés.",
+    "empty": "Aucun lien de partage actif",
+    "loadError": "Impossible de charger les liens de partage.",
     "revoke": "Révoquer",
     "revokeTitle": "Révoquer le lien ?",
     "revokeConfirm": "Le lien vers « {{name}} » expirera immédiatement.",

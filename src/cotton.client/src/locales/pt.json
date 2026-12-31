@@ -3785,8 +3785,8 @@
     }
   },
   "sharedLinks": {
-    "empty": "Não existem pastas partilhadas consigo.",
-    "loadError": "Não foi possível carregar as pastas partilhadas.",
+    "empty": "Nenhum link ativo",
+    "loadError": "Não foi possível carregar os links.",
     "revoke": "Revogar",
     "revokeTitle": "Revogar o link?",
     "revokeConfirm": "O link para «{{name}}» expira imediatamente.",
