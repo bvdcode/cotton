@@ -38,10 +38,10 @@ namespace Cotton.Server.Handlers.Archives
                 return;
             }
 
-            Guid? ownerId = await mediator.Send(
-                new ResolveArchiveResourceOwnerQuery(ticket.UserId, ticket.FileIds, ticket.NodeIds),
+            Guid[] ownerIds = await mediator.Send(
+                new ResolveArchiveResourceOwnersQuery(ticket.UserId, ticket.FileIds, ticket.NodeIds),
                 ct);
-            if (ownerId != ticket.ResourceOwnerId)
+            if (ownerIds.Length == 0 || !ticket.ResourceOwnerIds.ToHashSet().SetEquals(ownerIds))
             {
                 throw new EntityNotFoundException(nameof(Node), "Selected archive items are no longer available.");
             }

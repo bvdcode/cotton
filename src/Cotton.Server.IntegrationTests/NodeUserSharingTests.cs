@@ -445,7 +445,7 @@ namespace Cotton.Server.IntegrationTests
         }
 
         [Test]
-        public async Task ArchiveSupportsFilesAndFoldersButRejectsMixedOwners()
+        public async Task ArchiveCombinesOwnAndSharedItemsButRejectsInaccessibleOnes()
         {
             string ownerToken = await LoginAsync();
             SetBearerToken(ownerToken);
@@ -482,12 +482,19 @@ namespace Cotton.Server.IntegrationTests
                 new { nodeIds = new[] { sharedFolder.Id, otherFolder.Id } });
             using HttpResponseMessage ownAndShared = await _client.PostAsJsonAsync(
                 "/api/v1/archives/download-link",
-                new { fileIds = new[] { sharedFile.Id, recipientFile.Id } });
+                new { fileIds = new[] { recipientFile.Id }, nodeIds = new[] { sharedFolder.Id, recipientFolder.Id } });
             using HttpResponseMessage sharedAndPrivate = await _client.PostAsJsonAsync(
                 "/api/v1/archives/download-link",
                 new { nodeIds = new[] { sharedFolder.Id, privateFolder.Id } });
             Assert.That(mixedOwners.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
-            Assert.That(ownAndShared.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+            Assert.That(ownAndShared.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            ArchiveDownloadLinkDto combinedLink = (await ownAndShared.Content.ReadFromJsonAsync<ArchiveDownloadLinkDto>())!;
+            using ZipArchive combined = new(
+                new MemoryStream(await _client.GetByteArrayAsync(combinedLink.Url)), ZipArchiveMode.Read);
+            Assert.That(combined.Entries.Select(entry => entry.FullName), Is.EquivalentTo(new[]
+            {
+                "own.txt", "archive-shared/", "archive-shared/archive.txt", "recipient-own/",
+            }));
             Assert.That(sharedAndPrivate.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
             Assert.That(otherOwner, Is.Not.EqualTo(recipient));
         }
@@ -587,6 +594,7 @@ namespace Cotton.Server.IntegrationTests
                 new("POST", "api/v1/files/{nodeFileId:guid}/download-token"),
                 new("POST", "api/v1/files/{nodeFileId:guid}/copy"),
                 new("POST", "api/v1/layouts/nodes/{nodeId:guid}/copy"),
+                new("POST", "api/v1/archives/download-link"),
             ];
             HashSet<EndpointKey> editorRoutes =
             [
@@ -614,7 +622,8 @@ namespace Cotton.Server.IntegrationTests
             ];
             bool IsAllowed(ForeignAccessCase item) =>
                 readableRoutes.Contains(item.Endpoint)
-                && sharedPaths.Any(path => item.Path.StartsWith(path, StringComparison.Ordinal));
+                && (item.Body is CreateArchiveDownloadLinkRequest
+                    || sharedPaths.Any(path => item.Path.StartsWith(path, StringComparison.Ordinal)));
 
             bool TargetsShared(ForeignAccessCase item)
             {

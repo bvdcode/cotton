@@ -39,7 +39,7 @@ namespace Cotton.Server.IntegrationTests
 
             await using AsyncServiceScope readerScope = _factory!.Services.CreateAsyncScope();
             IMediator mediator = readerScope.ServiceProvider.GetRequiredService<IMediator>();
-            ArchiveDownloadTicket ticket = new(ownerId, ownerId, "export.zip", [], [folder.Id], false);
+            ArchiveDownloadTicket ticket = new(ownerId, [ownerId], "export.zip", [], [folder.Id], false);
             IAsyncEnumerable<ArchiveDownloadEntry> entries = await mediator.Send(new ReadArchiveEntriesQuery(ticket));
             await using ArchiveDownloadPlan plan = new();
             bool changed = false;

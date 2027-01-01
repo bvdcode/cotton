@@ -11,18 +11,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cotton.Server.Handlers.Archives
 {
-    public record ResolveArchiveResourceOwnerQuery(
+    public record ResolveArchiveResourceOwnersQuery(
         Guid ActorId,
         IReadOnlyCollection<Guid> FileIds,
-        IReadOnlyCollection<Guid> NodeIds) : IRequest<Guid?>;
+        IReadOnlyCollection<Guid> NodeIds) : IRequest<Guid[]>;
 
-    public class ResolveArchiveResourceOwnerQueryHandler(
+    public class ResolveArchiveResourceOwnersQueryHandler(
         CottonDbContext dbContext,
         IMediator mediator)
-        : IRequestHandler<ResolveArchiveResourceOwnerQuery, Guid?>
+        : IRequestHandler<ResolveArchiveResourceOwnersQuery, Guid[]>
     {
-        public async Task<Guid?> Handle(
-            ResolveArchiveResourceOwnerQuery request,
+        public async Task<Guid[]> Handle(
+            ResolveArchiveResourceOwnersQuery request,
             CancellationToken ct)
         {
             List<ArchiveFileSelection> files = await dbContext.NodeFiles
@@ -39,7 +39,7 @@ namespace Cotton.Server.Handlers.Archives
                 || files.Any(file => file.NodeType != NodeType.Default
                     || file.OwnerId != file.FolderOwnerId))
             {
-                return null;
+                return [];
             }
 
             List<ArchiveFolderSelection> folders = await dbContext.Nodes
@@ -50,19 +50,13 @@ namespace Cotton.Server.Handlers.Archives
             if (folders.Count != request.NodeIds.Count
                 || folders.Any(folder => folder.NodeType != NodeType.Default))
             {
-                return null;
+                return [];
             }
 
             Guid[] ownerIds = [..
                 files.Select(file => file.OwnerId)
                     .Concat(folders.Select(folder => folder.OwnerId))
                     .Distinct()];
-            if (ownerIds.Length != 1)
-            {
-                return null;
-            }
-
-            Guid ownerId = ownerIds[0];
             HashSet<Guid> foldersToResolve = [..
                 folders.Where(folder => folder.OwnerId != request.ActorId)
                     .Select(folder => folder.Id)
@@ -74,13 +68,13 @@ namespace Cotton.Server.Handlers.Archives
                 IReadOnlyDictionary<Guid, NodeAccess> accesses = await mediator.Send(
                     new ResolveNodesAccessQuery(request.ActorId, foldersToResolve), ct);
                 if (accesses.Count != foldersToResolve.Count
-                    || accesses.Values.Any(access => access.OwnerId != ownerId))
+                    || accesses.Values.Any(access => !ownerIds.Contains(access.OwnerId)))
                 {
-                    return null;
+                    return [];
                 }
             }
 
-            return ownerId;
+            return ownerIds;
         }
 
         private record ArchiveFileSelection(

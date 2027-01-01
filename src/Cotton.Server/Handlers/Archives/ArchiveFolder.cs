@@ -3,5 +3,5 @@
 
 namespace Cotton.Server.Handlers.Archives
 {
-    internal record ArchiveFolder(Guid Id, Guid LayoutId, string Path);
+    internal record ArchiveFolder(Guid Id, Guid OwnerId, Guid LayoutId, string Path);
 }

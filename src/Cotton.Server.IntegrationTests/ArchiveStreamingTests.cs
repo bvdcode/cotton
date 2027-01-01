@@ -26,25 +26,25 @@ namespace Cotton.Server.IntegrationTests
             CottonDbContext source = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
             Guid ownerId = await source.Nodes.Where(node => node.Id == root.Id).Select(node => node.OwnerId).SingleAsync();
             IMediator mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
-            async Task<(Guid? OwnerId, int Commands)> CountAsync(Guid[] fileIds)
+            async Task<(Guid[] OwnerIds, int Commands)> CountAsync(Guid[] fileIds)
             {
                 List<string> commands = [];
                 await using CottonDbContext counted = CreateIsolatedDbContext(
                     options => options.LogTo(commands.Add, [RelationalEventId.CommandExecuted]));
-                ResolveArchiveResourceOwnerQueryHandler handler = new(counted, mediator);
-                Guid? resolved = await handler.Handle(
-                    new ResolveArchiveResourceOwnerQuery(ownerId, fileIds, [root.Id]),
+                ResolveArchiveResourceOwnersQueryHandler handler = new(counted, mediator);
+                Guid[] resolved = await handler.Handle(
+                    new ResolveArchiveResourceOwnersQuery(ownerId, fileIds, [root.Id]),
                     CancellationToken.None);
                 return (resolved, commands.Count);
             }
 
-            (Guid? smallOwner, int smallCommands) = await CountAsync([first.Id]);
-            (Guid? largeOwner, int largeCommands) = await CountAsync([first.Id, second.Id]);
+            (Guid[] smallOwners, int smallCommands) = await CountAsync([first.Id]);
+            (Guid[] largeOwners, int largeCommands) = await CountAsync([first.Id, second.Id]);
 
             Assert.Multiple(() =>
             {
-                Assert.That(smallOwner, Is.EqualTo(ownerId));
-                Assert.That(largeOwner, Is.EqualTo(ownerId));
+                Assert.That(smallOwners, Is.EqualTo(new[] { ownerId }));
+                Assert.That(largeOwners, Is.EqualTo(new[] { ownerId }));
                 Assert.That(smallCommands, Is.EqualTo(2));
                 Assert.That(largeCommands, Is.EqualTo(smallCommands));
             });
@@ -104,7 +104,7 @@ namespace Cotton.Server.IntegrationTests
             CottonDbContext db = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
             NodeFile tracked = await db.NodeFiles.SingleAsync(item => item.Id == file.Id);
             IMediator mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
-            ArchiveDownloadTicket ticket = new(tracked.OwnerId, tracked.OwnerId, "files.zip", [file.Id], [], false);
+            ArchiveDownloadTicket ticket = new(tracked.OwnerId, [tracked.OwnerId], "files.zip", [file.Id], [], false);
             await using ArchiveDownloadPlan plan = new();
             await mediator.Send(new PrepareArchiveDownloadRequest(ticket, plan));
             Assert.That(db.Entry(tracked).State, Is.EqualTo(EntityState.Unchanged));
@@ -126,7 +126,7 @@ namespace Cotton.Server.IntegrationTests
             await db.FileManifests.Where(item => item.Id == file.FileManifestId)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.SizeBytes, 100));
             IMediator mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
-            ArchiveDownloadTicket ticket = new(ownerId, ownerId, "files.zip", [file.Id], [], false);
+            ArchiveDownloadTicket ticket = new(ownerId, [ownerId], "files.zip", [file.Id], [], false);
             await using ArchiveDownloadPlan plan = new();
 
             await Assert.ThrowsAsync<DatabaseIntegrityException>(() => mediator.Send(new PrepareArchiveDownloadRequest(ticket, plan)));

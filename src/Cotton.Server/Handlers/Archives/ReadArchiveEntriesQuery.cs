@@ -45,7 +45,7 @@ namespace Cotton.Server.Handlers.Archives
 
             foreach (Guid[] ids in ticket.FileIds.Chunk(ArchiveDownloadLimits.BatchSize))
             {
-                List<NodeFile> files = await LoadFilesAsync(db, ids, ticket.ResourceOwnerId, request.IncludeContent, ct);
+                List<NodeFile> files = await LoadFilesAsync(db, ids, ticket.ResourceOwnerIds, request.IncludeContent, ct);
                 if (files.Count != ids.Length)
                 {
                     throw new EntityNotFoundException(nameof(NodeFile), "Selected file no longer exists.");
@@ -62,7 +62,7 @@ namespace Cotton.Server.Handlers.Archives
             foreach (Guid[] ids in ticket.NodeIds.Chunk(ArchiveDownloadLimits.BatchSize))
             {
                 List<Node> nodes = await db.Nodes.Where(node => ids.Contains(node.Id)
-                    && node.OwnerId == ticket.ResourceOwnerId && node.Type == NodeType.Default).ToListAsync(ct);
+                    && ticket.ResourceOwnerIds.Contains(node.OwnerId) && node.Type == NodeType.Default).ToListAsync(ct);
                 if (nodes.Count != ids.Length)
                 {
                     throw new EntityNotFoundException(nameof(Node), "Selected folder no longer exists.");
@@ -74,7 +74,7 @@ namespace Cotton.Server.Handlers.Archives
                     integrity.RequireValid(db, node, "archive.selected-folder");
                     string path = rootNames.AddDirectory(node.Name).TrimEnd('/');
                     visitedFolders.Add(node.Id);
-                    pending.Enqueue(new ArchiveFolder(node.Id, node.LayoutId, path));
+                    pending.Enqueue(new ArchiveFolder(node.Id, node.OwnerId, node.LayoutId, path));
                     yield return new ArchiveDownloadDirectoryEntry(path + "/");
                 }
                 db.ChangeTracker.Clear();
@@ -84,7 +84,7 @@ namespace Cotton.Server.Handlers.Archives
             {
                 ArchivePathUniquifier siblingNames = new();
                 await foreach (ArchiveDownloadDirectoryEntry entry in ReadChildFoldersAsync(
-                    db, integrity, ticket.ResourceOwnerId, parent, visitedFolders, pending, siblingNames, ct))
+                    db, integrity, parent, visitedFolders, pending, siblingNames, ct))
                 {
                     yield return entry;
                 }
@@ -100,7 +100,6 @@ namespace Cotton.Server.Handlers.Archives
         private static async IAsyncEnumerable<ArchiveDownloadDirectoryEntry> ReadChildFoldersAsync(
             CottonDbContext db,
             IDatabaseIntegrityVerifier integrity,
-            Guid userId,
             ArchiveFolder parent,
             HashSet<Guid> visitedFolders,
             Queue<ArchiveFolder> pending,
@@ -111,7 +110,7 @@ namespace Cotton.Server.Handlers.Archives
             while (true)
             {
                 IQueryable<Node> query = db.Nodes.Where(node => node.ParentId == parent.Id
-                    && node.LayoutId == parent.LayoutId && node.OwnerId == userId && node.Type == NodeType.Default);
+                    && node.LayoutId == parent.LayoutId && node.OwnerId == parent.OwnerId && node.Type == NodeType.Default);
                 if (lastName is not null)
                 {
                     query = query.Where(node => string.Compare(node.NameKey, lastName) > 0);
@@ -126,7 +125,7 @@ namespace Cotton.Server.Handlers.Archives
                     }
                     string name = siblingNames.AddDirectory(child.Name).TrimEnd('/');
                     string path = ArchivePathUniquifier.Combine(parent.Path, name);
-                    pending.Enqueue(new ArchiveFolder(child.Id, child.LayoutId, path));
+                    pending.Enqueue(new ArchiveFolder(child.Id, child.OwnerId, child.LayoutId, path));
                     yield return new ArchiveDownloadDirectoryEntry(path + "/");
                 }
                 db.ChangeTracker.Clear();
@@ -152,7 +151,7 @@ namespace Cotton.Server.Handlers.Archives
             while (true)
             {
                 IQueryable<NodeFile> query = db.NodeFiles.Where(file => file.NodeId == parent.Id
-                    && file.OwnerId == request.Ticket.ResourceOwnerId && file.Node.Type == NodeType.Default);
+                    && file.OwnerId == parent.OwnerId && file.Node.Type == NodeType.Default);
                 if (lastName is not null)
                 {
                     query = query.Where(file => EF.Functions.GreaterThan(
@@ -165,7 +164,7 @@ namespace Cotton.Server.Handlers.Archives
                     break;
                 }
                 Guid[] ids = [.. page.Select(file => file.Id).Where(id => !explicitFiles.Contains(id))];
-                List<NodeFile> files = await LoadFilesAsync(db, ids, request.Ticket.ResourceOwnerId, request.IncludeContent, ct);
+                List<NodeFile> files = await LoadFilesAsync(db, ids, [parent.OwnerId], request.IncludeContent, ct);
                 Dictionary<Guid, NodeFile> byId = files.ToDictionary(file => file.Id);
                 foreach (Guid id in ids)
                 {
@@ -187,10 +186,10 @@ namespace Cotton.Server.Handlers.Archives
         }
 
         private static Task<List<NodeFile>> LoadFilesAsync(
-            CottonDbContext db, Guid[] ids, Guid userId, bool includeContent, CancellationToken ct)
+            CottonDbContext db, Guid[] ids, Guid[] ownerIds, bool includeContent, CancellationToken ct)
         {
             IQueryable<NodeFile> query = db.NodeFiles.Where(file => ids.Contains(file.Id)
-                && file.OwnerId == userId && file.Node.Type == NodeType.Default)
+                && ownerIds.Contains(file.OwnerId) && file.Node.Type == NodeType.Default)
                 .Include(file => file.Node).Include(file => file.FileManifest);
             if (includeContent)
             {

@@ -29,19 +29,19 @@ namespace Cotton.Server.Handlers.Archives
                 return CreateArchiveDownloadLinkResult.BadRequest("Select at least one file or folder to download.");
             }
 
-            Guid? resourceOwnerId = await mediator.Send(
-                new ResolveArchiveResourceOwnerQuery(request.UserId, fileIds, nodeIds),
+            Guid[] resourceOwnerIds = await mediator.Send(
+                new ResolveArchiveResourceOwnersQuery(request.UserId, fileIds, nodeIds),
                 ct);
-            if (!resourceOwnerId.HasValue)
+            if (resourceOwnerIds.Length == 0)
             {
                 return CreateArchiveDownloadLinkResult.NotFound("One or more selected items were not found.");
             }
 
             List<string> fileNames = await database.NodeFiles.AsNoTracking()
-                .Where(file => fileIds.Contains(file.Id) && file.OwnerId == resourceOwnerId.Value && file.Node.Type == NodeType.Default)
+                .Where(file => fileIds.Contains(file.Id) && resourceOwnerIds.Contains(file.OwnerId) && file.Node.Type == NodeType.Default)
                 .Select(file => file.Name).ToListAsync(ct);
             List<string> folderNames = await database.Nodes.AsNoTracking()
-                .Where(node => nodeIds.Contains(node.Id) && node.OwnerId == resourceOwnerId.Value && node.Type == NodeType.Default)
+                .Where(node => nodeIds.Contains(node.Id) && resourceOwnerIds.Contains(node.OwnerId) && node.Type == NodeType.Default)
                 .Select(node => node.Name).ToListAsync(ct);
             if (fileNames.Count != fileIds.Length || folderNames.Count != nodeIds.Length)
             {
@@ -54,7 +54,7 @@ namespace Cotton.Server.Handlers.Archives
                 name = fileNames.Concat(folderNames).Single();
             }
             string fileName = BuildFileName(name);
-            ArchiveDownloadTicket ticket = new(request.UserId, resourceOwnerId.Value, fileName, fileIds, nodeIds,
+            ArchiveDownloadTicket ticket = new(request.UserId, resourceOwnerIds, fileName, fileIds, nodeIds,
                 request.Selection.EnforcePublicShareLimits, request.ShareToken);
             if (ticket.EnforcePublicShareLimits)
             {

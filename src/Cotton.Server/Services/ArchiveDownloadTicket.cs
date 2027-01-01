@@ -5,7 +5,7 @@ namespace Cotton.Server.Services
 {
     public record ArchiveDownloadTicket(
         Guid UserId,
-        Guid ResourceOwnerId,
+        Guid[] ResourceOwnerIds,
         string FileName,
         Guid[] FileIds,
         Guid[] NodeIds,
