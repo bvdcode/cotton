@@ -2653,7 +2653,11 @@
         "loadError": "Impossibile caricare le persone.",
         "addError": "Impossibile aggiungere la persona.",
         "removeError": "Impossibile rimuovere la persona.",
-        "unknownUser": "Utente non trovato."
+        "unknownUser": "Utente non trovato.",
+        "permission": "Accesso di {{username}}",
+        "viewer": "Visualizzazione",
+        "editor": "Modifica",
+        "updateError": "Impossibile modificare l’accesso."
       },
       "options": {
         "title": "Impostazioni del link",

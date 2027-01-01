@@ -1,4 +1,7 @@
-import type { NodeDto } from "../api/layoutsApi";
+import type { NodeDto, NodeUserShareDto } from "../api/layoutsApi";
+import { queryClient } from "../api/queries/queryClient";
+import { queryKeys } from "../api/queries/queryKeys";
+import { useAuthStore } from "../store/authStore";
 import { nodesApi } from "../api/nodesApi";
 import { isAxiosError } from "../api/httpClient";
 import {
@@ -19,6 +22,15 @@ export const extractErrorMessage = <T>(error: T): string | null => {
   return null;
 };
 
+const isReceivedFolder = (lineage: readonly NodeDto[]): boolean => {
+  const received = queryClient.getQueryData<NodeUserShareDto[]>(
+    queryKeys.nodeSharing.received(useAuthStore.getState().user?.id ?? ""),
+  );
+  return lineage.some((folder) =>
+    received?.some((share) => share.nodeId === folder.id),
+  );
+};
+
 export const getMoveTarget = async (nodeId: string): Promise<{
   node: NodeDto;
   encryptsNewFiles: boolean;
@@ -28,11 +40,14 @@ export const getMoveTarget = async (nodeId: string): Promise<{
     nodesApi.getNode(nodeId),
     nodesApi.getAncestors(nodeId),
   ]);
-  return {
+  const encryptsNewFiles = getFolderEncryptionPolicyState(
     node,
     ancestors,
-    encryptsNewFiles: getFolderEncryptionPolicyState(node, ancestors).effectiveEnabled,
-  };
+  ).effectiveEnabled;
+  if (encryptsNewFiles && isReceivedFolder([...ancestors, node])) {
+    throw new Error("Encrypted folders accept files only from their owner");
+  }
+  return { node, ancestors, encryptsNewFiles };
 };
 
 export const needsEncryptionAfterMove = (item: MoveClipboardItem): boolean =>

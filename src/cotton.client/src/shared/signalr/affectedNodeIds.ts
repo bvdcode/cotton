@@ -13,12 +13,13 @@ export const getAffectedNodeIds = (
     return affected;
   }
 
-  const addPayloadGuid = (key: string): void => {
-    const value = payload[key];
+  const addGuid = (value: JsonValue | undefined): void => {
     if (typeof value === "string" && isGuidString(value)) {
       affected.add(value);
     }
   };
+
+  const addPayloadGuid = (key: string): void => addGuid(payload[key]);
 
   const addNestedGuid = (objectKey: string, nestedKey: string): void => {
     const nested = payload[objectKey];
@@ -26,10 +27,7 @@ export const getAffectedNodeIds = (
       return;
     }
 
-    const value = nested[nestedKey];
-    if (typeof value === "string" && isGuidString(value)) {
-      affected.add(value);
-    }
+    addGuid(nested[nestedKey]);
   };
 
   switch (method) {
@@ -68,6 +66,12 @@ export const getAffectedNodeIds = (
       addPayloadGuid("newParentId");
       addNestedGuid("node", "id");
       addNestedGuid("node", "parentId");
+      break;
+
+    case HUB_METHODS.FolderContentsChanged:
+      if (Array.isArray(payload.nodeIds)) {
+        payload.nodeIds.forEach(addGuid);
+      }
       break;
   }
 

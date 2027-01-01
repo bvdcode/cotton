@@ -55,6 +55,14 @@ export const useFileTreeCacheSync = (enabled: boolean): void => {
           refreshNavigation(move.node);
         }
       }),
+      eventHub.on(HUB_METHODS.FolderContentsChanged, (...args) => {
+        for (const nodeId of getAffectedNodeIds(
+          HUB_METHODS.FolderContentsChanged,
+          args,
+        )) {
+          invalidateNavigationThrough(client, nodeId);
+        }
+      }),
       subscribeToPreviewGenerated((previews) => {
         updateRecentFilePreviews(client, previews);
         for (const [folderId, files] of previews) {

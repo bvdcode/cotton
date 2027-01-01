@@ -5,7 +5,10 @@ import { useReceivedNodeSharesQuery } from "@shared/api/queries/nodeSharing";
 interface SharedFolderAccess {
   isShared: boolean | undefined;
   sharedRoot: NodeUserShareDto | null;
+  canEdit: boolean;
 }
+
+const noAccess = { sharedRoot: null, canEdit: false };
 
 export const useSharedFolderAccess = (
   nodeId: string | null,
@@ -19,10 +22,10 @@ export const useSharedFolderAccess = (
   const access = useMemo<SharedFolderAccess>(() => {
     const uppermost = ancestors[0] ?? currentNode;
     if (nodeId === rootNodeId || uppermost?.id === rootNodeId) {
-      return { isShared: false, sharedRoot: null };
+      return { isShared: false, ...noAccess };
     }
     if (received.isPending || received.isError) {
-      return { isShared: undefined, sharedRoot: null };
+      return { isShared: undefined, ...noAccess };
     }
 
     const receivedByNode = new Map(
@@ -33,6 +36,7 @@ export const useSharedFolderAccess = (
       return {
         isShared: directShare ? true : undefined,
         sharedRoot: directShare ?? null,
+        canEdit: directShare?.permission === "Editor",
       };
     }
     const chain = [...ancestors, currentNode];
@@ -41,9 +45,12 @@ export const useSharedFolderAccess = (
       return {
         isShared: true,
         sharedRoot: receivedByNode.get(sharedRoot.id) ?? null,
+        canEdit: chain.some(
+          (node) => receivedByNode.get(node.id)?.permission === "Editor",
+        ),
       };
     }
-    return { isShared: error ? undefined : false, sharedRoot: null };
+    return { isShared: error ? undefined : false, ...noAccess };
   }, [
     ancestors,
     currentNode,

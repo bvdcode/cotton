@@ -70,6 +70,7 @@ it("opens a large directory without reading any children for encryption notices"
         ancestors: [],
         content,
         nodeId: root.id,
+        received: false,
         showToast: vi.fn(),
       }),
     { wrapper },
@@ -107,6 +108,7 @@ it.each([
           ancestors: [],
           content,
           nodeId: root.id,
+          received: false,
           showToast: vi.fn(),
         }),
       { initialProps: { content: empty }, wrapper },
@@ -142,10 +144,38 @@ it("does not use stale files while navigating to another folder", () => {
           files: [createFile({ metadata: { isClientEncrypted: "true" } })],
         },
         nodeId: "current",
+        received: false,
         showToast: vi.fn(),
       }),
     { wrapper },
   );
   expect(result.current.folderEncryptionPrompt).toBeNull();
   expect(get).not.toHaveBeenCalled();
+});
+
+it("never asks for a key in an encrypted folder of another person", () => {
+  const shared = createFolder({
+    id: "shared",
+    metadata: { isClientEncryptionEnabled: "true" },
+  });
+  const content: NodeContentDto = {
+    node: shared,
+    ...shared,
+    nodes: [],
+    files: [createFile({ nodeId: shared.id })],
+  };
+  const { result } = renderHook(
+    () =>
+      useFilesEncryptionController({
+        activeCurrentNode: shared,
+        ancestors: [],
+        content,
+        nodeId: shared.id,
+        received: true,
+        showToast: vi.fn(),
+      }),
+    { wrapper },
+  );
+  expect(result.current.activeUnlockPrompt).toBeNull();
+  expect(result.current.folderEncryptionPrompt).toBeNull();
 });

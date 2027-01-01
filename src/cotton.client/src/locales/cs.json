@@ -2668,7 +2668,11 @@
         "loadError": "Lidi se nepodařilo načíst.",
         "addError": "Osobu se nepodařilo přidat.",
         "removeError": "Osobu se nepodařilo odebrat.",
-        "unknownUser": "Uživatel nebyl nalezen."
+        "unknownUser": "Uživatel nebyl nalezen.",
+        "permission": "Přístup pro {{username}}",
+        "viewer": "Zobrazení",
+        "editor": "Úpravy",
+        "updateError": "Přístup se nepodařilo změnit."
       },
       "options": {
         "title": "Nastavení odkazu",

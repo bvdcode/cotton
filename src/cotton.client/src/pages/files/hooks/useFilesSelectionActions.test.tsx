@@ -12,6 +12,38 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
+const renderReceivedFolder = (readOnly: boolean) => {
+  const node = createFolder({ id: "folder", name: "Photos" });
+  const noop = vi.fn();
+  const { result } = renderHook(() => {
+    const fileSelection = useFileSelection();
+    const confirm = useConfirm();
+    const { t } = useTranslation();
+    const actions = useFilesSelectionActions({
+      activeCurrentNode: node,
+      loading: false,
+      nodeId: node.id,
+      clipboardCount: 1,
+      currentFolderEncrypted: false,
+      currentFolderName: node.name,
+      fileSelection,
+      handleCutSelection: noop,
+      handleCopySelection: noop,
+      handlePasteHere: noop,
+      optimisticDeleteFile: noop,
+      reloadCurrentNode: noop,
+      showToast: noop,
+      tiles: [],
+      confirm,
+      t,
+      readOnly,
+      received: true,
+    });
+    return { actions, fileSelection };
+  });
+  return result;
+};
+
 describe("useFilesSelectionActions", () => {
   it("keeps share in its slot while destination metadata is loading", () => {
     const node = createFolder({ id: "folder", name: "Photos" });
@@ -65,33 +97,7 @@ describe("useFilesSelectionActions", () => {
   });
 
   it("leaves only downloading and copying for a selection in a read-only folder", () => {
-    const node = createFolder({ id: "folder", name: "Photos" });
-    const noop = vi.fn();
-    const { result } = renderHook(() => {
-      const fileSelection = useFileSelection();
-      const confirm = useConfirm();
-      const { t } = useTranslation();
-      const actions = useFilesSelectionActions({
-        activeCurrentNode: node,
-        loading: false,
-        nodeId: node.id,
-        clipboardCount: 1,
-        currentFolderEncrypted: false,
-        currentFolderName: node.name,
-        fileSelection,
-        handleCutSelection: noop,
-        handleCopySelection: noop,
-        handlePasteHere: noop,
-        optimisticDeleteFile: noop,
-        reloadCurrentNode: noop,
-        showToast: noop,
-        tiles: [],
-        confirm,
-        t,
-        readOnly: true,
-      });
-      return { actions, fileSelection };
-    });
+    const result = renderReceivedFolder(true);
     expect(result.current.actions.customActionItems).toBeUndefined();
     act(() => {
       result.current.fileSelection.toggleSelectionMode();
@@ -100,5 +106,23 @@ describe("useFilesSelectionActions", () => {
     expect(
       result.current.actions.customActionItems?.map((action) => action.key),
     ).toEqual(["download-selected", "copy-selected"]);
+  });
+
+  it("offers changes but no sharing in a folder received for editing", () => {
+    const result = renderReceivedFolder(false);
+    const getKeys = () =>
+      result.current.actions.customActionItems?.map((action) => action.key);
+    expect(getKeys()).toEqual(["paste-here"]);
+    act(() => {
+      result.current.fileSelection.toggleSelectionMode();
+      result.current.fileSelection.toggleItem("file-1");
+    });
+    expect(getKeys()).toEqual([
+      "download-selected",
+      "copy-selected",
+      "cut-selected",
+      "delete-selected",
+      "paste-here",
+    ]);
   });
 });

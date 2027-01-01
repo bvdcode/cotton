@@ -44,11 +44,15 @@ export interface LayoutSearchResult {
   totalCount: number;
 }
 
+const nodeSharePermissionSchema = z.enum(["Viewer", "Editor"]);
+
+export type NodeSharePermission = z.infer<typeof nodeSharePermissionSchema>;
+
 const nodeUserShareSchema = baseDtoSchema.extend({
   nodeId: z.string(),
   userId: z.string(),
   username: z.string(),
-  permission: z.enum(["Viewer", "Editor"]),
+  permission: nodeSharePermissionSchema,
   nodeName: z.string(),
   ownerId: z.string(),
   ownerUsername: z.string(),
@@ -209,12 +213,13 @@ export const layoutsApi = {
       },
     ),
 
-  addNodeShare: async (
+  setNodeShare: async (
     nodeId: Guid,
     username: string,
+    permission: NodeSharePermission,
   ): Promise<NodeUserShareDto> => {
     const url = `/layouts/nodes/${nodeId}/shares`;
-    const response = await httpClient.put(url, { username });
+    const response = await httpClient.put(url, { username, permission });
     return parseValidated(url, response.data, nodeUserShareSchema);
   },
 

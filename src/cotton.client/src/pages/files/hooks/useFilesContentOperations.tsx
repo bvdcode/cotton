@@ -34,6 +34,7 @@ interface UseFilesContentOperationsOptions {
   loading: boolean;
   nodeId: string | null;
   queryClient: QueryClient;
+  received: boolean;
   reloadCurrentNode: () => void;
   showToast: (message: string, variant?: "info" | "error") => void;
   t: ReturnType<typeof useTranslation>["t"];
@@ -48,6 +49,7 @@ export const useFilesContentOperations = ({
   loading,
   nodeId,
   queryClient,
+  received,
   reloadCurrentNode,
   showToast,
   t,
@@ -65,6 +67,7 @@ export const useFilesContentOperations = ({
   const fileUpload = useFileUpload(nodeId, breadcrumbs, {
     onToast: showToast,
     onFileUploaded: handleFileUploaded,
+    ownQuota: !received,
   });
 
   const getAvailableSiblingName = useCallback(

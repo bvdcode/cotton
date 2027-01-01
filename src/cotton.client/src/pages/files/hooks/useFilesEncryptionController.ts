@@ -27,6 +27,7 @@ interface UseFilesEncryptionControllerOptions {
   ancestors: NodeDto[];
   content: NodeContentDto | undefined;
   nodeId: string | null;
+  received: boolean;
   showToast: (message: string, variant?: "info" | "error") => void;
 }
 
@@ -55,6 +56,7 @@ export const useFilesEncryptionController = ({
   ancestors,
   content,
   nodeId,
+  received,
   showToast,
 }: UseFilesEncryptionControllerOptions): FilesEncryptionController => {
   const navigate = useNavigate();
@@ -109,8 +111,9 @@ export const useFilesEncryptionController = ({
 
   const currentFolderRequiresUnlock = shouldPromptForCurrentFolderUnlock({
     clientEncryptionEnabled:
-      currentFolderEncryptionPolicy.effectiveEnabled ||
-      hasEncryptedFolderName(activeCurrentNode?.metadata),
+      !received &&
+      (currentFolderEncryptionPolicy.effectiveEnabled ||
+        hasEncryptedFolderName(activeCurrentNode?.metadata)),
     currentNodeId: activeCurrentNode?.id,
     isVaultUnlocked,
     nodeId,
@@ -197,6 +200,7 @@ export const useFilesEncryptionController = ({
   );
 
   const hasMatchingFiles =
+    !received &&
     activeCurrentNode?.id === nodeId &&
     Boolean(clientEncryptionEnvelope) &&
     (folderPolicyEnabled ? plainFiles.length > 0 : encryptedFiles.length > 0);
@@ -233,6 +237,7 @@ export const useFilesEncryptionController = ({
         (folder) => folder.id === folderId,
       );
       const requiresUnlock =
+        !received &&
         targetFolder &&
         (getChildFolderEncryptionPolicyState(targetFolder).effectiveEnabled ||
           hasEncryptedFolderName(targetFolder.metadata)) &&
@@ -256,6 +261,7 @@ export const useFilesEncryptionController = ({
       getChildFolderEncryptionPolicyState,
       isVaultUnlocked,
       navigate,
+      received,
       showToast,
       t,
     ],

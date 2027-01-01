@@ -2660,7 +2660,11 @@
         "loadError": "无法加载人员。",
         "addError": "无法添加人员。",
         "removeError": "无法移除人员。",
-        "unknownUser": "未找到用户."
+        "unknownUser": "未找到用户.",
+        "permission": "{{username}} 的访问权限",
+        "viewer": "查看",
+        "editor": "编辑",
+        "updateError": "无法更改访问权限。"
       },
       "options": {
         "title": "链接设置",

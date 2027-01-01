@@ -5,6 +5,8 @@ import {
   IconButton,
   List,
   ListItem,
+  MenuItem,
+  Select,
   Stack,
   TextField,
   Tooltip,
@@ -15,11 +17,14 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isAxiosError } from "@shared/api/httpClient";
 import {
-  useAddNodeShareMutation,
   useNodeSharesQuery,
   useRemoveNodeShareMutation,
+  useSetNodeShareMutation,
 } from "@shared/api/queries/nodeSharing";
-import type { NodeUserShareDto } from "@shared/api/layoutsApi";
+import type {
+  NodeSharePermission,
+  NodeUserShareDto,
+} from "@shared/api/layoutsApi";
 import { destructiveConfirmOptions } from "./confirmOptions";
 
 interface NodePeopleSectionProps {
@@ -32,7 +37,8 @@ export function NodePeopleSection({ nodeId }: NodePeopleSectionProps) {
   const [username, setUsername] = useState("");
   const [error, setError] = useState("");
   const shares = useNodeSharesQuery(nodeId, true);
-  const addPerson = useAddNodeShareMutation(nodeId);
+  const addPerson = useSetNodeShareMutation(nodeId);
+  const changePerson = useSetNodeShareMutation(nodeId);
   const removePerson = useRemoveNodeShareMutation(nodeId);
 
   const getAddError = (failure: Error): string => {
@@ -48,10 +54,24 @@ export function NodePeopleSection({ nodeId }: NodePeopleSectionProps) {
       return;
     }
     setError("");
-    addPerson.mutate(value, {
-      onSuccess: () => setUsername(""),
-      onError: (failure) => setError(getAddError(failure)),
-    });
+    addPerson.mutate(
+      { username: value, permission: "Viewer" },
+      {
+        onSuccess: () => setUsername(""),
+        onError: (failure) => setError(getAddError(failure)),
+      },
+    );
+  };
+
+  const changePermission = (
+    person: NodeUserShareDto,
+    permission: NodeSharePermission,
+  ) => {
+    setError("");
+    changePerson.mutate(
+      { username: person.username, permission },
+      { onError: () => setError(t("share.people.updateError")) },
+    );
   };
 
   const remove = async (person: NodeUserShareDto): Promise<void> => {
@@ -124,6 +144,25 @@ export function NodePeopleSection({ nodeId }: NodePeopleSectionProps) {
               >
                 {person.username}
               </Typography>
+              <Select<NodeSharePermission>
+                size="small"
+                variant="standard"
+                disableUnderline
+                sx={{ "& .MuiSelect-select": { py: 0 } }}
+                value={person.permission}
+                disabled={changePerson.isPending}
+                onChange={(event) =>
+                  changePermission(person, event.target.value)
+                }
+                inputProps={{
+                  "aria-label": t("share.people.permission", {
+                    username: person.username,
+                  }),
+                }}
+              >
+                <MenuItem value="Viewer">{t("share.people.viewer")}</MenuItem>
+                <MenuItem value="Editor">{t("share.people.editor")}</MenuItem>
+              </Select>
               <Tooltip
                 title={t("share.people.remove", { username: person.username })}
               >

@@ -2650,7 +2650,11 @@
         "loadError": "No se pudieron cargar las personas.",
         "addError": "No se pudo añadir a la persona.",
         "removeError": "No se pudo quitar a la persona.",
-        "unknownUser": "No se encontró el usuario."
+        "unknownUser": "No se encontró el usuario.",
+        "permission": "Acceso de {{username}}",
+        "viewer": "Ver",
+        "editor": "Editar",
+        "updateError": "No se pudo cambiar el acceso."
       },
       "options": {
         "title": "Opciones del enlace",

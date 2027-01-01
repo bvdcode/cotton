@@ -32,6 +32,7 @@ interface FilesPageHeaderProps {
   tiles: FileSystemTile[];
   viewMode: ReturnType<typeof useFilesLayout>["viewMode"];
   readOnly?: boolean;
+  received?: boolean;
 }
 
 export const FilesPageHeader: React.FC<FilesPageHeaderProps> = ({
@@ -52,12 +53,13 @@ export const FilesPageHeader: React.FC<FilesPageHeaderProps> = ({
   tiles,
   viewMode,
   readOnly = false,
+  received = false,
 }) => {
   const { t } = useTranslation("home");
   const folderSizes = useFolderSizes(nodeId, !loading && stats.folders > 0);
   const isPinned = nodeId !== null && pinnedFolders.isPinned(nodeId);
   const actions: PageHeaderActionItem[] = [];
-  if (nodeId && !readOnly) {
+  if (nodeId && !received) {
     actions.unshift({
       key: "pin-current-folder",
       icon: isPinned ? <Star /> : <StarBorder />,

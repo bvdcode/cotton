@@ -26,6 +26,7 @@ type UploadToastVariant = "info" | "error";
 type FileUploadOptions = {
   onToast?: (message: string, variant?: UploadToastVariant) => void;
   onFileUploaded?: (file: NodeFileManifestDto) => void;
+  ownQuota?: boolean;
 };
 
 export const useFileUpload = (
@@ -46,6 +47,7 @@ export const useFileUpload = (
   const skippedItemsToastSequenceRef = useRef(0);
   const onToast = options?.onToast;
   const onFileUploaded = options?.onFileUploaded;
+  const ownQuota = options?.ownQuota;
 
   const baseLabel = useMemo(() => {
     const label = breadcrumbs
@@ -102,6 +104,7 @@ export const useFileUpload = (
       uploadManager.enqueue(result.files, nodeId, baseLabel, {
         encrypt: decision.encrypt,
         onFileUploaded,
+        ownQuota,
       });
     },
     [
@@ -110,6 +113,7 @@ export const useFileUpload = (
       showConflictDialog,
       onToast,
       onFileUploaded,
+      ownQuota,
       t,
       decideEncrypt,
     ],
@@ -158,6 +162,7 @@ export const useFileUpload = (
       onVaultLocked: () =>
         onToast?.(t("uploadDrop.toasts.vaultLocked"), "error"),
       onFileUploaded,
+      ownQuota,
     });
     if (count === 0 && skipAllConflictsRef.current) {
       onToast?.(t("uploadDrop.toasts.noneCopied"));

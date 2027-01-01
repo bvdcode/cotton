@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFile } from "../../test/fileFixtures";
+import type { UploadServerParams } from "./types";
 
 const mocks = vi.hoisted(() => ({
-  settings: vi.fn(() => {
+  settings: vi.fn((): UploadServerParams => {
     throw new Error("Private settings must not be read");
   }),
   quota: vi.fn(() => {
@@ -64,5 +65,23 @@ describe("public folder upload queue", () => {
     expect(mocks.quota).not.toHaveBeenCalled();
     expect(mocks.refresh).not.toHaveBeenCalled();
     expect(queryClient.getQueryCache().getAll()).toEqual(before);
+  });
+
+  it("does not check the own quota for a folder of another person", async () => {
+    mocks.settings.mockReturnValueOnce({
+      maxChunkSizeBytes: 1024,
+      supportedHashAlgorithm: "sha256",
+    });
+    mocks.upload.mockResolvedValue(
+      createFile({ id: "file", nodeId: "theirs" }),
+    );
+    manager = new UploadManager();
+    manager.enqueue([new File(["hello"], "file.txt")], "theirs", "Theirs", {
+      ownQuota: false,
+    });
+    await vi.waitFor(() =>
+      expect(manager?.getSnapshot().tasks[0]?.status).toBe("completed"),
+    );
+    expect(mocks.quota).not.toHaveBeenCalled();
   });
 });

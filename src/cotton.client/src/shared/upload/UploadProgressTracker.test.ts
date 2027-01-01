@@ -14,6 +14,7 @@ const createTask = (): UploadTaskInternal => ({
   progress01: 0,
   status: "uploading",
   _encrypt: false,
+  _ownQuota: true,
 });
 
 const createState = (): UploadExecutionState => {

@@ -44,6 +44,7 @@ interface FilesPageListProps {
   tiles: FileSystemTile[];
   tilesSize: ReturnType<typeof useFilesLayout>["tilesSize"];
   readOnly?: boolean;
+  received?: boolean;
 }
 
 export const FilesPageList: React.FC<FilesPageListProps> = ({
@@ -65,6 +66,7 @@ export const FilesPageList: React.FC<FilesPageListProps> = ({
   tiles,
   tilesSize,
   readOnly = false,
+  received = false,
 }) => {
   const { t } = useTranslation("files");
   const [versionDialogFile, setVersionDialogFile] = useState<{
@@ -111,11 +113,16 @@ export const FilesPageList: React.FC<FilesPageListProps> = ({
     ),
     onShowInfo: setInfoFolder,
     onCopy: move.handleCopyFolder,
+    ...(received && {
+      onShare: undefined,
+      onToggleEncryptionPolicy: undefined,
+      onTogglePin: undefined,
+    }),
   };
   const fileOperations = buildFileOperations(contentOperations.fileOps, {
     onDownload: fileListLogic.interaction.handleDownloadFile,
-    onVersions: handleOpenVersions,
-    onShare: fileListLogic.interaction.handleShareFile,
+    onVersions: received ? undefined : handleOpenVersions,
+    onShare: received ? undefined : fileListLogic.interaction.handleShareFile,
     onCut: move.handleCutFile,
     onCopy: move.handleCopyFile,
     onClick: fileListLogic.interaction.handleFileClick,

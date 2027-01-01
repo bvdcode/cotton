@@ -2647,7 +2647,11 @@
         "loadError": "Personen konnten nicht geladen werden.",
         "addError": "Person konnte nicht hinzugefügt werden.",
         "removeError": "Person konnte nicht entfernt werden.",
-        "unknownUser": "Benutzer wurde nicht gefunden."
+        "unknownUser": "Benutzer wurde nicht gefunden.",
+        "permission": "Zugriff für {{username}}",
+        "viewer": "Ansehen",
+        "editor": "Bearbeiten",
+        "updateError": "Der Zugriff konnte nicht geändert werden."
       },
       "options": {
         "title": "Link-Einstellungen",

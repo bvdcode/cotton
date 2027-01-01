@@ -20,9 +20,10 @@ import {
   useReceivedNodeSharesQuery,
 } from "@shared/api/queries/nodeSharing";
 import { destructiveConfirmOptions } from "@shared/ui/confirmOptions";
+import { getNodeSharePermissionKey } from "@shared/utils/nodeSharePermission";
 
 export function SharedWithMeContent() {
-  const { t, i18n } = useTranslation(["sharedLinks", "common"]);
+  const { t, i18n } = useTranslation(["sharedLinks", "files", "common"]);
   const navigate = useNavigate();
   const confirm = useConfirm();
   const query = useReceivedNodeSharesQuery();
@@ -86,8 +87,15 @@ export function SharedWithMeContent() {
                 <Typography noWrap title={share.nodeName}>
                   {share.nodeName}
                 </Typography>
-                <Typography variant="body2" color="text.secondary" noWrap>
-                  {t("sharedWithMe.ownerLine", { owner: share.ownerUsername })}
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ overflowWrap: "anywhere" }}
+                >
+                  {[
+                    t("sharedWithMe.ownerLine", { owner: share.ownerUsername }),
+                    t(getNodeSharePermissionKey(share.permission)),
+                  ].join(" · ")}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
                   {t("sharedWithMe.sharedAt", {

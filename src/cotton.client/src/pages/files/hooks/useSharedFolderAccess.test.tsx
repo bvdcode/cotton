@@ -97,6 +97,33 @@ describe("useSharedFolderAccess", () => {
     expect(access.sharedRoot?.nodeId).toBe("shared");
   });
 
+  it("allows editing only inside a folder shared for editing", () => {
+    const editable: NodeUserShareDto = {
+      ...share,
+      id: "share-2",
+      nodeId: "nested",
+      permission: "Editor",
+    };
+    received.current = { ...loaded, data: [share, editable] };
+    expect(renderAccess("shared", shared, []).canEdit).toBe(false);
+    expect(renderAccess("nested", nested, [shared]).canEdit).toBe(true);
+    expect(
+      renderAccess("deep", node("deep", "nested"), [shared, nested]).canEdit,
+    ).toBe(true);
+    expect(renderAccess("nested", null, []).canEdit).toBe(true);
+  });
+
+  it("keeps the wider right when a nested folder is shared for viewing", () => {
+    received.current = {
+      ...loaded,
+      data: [
+        { ...share, permission: "Editor" },
+        { ...share, id: "share-2", nodeId: "nested" },
+      ],
+    };
+    expect(renderAccess("nested", nested, [shared]).canEdit).toBe(true);
+  });
+
   it.each([
     ["loading", pending],
     ["failed", failed],

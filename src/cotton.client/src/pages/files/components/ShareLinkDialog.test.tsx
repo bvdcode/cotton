@@ -38,7 +38,7 @@ vi.mock("@shared/api/queries/nodeSharing", () => ({
     isSuccess: true,
     data: [],
   }),
-  useAddNodeShareMutation: () => ({ isPending: false, mutate: addPerson }),
+  useSetNodeShareMutation: () => ({ isPending: false, mutate: addPerson }),
   useRemoveNodeShareMutation: () => ({ isPending: false, mutate: vi.fn() }),
 }));
 
@@ -128,7 +128,7 @@ describe("ShareLinkDialog", () => {
     });
     fireEvent.change(username, { target: { value: "  alice  " } });
     fireEvent.keyDown(username, { key: "Enter" });
-    expect(addPerson).toHaveBeenCalledWith("alice", expect.anything());
+    expect(addPerson.mock.calls[0][0]).toMatchObject({ username: "alice" });
     expect(layoutsApi.getNodeShareLink).toHaveBeenCalledTimes(1);
   });
 

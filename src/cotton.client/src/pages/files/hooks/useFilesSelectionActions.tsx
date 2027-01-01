@@ -38,6 +38,7 @@ interface UseFilesSelectionActionsOptions {
   showToast: (message: string, variant?: "info" | "error") => void;
   tiles: FileSystemTile[];
   readOnly?: boolean;
+  received?: boolean;
   confirm: ReturnType<typeof useConfirm>;
   t: ReturnType<typeof useTranslation>["t"];
 }
@@ -66,6 +67,7 @@ export const useFilesSelectionActions = ({
   t,
   tiles,
   readOnly = false,
+  received = false,
 }: UseFilesSelectionActionsOptions): FilesSelectionActions => {
   const { share, openShareDialog } = useShare();
   const shareTarget = useMemo<ShareLinkTarget | null>(
@@ -132,7 +134,7 @@ export const useFilesSelectionActions = ({
   const customActionItems = useMemo(() => {
     const items: NonNullable<PageHeaderProps["customActionItems"]> = [];
 
-    if (!readOnly && !fileSelection.selectionMode && nodeId) {
+    if (!received && !fileSelection.selectionMode && nodeId) {
       items.push({
         key: "share-current-folder",
         icon: <ShareIcon />,
@@ -227,6 +229,7 @@ export const useFilesSelectionActions = ({
     shareTarget,
     t,
     readOnly,
+    received,
   ]);
 
   return useMemo(

@@ -37,6 +37,25 @@ describe("shouldInvalidateCurrentNode", () => {
     ).toBe(true);
   });
 
+  it("invalidates when the current node is among the changed shared folders", () => {
+    const args = [{ nodeIds: [otherNodeId, currentNodeId] }];
+
+    expect(
+      shouldInvalidateCurrentNode(
+        HUB_METHODS.FolderContentsChanged,
+        args,
+        currentNodeId,
+      ),
+    ).toBe(true);
+    expect(
+      shouldInvalidateCurrentNode(
+        HUB_METHODS.FolderContentsChanged,
+        args,
+        deletedFileId,
+      ),
+    ).toBe(false);
+  });
+
   it("accepts version-agnostic .NET Guid node ids", () => {
     const uuidV7NodeId = "019e5176-5482-7e90-04b9-fded5783ada4";
 

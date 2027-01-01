@@ -13,6 +13,7 @@ interface ShareFixture {
   id: string;
   userId: string;
   username: string;
+  permission: "Viewer" | "Editor";
 }
 
 vi.mock("react-i18next", () => ({
@@ -28,17 +29,17 @@ vi.mock("@shared/api/queries/nodeSharing", () => ({
     isSuccess: true,
     data: mocks.shares,
   }),
-  useAddNodeShareMutation: () => ({
+  useSetNodeShareMutation: () => ({
     isPending: false,
     mutate: (
-      _username: string,
-      options: { onSuccess: () => void; onError: (error: Error) => void },
+      input: { username: string; permission: string },
+      options: { onSuccess?: () => void; onError: (error: Error) => void },
     ) => {
-      mocks.add(_username);
+      mocks.add(input);
       if (mocks.addError) {
         options.onError(new Error("refused"));
       } else {
-        options.onSuccess();
+        options.onSuccess?.();
       }
     },
   }),
@@ -58,6 +59,22 @@ beforeEach(() => {
   mocks.remove.mockClear();
 });
 
+const alice: ShareFixture = {
+  id: "share-1",
+  userId: "user-1",
+  username: "alice",
+  permission: "Viewer",
+};
+
+const chooseEditing = async () => {
+  fireEvent.mouseDown(
+    await screen.findByRole("combobox", { name: "share.people.permission" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("option", { name: "share.people.editor" }),
+  );
+};
+
 describe("NodePeopleSection", () => {
   it("trims and adds a username with Enter", async () => {
     render(<NodePeopleSection nodeId="folder-1" />);
@@ -66,7 +83,12 @@ describe("NodePeopleSection", () => {
     });
     fireEvent.change(field, { target: { value: "  alice  " } });
     fireEvent.keyDown(field, { key: "Enter" });
-    await waitFor(() => expect(mocks.add).toHaveBeenCalledWith("alice"));
+    await waitFor(() =>
+      expect(mocks.add).toHaveBeenCalledWith({
+        username: "alice",
+        permission: "Viewer",
+      }),
+    );
   });
 
   it("shows a translated message when the server refuses", async () => {
@@ -85,12 +107,32 @@ describe("NodePeopleSection", () => {
   });
 
   it("removes a person after confirmation", async () => {
-    mocks.shares = [{ id: "share-1", userId: "user-1", username: "alice" }];
+    mocks.shares = [alice];
     render(<NodePeopleSection nodeId="folder-1" />);
     await screen.findByText("alice");
     fireEvent.click(
       screen.getByRole("button", { name: "share.people.remove" }),
     );
     await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith("user-1"));
+  });
+
+  it("changes what a person may do", async () => {
+    mocks.shares = [alice];
+    render(<NodePeopleSection nodeId="folder-1" />);
+    await chooseEditing();
+    expect(mocks.add).toHaveBeenCalledWith({
+      username: "alice",
+      permission: "Editor",
+    });
+  });
+
+  it("shows a message when the access could not be changed", async () => {
+    mocks.shares = [alice];
+    mocks.addError = true;
+    render(<NodePeopleSection nodeId="folder-1" />);
+    await chooseEditing();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "share.people.updateError",
+    );
   });
 });

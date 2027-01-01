@@ -10,7 +10,7 @@ import {
   getUploadErrorKey,
   getUploadErrorParams,
 } from "./UploadErrorDetails";
-import { UploadQuotaTracker } from "./UploadQuotaTracker";
+import { UploadQuotaTracker, usesOwnQuota } from "./UploadQuotaTracker";
 import { UploadExternalTasks } from "./UploadExternalTasks";
 import { toAppTask } from "./UploadTaskView";
 import {
@@ -225,7 +225,7 @@ export class UploadManager {
     if (startsNewBatch) {
       this.progress.beginBatch();
       this.runner.reset();
-      if (batches.some((batch) => !batch.options?.sharedUpload)) {
+      if (batches.some((batch) => usesOwnQuota(batch.options))) {
         this.quota.beginBatch();
       }
     }
@@ -247,6 +247,7 @@ export class UploadManager {
           _file: file.file,
           _sharedUpload: options?.sharedUpload,
           _encrypt: file.encrypt === true || options?.encrypt === true,
+          _ownQuota: usesOwnQuota(options),
           _replaceNodeFileId: file.replaceNodeFileId,
           _onFileUploaded: options?.onFileUploaded,
         });
@@ -349,12 +350,12 @@ export class UploadManager {
           continue;
         }
 
-        if (!next._sharedUpload && this.quota.shouldRefresh()) {
+        if (next._ownQuota && this.quota.shouldRefresh()) {
           this.quota.refresh();
           return;
         }
 
-        if (!next._sharedUpload && !this.quota.tryReserve(next)) {
+        if (next._ownQuota && !this.quota.tryReserve(next)) {
           releaseUploadInputs(next);
           this.emit();
           continue;

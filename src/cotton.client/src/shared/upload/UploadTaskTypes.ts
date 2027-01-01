@@ -25,6 +25,7 @@ export interface UploadTaskInternal extends UploadTask {
   _file?: File;
   _sharedUpload?: SharedUploadContext;
   _encrypt: boolean;
+  _ownQuota: boolean;
   _replaceNodeFileId?: Guid | null;
   _onFileUploaded?: (file: NodeFileManifestDto) => void;
   _startedAt?: number;
@@ -38,6 +39,7 @@ export interface UploadTaskInternal extends UploadTask {
 export interface EnqueueOptions {
   sharedUpload?: SharedUploadContext;
   encrypt?: boolean;
+  ownQuota?: boolean;
   onFileUploaded?: (file: NodeFileManifestDto) => void;
 }
 

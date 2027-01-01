@@ -2654,7 +2654,11 @@
         "loadError": "Não foi possível carregar as pessoas.",
         "addError": "Não foi possível adicionar a pessoa.",
         "removeError": "Não foi possível remover a pessoa.",
-        "unknownUser": "Usuário não encontrado."
+        "unknownUser": "Usuário não encontrado.",
+        "permission": "Acesso de {{username}}",
+        "viewer": "Visualização",
+        "editor": "Edição",
+        "updateError": "Não foi possível alterar o acesso."
       },
       "options": {
         "title": "Definições do link",

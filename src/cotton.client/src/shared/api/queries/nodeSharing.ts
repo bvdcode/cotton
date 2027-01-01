@@ -4,7 +4,11 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { layoutsApi, type NodeUserShareDto } from "../layoutsApi";
+import {
+  layoutsApi,
+  type NodeSharePermission,
+  type NodeUserShareDto,
+} from "../layoutsApi";
 import { queryKeys } from "./queryKeys";
 import { useAuthStore } from "../../store/authStore";
 
@@ -44,11 +48,17 @@ export const useNodeSharesQuery = (nodeId: string | null, enabled: boolean) => {
   });
 };
 
-export const useAddNodeShareMutation = (nodeId: string) => {
+interface NodeShareInput {
+  username: string;
+  permission: NodeSharePermission;
+}
+
+export const useSetNodeShareMutation = (nodeId: string) => {
   const queryClient = useQueryClient();
   const userId = useAuthStore((state) => state.user?.id ?? "");
   return useMutation({
-    mutationFn: (username: string) => layoutsApi.addNodeShare(nodeId, username),
+    mutationFn: ({ username, permission }: NodeShareInput) =>
+      layoutsApi.setNodeShare(nodeId, username, permission),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({

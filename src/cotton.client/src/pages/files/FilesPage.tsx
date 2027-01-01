@@ -104,7 +104,7 @@ export const FilesPage: React.FC = () => {
   });
   const loading = nodeLoading || contentLoading;
   const error = nodeError ?? contentError;
-  const { breadcrumbs, canGoUp, goUpParentId, handleGoUp, readOnly } =
+  const { breadcrumbs, canGoUp, goUpParentId, handleGoUp, readOnly, received } =
     useFilesPageNavigation(nodeId, rootNodeId, currentNode, ancestors, error);
 
   const handleRealtimeInvalidate = React.useCallback(() => {
@@ -179,6 +179,7 @@ export const FilesPage: React.FC = () => {
     ancestors,
     content,
     nodeId,
+    received,
     showToast,
   });
 
@@ -230,6 +231,7 @@ export const FilesPage: React.FC = () => {
     loading,
     nodeId,
     queryClient,
+    received,
     reloadCurrentNode,
     showToast,
     t,
@@ -261,6 +263,7 @@ export const FilesPage: React.FC = () => {
     t,
     tiles,
     readOnly,
+    received,
   });
 
   const shouldRenderFileList = shouldRenderFilesList(error, content);
@@ -290,6 +293,7 @@ export const FilesPage: React.FC = () => {
             tiles={tiles}
             viewMode={viewMode}
             readOnly={readOnly}
+            received={received}
           />
         }
         layoutType={layoutType}
@@ -315,6 +319,7 @@ export const FilesPage: React.FC = () => {
           tiles={tiles}
           tilesSize={tilesSize}
           readOnly={readOnly}
+          received={received}
         />
       </FilesPageContent>
       <FilesPageOverlays
@@ -326,6 +331,7 @@ export const FilesPage: React.FC = () => {
         nodeId={nodeId}
         smoothGalleryTransitions={smoothGalleryTransitions}
         readOnly={readOnly}
+        received={received}
       />
     </>
   );

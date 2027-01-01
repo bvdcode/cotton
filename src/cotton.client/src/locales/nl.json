@@ -2652,7 +2652,11 @@
         "loadError": "Personen konden niet worden geladen.",
         "addError": "Persoon kon niet worden toegevoegd.",
         "removeError": "Persoon kon niet worden verwijderd.",
-        "unknownUser": "Gebruiker niet gevonden."
+        "unknownUser": "Gebruiker niet gevonden.",
+        "permission": "Toegang voor {{username}}",
+        "viewer": "Bekijken",
+        "editor": "Bewerken",
+        "updateError": "De toegang kon niet worden gewijzigd."
       },
       "options": {
         "title": "Linkinstellingen",

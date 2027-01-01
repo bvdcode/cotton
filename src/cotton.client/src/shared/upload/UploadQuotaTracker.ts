@@ -5,9 +5,12 @@ import {
   type UserStorageQuotaDto,
 } from "../api/storageQuotaApi";
 import { formatBytes } from "../utils/formatBytes";
-import type { UploadTaskInternal } from "./UploadManager";
+import type { EnqueueOptions, UploadTaskInternal } from "./UploadTaskTypes";
 
 const QUOTA_SNAPSHOT_TTL_MS = 30 * 60 * 1000;
+
+export const usesOwnQuota = (options?: EnqueueOptions): boolean =>
+  !options?.sharedUpload && options?.ownQuota !== false;
 
 export class UploadQuotaTracker {
   private snapshot: UserStorageQuotaDto | null = null;

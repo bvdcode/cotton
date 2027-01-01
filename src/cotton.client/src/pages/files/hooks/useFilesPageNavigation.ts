@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import type { NodeDto } from "@shared/api/layoutsApi";
+import { getFolderEncryptionPolicyState } from "@shared/crypto/metadataFlags";
 import { getGoUpParentId } from "../filesPageModel";
 import { buildSharedBreadcrumbs } from "../utils/nodeUtils";
 import { useSharedFolderAccess } from "./useSharedFolderAccess";
@@ -20,7 +21,11 @@ export const useFilesPageNavigation = (
     ancestors,
     error,
   );
-  const readOnly = sharedAccess.isShared !== false;
+  const received = sharedAccess.isShared !== false;
+  const readOnly =
+    received &&
+    (!sharedAccess.canEdit ||
+      getFolderEncryptionPolicyState(currentNode, ancestors).effectiveEnabled);
   const breadcrumbs = useMemo(
     () =>
       buildSharedBreadcrumbs(
@@ -49,5 +54,6 @@ export const useFilesPageNavigation = (
     goUpParentId: getGoUpParentId(ancestors),
     handleGoUp,
     readOnly,
+    received,
   };
 };

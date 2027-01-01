@@ -16,6 +16,7 @@ export const HUB_METHODS = {
   NodeMoved: "NodeMoved",
   NodeRenamed: "NodeRenamed",
   NodeRestored: "NodeRestored",
+  FolderContentsChanged: "FolderContentsChanged",
 } as const;
 
 export type HubMethod = (typeof HUB_METHODS)[keyof typeof HUB_METHODS];
@@ -33,6 +34,7 @@ export const FILE_AND_NODE_MUTATION_HUB_METHODS = [
   HUB_METHODS.NodeMoved,
   HUB_METHODS.NodeRenamed,
   HUB_METHODS.NodeRestored,
+  HUB_METHODS.FolderContentsChanged,
 ] as const satisfies ReadonlyArray<HubMethod>;
 
 export const SILENCED_HUB_METHODS = [

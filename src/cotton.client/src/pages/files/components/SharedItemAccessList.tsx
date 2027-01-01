@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import type { NodeUserShareDto } from "@shared/api/layoutsApi";
 import type { SharedLink } from "@shared/api/sharedLinksApi";
 import { formatTimeUntil } from "@shared/utils/formatTimeUntil";
+import { getNodeSharePermissionKey } from "@shared/utils/nodeSharePermission";
 import { shareLinks } from "@shared/utils/shareLinks";
 
 interface SharedItemAccessListProps {
@@ -104,7 +105,7 @@ export const SharedItemAccessList = ({
               </ListItemIcon>
               <ListItemText
                 primary={person.username}
-                secondary={t("access.view")}
+                secondary={t(getNodeSharePermissionKey(person.permission))}
                 slotProps={{ primary: { noWrap: true } }}
               />
             </ListItem>

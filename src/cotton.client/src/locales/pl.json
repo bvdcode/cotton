@@ -2671,7 +2671,11 @@
         "loadError": "Nie udało się wczytać osób.",
         "addError": "Nie udało się dodać osoby.",
         "removeError": "Nie udało się usunąć osoby.",
-        "unknownUser": "Nie znaleziono użytkownika."
+        "unknownUser": "Nie znaleziono użytkownika.",
+        "permission": "Dostęp dla {{username}}",
+        "viewer": "Wyświetlanie",
+        "editor": "Edycja",
+        "updateError": "Nie udało się zmienić dostępu."
       },
       "options": {
         "title": "Ustawienia linku",

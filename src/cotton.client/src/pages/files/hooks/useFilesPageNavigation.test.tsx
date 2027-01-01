@@ -1,12 +1,14 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { NodeDto, NodeUserShareDto } from "@shared/api/layoutsApi";
+import { FOLDER_ENCRYPTION_POLICY_KEY } from "@shared/crypto";
 import { useFilesPageNavigation } from "./useFilesPageNavigation";
 
 const navigate = vi.hoisted(() => vi.fn());
 const access = vi.hoisted(() => ({
   isShared: true as boolean | undefined,
   sharedRoot: null as Pick<NodeUserShareDto, "nodeId"> | null,
+  canEdit: false,
 }));
 vi.mock("react-router-dom", () => ({ useNavigate: () => navigate }));
 vi.mock("./useSharedFolderAccess", () => ({
@@ -37,6 +39,24 @@ beforeEach(() => {
   navigate.mockClear();
   access.isShared = true;
   access.sharedRoot = { nodeId: "shared" };
+  access.canEdit = false;
+});
+
+it("makes a folder shared for editing writable but still received", () => {
+  access.canEdit = true;
+  const navigation = goUp(shared, []);
+  expect(navigation.readOnly).toBe(false);
+  expect(navigation.received).toBe(true);
+});
+
+it("keeps an encrypted folder of another person read-only for an editor", () => {
+  access.canEdit = true;
+  const encrypted = {
+    ...shared,
+    metadata: { [FOLDER_ENCRYPTION_POLICY_KEY]: "true" },
+  };
+  expect(goUp(encrypted, []).readOnly).toBe(true);
+  expect(goUp(nested, [encrypted]).readOnly).toBe(true);
 });
 
 it("leads up from the shared folder to the received list", () => {

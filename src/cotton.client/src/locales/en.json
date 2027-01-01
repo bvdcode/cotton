@@ -2463,7 +2463,11 @@
         "loadError": "Could not load people.",
         "addError": "Could not add person.",
         "removeError": "Could not remove person.",
-        "unknownUser": "User not found."
+        "unknownUser": "User not found.",
+        "permission": "Access for {{username}}",
+        "viewer": "Viewing",
+        "editor": "Editing",
+        "updateError": "Could not change access."
       },
       "options": {
         "title": "Link settings",

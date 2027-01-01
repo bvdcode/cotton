@@ -19,6 +19,7 @@ interface DroppedUploadOptions {
   onProgress: (state: DropPreparationState) => void;
   onVaultLocked: () => void;
   onFileUploaded?: (file: NodeFileManifestDto) => void;
+  ownQuota?: boolean;
 }
 
 export async function prepareDroppedUpload(
@@ -64,6 +65,12 @@ export async function prepareDroppedUpload(
   updateProgress("conflicts", processed);
   for (const [nodeId, bucket] of filesByTarget) {
     const decision = folderResolver.decideEncryption(nodeId);
+    if (
+      options.ownQuota === false &&
+      (decision.encrypt || decision.vaultLocked)
+    ) {
+      throw new Error("Encrypted folders accept files only from their owner");
+    }
     if (decision.vaultLocked) {
       options.onVaultLocked();
     } else {
@@ -89,6 +96,7 @@ export async function prepareDroppedUpload(
           options: {
             encrypt: decision.encrypt,
             onFileUploaded: options.onFileUploaded,
+            ownQuota: options.ownQuota,
           },
         });
         totalEnqueued += result.files.length;
