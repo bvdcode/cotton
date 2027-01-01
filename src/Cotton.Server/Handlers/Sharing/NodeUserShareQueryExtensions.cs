@@ -3,7 +3,6 @@
 
 using Cotton.Database;
 using Cotton.Database.Models;
-using Cotton.Server.Models.Dto;
 using Cotton.Server.Services.DatabaseIntegrity;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,7 +10,26 @@ namespace Cotton.Server.Handlers.Sharing
 {
     internal static class NodeUserShareQueryExtensions
     {
-        public static async Task<IReadOnlyList<NodeUserShareDto>> ToValidDtosAsync(
+        public static async Task RemoveSharesForNodesAsync(
+            this CottonDbContext dbContext,
+            IReadOnlyCollection<Guid> nodeIds,
+            CancellationToken ct)
+        {
+            List<NodeUserShare> shares = await dbContext.NodeUserShares
+                .Where(share => nodeIds.Contains(share.NodeId))
+                .ToListAsync(ct);
+            dbContext.NodeUserShares.RemoveRange(shares);
+            List<NodeUserShare> mounted = await dbContext.NodeUserShares
+                .Where(share => share.MountParentId.HasValue && nodeIds.Contains(share.MountParentId.Value))
+                .ToListAsync(ct);
+            foreach (NodeUserShare share in mounted)
+            {
+                share.MountParentId = null;
+                share.MountName = null;
+            }
+        }
+
+        public static async Task<List<NodeUserShare>> ToValidListAsync(
             this IQueryable<NodeUserShare> query,
             CottonDbContext dbContext,
             IDatabaseIntegrityVerifier integrity,
@@ -28,7 +46,7 @@ namespace Cotton.Server.Handlers.Sharing
                 integrity.RequireValid(dbContext, share, boundary);
             }
 
-            return shares.Select(NodeShareDtoMapper.ToDto).ToArray();
+            return shares;
         }
     }
 }

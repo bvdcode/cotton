@@ -43,7 +43,8 @@ namespace Cotton.Server.IntegrationTests
 
             await AssertForeignAccessCasesAsync(
                 foreign,
-                ForeignAccessCases.Create(foreign, ownFolder, ownFile, ownChunkHash));
+                [.. ForeignAccessCases.Create(foreign, ownFolder, ownFile, ownChunkHash)
+                    .Where(item => !item.Path.EndsWith("/mount", StringComparison.Ordinal))]);
         }
 
         [TestCase(NodeUserSharePermission.Viewer, NodeUserSharePermission.Editor, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden)]

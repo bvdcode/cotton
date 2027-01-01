@@ -18,7 +18,7 @@ partial class CottonDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227075856_AddNodeUserShares";
+    public override string LastMigrationId => "20270101180958_AddNodeUserShareMounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -875,6 +875,14 @@ partial class CottonDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("integrity_version");
 
+                b.Property<string>("MountName")
+                    .HasColumnType("text")
+                    .HasColumnName("mount_name");
+
+                b.Property<Guid?>("MountParentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("mount_parent_id");
+
                 b.Property<Guid>("NodeId")
                     .HasColumnType("uuid")
                     .HasColumnName("node_id");
@@ -892,6 +900,8 @@ partial class CottonDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("user_id");
 
                 b.HasKey("Id");
+
+                b.HasIndex("MountParentId");
 
                 b.HasIndex("UserId");
 
@@ -1862,6 +1872,11 @@ partial class CottonDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Cotton.Database.Models.NodeUserShare", b =>
             {
+                b.HasOne("Cotton.Database.Models.Node", "MountParent")
+                    .WithMany()
+                    .HasForeignKey("MountParentId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.HasOne("Cotton.Database.Models.Node", "Node")
                     .WithMany()
                     .HasForeignKey("NodeId")
@@ -1873,6 +1888,8 @@ partial class CottonDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
+
+                b.Navigation("MountParent");
 
                 b.Navigation("Node");
 

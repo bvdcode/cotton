@@ -22,10 +22,19 @@ namespace Cotton.Database.Models
         [Column("permission")]
         public NodeUserSharePermission Permission { get; set; }
 
+        [Column("mount_parent_id")]
+        public Guid? MountParentId { get; set; }
+
+        [Column("mount_name")]
+        public string? MountName { get; set; }
+
         [DeleteBehavior(DeleteBehavior.Restrict)]
         public virtual Node Node { get; set; } = null!;
 
         [DeleteBehavior(DeleteBehavior.Restrict)]
         public virtual User User { get; set; } = null!;
+
+        [DeleteBehavior(DeleteBehavior.Restrict)]
+        public virtual Node? MountParent { get; set; }
     }
 }

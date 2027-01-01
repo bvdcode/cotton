@@ -8,6 +8,7 @@ using Cotton.Database.Models;
 using Cotton.Database.Models.Enums;
 using Cotton.Models.Enums;
 using Cotton.Server.Abstractions;
+using Cotton.Server.Handlers.Sharing;
 using Cotton.Server.Services;
 using Cotton.Topology.Abstractions;
 using EasyExtensions.AspNetCore.Exceptions;
@@ -40,6 +41,7 @@ namespace Cotton.Server.Handlers.Nodes
         ISyncChangeRecorder _syncChanges,
         ILayoutMutationGate _layoutGate,
         IEventNotificationService _notifications,
+        IMediator _mediator,
         ILogger<RestoreNodeQueryHandler> _logger)
         : IRequestHandler<RestoreNodeQuery, RestoreOutcomeDto>
     {
@@ -53,6 +55,8 @@ namespace Cotton.Server.Handlers.Nodes
                     request.NodeId,
                     outcome.RestoredNode,
                     ct);
+                await _notifications.NotifyMountParentsChangedAsync(
+                    await _mediator.Send(new ResolveMountParentsQuery([request.NodeId]), ct));
             }
 
             return outcome;

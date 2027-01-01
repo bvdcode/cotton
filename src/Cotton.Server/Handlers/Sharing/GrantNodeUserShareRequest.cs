@@ -7,7 +7,9 @@ using Cotton.Database.Models.Enums;
 using Cotton.Server.Abstractions;
 using Cotton.Server.Extensions;
 using Cotton.Server.Models.Dto;
+using Cotton.Server.Services;
 using Cotton.Server.Services.DatabaseIntegrity;
+using Cotton.Topology.Abstractions;
 using Cotton.Validators;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Mediator;
@@ -26,8 +28,11 @@ namespace Cotton.Server.Handlers.Sharing
     public class GrantNodeUserShareRequestHandler(
         CottonDbContext dbContext,
         ILayoutMutationGate layoutGate,
+        ILayoutService layouts,
+        IMediator mediator,
         IDatabaseIntegrityVerifier integrity,
         INotificationsProvider notifications,
+        CommittedMutationEffects effects,
         ILogger<GrantNodeUserShareRequestHandler> logger)
         : IRequestHandler<GrantNodeUserShareRequest, NodeUserShareDto>
     {
@@ -46,6 +51,8 @@ namespace Cotton.Server.Handlers.Sharing
             (NodeUserShare share, bool created) = await GrantAsync(request, username, ct);
             if (created)
             {
+                await effects.RunAsync(nameof(MountInRecipientRootAsync),
+                    () => MountInRecipientRootAsync(share.UserId, share.NodeId));
                 await NotifyRecipientAsync(share);
             }
             return NodeShareDtoMapper.ToDto(share);
@@ -117,6 +124,13 @@ namespace Cotton.Server.Handlers.Sharing
             await dbContext.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return (share, created);
+        }
+
+        private async Task MountInRecipientRootAsync(Guid userId, Guid nodeId)
+        {
+            Layout layout = await layouts.GetOrCreateLatestUserLayoutAsync(userId);
+            Node root = await layouts.GetOrCreateRootNodeAsync(layout.Id, userId, NodeType.Default);
+            await mediator.Send(new MountSharedNodeRequest(userId, nodeId, root.Id, Name: null));
         }
 
         private async Task NotifyRecipientAsync(NodeUserShare share)

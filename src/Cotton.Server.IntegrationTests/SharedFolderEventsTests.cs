@@ -116,6 +116,98 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(_hub.Events.Select(item => item.UserId).Distinct(), Is.EquivalentTo(new[] { _ownerId, _editorId }));
         }
 
+        [Test]
+        public async Task MountChangesReachOnlyTheRecipient()
+        {
+            await SignInAsync(Viewer);
+            NodeDto root = await GetRootAsync();
+            NodeDto target = await CreateFolderAsync(root.Id, "target");
+            string path = $"/api/v1/layouts/nodes/{_shared.Id}/mount";
+
+            _hub.Clear();
+            (await _client!.PutAsJsonAsync(path, new MountSharedNodeRequestDto(root.Id, Name: null)))
+                .EnsureSuccessStatusCode();
+            AssertMountEvent(root.Id);
+
+            _hub.Clear();
+            (await _client.PutAsJsonAsync(path, new MountSharedNodeRequestDto(target.Id, Name: null)))
+                .EnsureSuccessStatusCode();
+            AssertMountEvent(root.Id, target.Id);
+
+            _hub.Clear();
+            (await _client.DeleteAsync(path)).EnsureSuccessStatusCode();
+            AssertMountEvent(target.Id);
+
+            (await _client.PutAsJsonAsync(path, new MountSharedNodeRequestDto(target.Id, Name: null)))
+                .EnsureSuccessStatusCode();
+            await SignInAsync(Owner);
+            _hub.Clear();
+            (await _client.DeleteAsync($"/api/v1/layouts/nodes/{_shared.Id}/shares/{_viewerId}")).EnsureSuccessStatusCode();
+            AssertMountEvent(target.Id);
+        }
+
+        [Test]
+        public async Task DeletingAndRestoringReachesEveryFolderHoldingTheMount([Values] bool batch)
+        {
+            NodeDto box = await CreateFolderAsync(_root.Id, "box");
+            NodeDto inner = await CreateFolderAsync(box.Id, "inner");
+            await GrantAsync(inner.Id, Editor);
+            await GrantAsync(inner.Id, Viewer);
+            string path = $"/api/v1/layouts/nodes/{box.Id}";
+            Guid[] roots = [await GetRootIdAsync(Editor), await GetRootIdAsync(Viewer)];
+            await SignInAsync(Owner);
+
+            _hub.Clear();
+            await DeleteFolderAsync(path, box.Id, batch, skipTrash: false);
+            AssertRecipientsNotified(roots);
+
+            _hub.Clear();
+            (await _client!.PostAsync($"{path}/restore", null)).EnsureSuccessStatusCode();
+            AssertRecipientsNotified(roots);
+
+            await ConfirmRecentFactorAsync();
+            _hub.Clear();
+            await DeleteFolderAsync(path, box.Id, batch, skipTrash: true);
+            AssertRecipientsNotified(roots);
+        }
+
+        private async Task<Guid> GetRootIdAsync(string username)
+        {
+            await SignInAsync(username);
+            return (await GetRootAsync()).Id;
+        }
+
+        private async Task DeleteFolderAsync(string path, Guid folderId, bool batch, bool skipTrash)
+        {
+            using HttpResponseMessage response = batch
+                ? await _client!.PostAsJsonAsync("/api/v1/items/delete", new BatchItemsRequestDto
+                {
+                    Items = [new BatchItemRequestDto { Id = folderId, Kind = BatchItemKind.Folder }],
+                    SkipTrash = skipTrash,
+                })
+                : await _client!.DeleteAsync($"{path}?skipTrash={skipTrash}");
+            response.EnsureSuccessStatusCode();
+        }
+
+        private void AssertRecipientsNotified(Guid[] rootIds)
+        {
+            Guid[] notified = [.. _hub.Events
+                .Where(item => item.Method == FolderContentsChanged)
+                .SelectMany(item => ((FolderContentsChangedEventDto)item.Payload!).NodeIds)];
+            Assert.That(notified.Intersect(rootIds), Is.EquivalentTo(rootIds));
+        }
+
+        private void AssertMountEvent(params Guid[] folderIds)
+        {
+            HubEvent item = _hub.Events.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(item.UserId, Is.EqualTo(_viewerId));
+                Assert.That(item.Method, Is.EqualTo(FolderContentsChanged));
+                Assert.That(((FolderContentsChangedEventDto)item.Payload!).NodeIds, Is.EqualTo(folderIds));
+            });
+        }
+
         private void AssertEvents(string ownerMethod, params Guid[] visibleFolderIds)
         {
             IReadOnlyList<HubEvent> events = _hub.Events;

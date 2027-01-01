@@ -4,6 +4,7 @@
 using Cotton.Database;
 using Cotton.Database.Models;
 using Cotton.Server.Abstractions;
+using Cotton.Server.Services;
 using Cotton.Server.Services.DatabaseIntegrity;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
@@ -20,7 +21,9 @@ namespace Cotton.Server.Handlers.Sharing
     public class RevokeNodeUserShareRequestHandler(
         CottonDbContext dbContext,
         ILayoutMutationGate layoutGate,
-        IDatabaseIntegrityVerifier integrity)
+        IDatabaseIntegrityVerifier integrity,
+        IEventNotificationService notifications,
+        CommittedMutationEffects effects)
         : IRequestHandler<RevokeNodeUserShareRequest, bool>
     {
         public async Task<bool> Handle(
@@ -53,6 +56,12 @@ namespace Cotton.Server.Handlers.Sharing
             dbContext.NodeUserShares.Remove(share);
             await dbContext.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
+            if (share.MountParentId.HasValue)
+            {
+                await effects.RunAsync(nameof(IEventNotificationService.NotifyFolderContentsChangedAsync),
+                    () => notifications.NotifyFolderContentsChangedAsync(
+                        share.UserId, [share.MountParentId.Value], CancellationToken.None));
+            }
             return true;
         }
     }

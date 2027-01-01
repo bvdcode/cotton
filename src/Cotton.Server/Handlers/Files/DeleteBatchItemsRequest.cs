@@ -58,6 +58,8 @@ namespace Cotton.Server.Handlers.Files
             HashSet<Guid> deletedFileIds = [];
             Dictionary<Guid, long> removedBytesByOwner = [];
             Dictionary<Guid, Guid[]> changedFoldersByOwner = [];
+            IReadOnlyDictionary<Guid, Guid[]> mountParents = await _mediator.Send(
+                new ResolveMountParentsQuery(SelectIds(request.Items, BatchItemKind.Folder)), ct);
             foreach (IGrouping<Guid, BatchItemRequestDto> items in await GroupByOwnerAsync(request, ct))
             {
                 DeletionBatch batch = await _mediator.Send(
@@ -94,6 +96,8 @@ namespace Cotton.Server.Handlers.Files
                 await _effects.RunAsync(nameof(IEventNotificationService.NotifyFolderContentsChangedAsync),
                     () => _notifications.NotifyFolderContentsChangedAsync(ownerId, folderIds, CancellationToken.None));
             }
+            await _effects.RunAsync(nameof(MountParentNotificationExtensions.NotifyMountParentsChangedAsync),
+                () => _notifications.NotifyMountParentsChangedAsync(mountParents));
 
             _logger.LogInformation("User {UserId} deleted {Folders} folders and {Files} files; permanent: {Permanent}.",
                 request.UserId, deletedFolderIds.Count, deletedFileIds.Count, request.SkipTrash);

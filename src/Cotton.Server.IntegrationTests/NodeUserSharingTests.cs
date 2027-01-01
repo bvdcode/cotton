@@ -11,10 +11,12 @@ using Cotton.Database;
 using Cotton.Database.Models.Enums;
 using Cotton.Server.Handlers.Sharing;
 using Cotton.Server.Models;
+using Cotton.Server.Services;
 using Cotton.Server.Services.DatabaseIntegrity;
 using Cotton.Server.Models.Requests;
 using Cotton.Server.Models.Dto;
 using Cotton.Server.IntegrationTests.Abstractions;
+using Cotton.Topology.Abstractions;
 using EasyExtensions.Mediator;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Npgsql;
@@ -428,8 +430,11 @@ namespace Cotton.Server.IntegrationTests
             GrantNodeUserShareRequestHandler handler = new(
                 database,
                 scope.ServiceProvider.GetRequiredService<ILayoutMutationGate>(),
+                scope.ServiceProvider.GetRequiredService<ILayoutService>(),
+                scope.ServiceProvider.GetRequiredService<IMediator>(),
                 scope.ServiceProvider.GetRequiredService<IDatabaseIntegrityVerifier>(),
                 new RecordingNotificationsProvider { ThrowOnNotification = true },
+                scope.ServiceProvider.GetRequiredService<CommittedMutationEffects>(),
                 NullLogger<GrantNodeUserShareRequestHandler>.Instance);
 
             NodeUserShareDto share = await handler.Handle(

@@ -23,13 +23,14 @@ namespace Cotton.Server.Handlers.Sharing
             ListGrantedNodeSharesQuery request,
             CancellationToken ct)
         {
-            return await dbContext.NodeUserShares
+            List<NodeUserShare> shares = await dbContext.NodeUserShares
                 .Where(item => item.Node.OwnerId == request.OwnerUserId
                     && item.Node.Type == NodeType.Default
                     && item.Node.Layout.IsActive)
                 .OrderBy(item => item.User.Username)
                 .ThenBy(item => item.Id)
-                .ToValidDtosAsync(dbContext, integrity, "node-user-shares.list-granted", ct);
+                .ToValidListAsync(dbContext, integrity, "node-user-shares.list-granted", ct);
+            return [.. shares.Select(NodeShareDtoMapper.ToDto)];
         }
     }
 }

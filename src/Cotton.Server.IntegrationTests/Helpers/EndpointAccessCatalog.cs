@@ -154,6 +154,8 @@ namespace Cotton.Server.IntegrationTests.Helpers
             new("GET", "api/v1/layouts/nodes/{nodeId:guid}/share-link"),
             new("GET", "api/v1/layouts/nodes/{nodeId:guid}/shares"),
             new("PUT", "api/v1/layouts/nodes/{nodeId:guid}/shares"),
+            new("PUT", "api/v1/layouts/nodes/{nodeId:guid}/mount"),
+            new("DELETE", "api/v1/layouts/nodes/{nodeId:guid}/mount"),
             new("DELETE", "api/v1/layouts/nodes/{nodeId:guid}/shares/{userId:guid}"),
             new("POST", "api/v1/layouts/nodes/{nodeId:guid}/sibling-names"),
             new("GET", "api/v1/layouts/nodes/{nodeId:guid}/stats"),

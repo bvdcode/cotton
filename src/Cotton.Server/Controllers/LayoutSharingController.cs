@@ -35,7 +35,7 @@ namespace Cotton.Server.Controllers
         [HttpGet("shared-with-me")]
         public async Task<IActionResult> GetSharedNodes(CancellationToken cancellationToken)
         {
-            IReadOnlyList<NodeUserShareDto> shares = await _mediator.Send(
+            IReadOnlyList<ReceivedNodeShareDto> shares = await _mediator.Send(
                 new ListSharedNodesQuery(User.GetUserId()),
                 cancellationToken);
             return Ok(shares);
@@ -91,6 +91,31 @@ namespace Cotton.Server.Controllers
                 new RevokeNodeUserShareRequest(User.GetUserId(), nodeId, userId),
                 cancellationToken);
             return revoked ? NoContent() : NotFound();
+        }
+
+        [Authorize]
+        [HttpPut("nodes/{nodeId:guid}/mount")]
+        public async Task<IActionResult> MountSharedNode(
+            [FromRoute] Guid nodeId,
+            [FromBody] MountSharedNodeRequestDto request,
+            CancellationToken cancellationToken)
+        {
+            ReceivedNodeShareDto share = await _mediator.Send(
+                new MountSharedNodeRequest(User.GetUserId(), nodeId, request.ParentId, request.Name),
+                cancellationToken);
+            return Ok(share);
+        }
+
+        [Authorize]
+        [HttpDelete("nodes/{nodeId:guid}/mount")]
+        public async Task<IActionResult> UnmountSharedNode(
+            [FromRoute] Guid nodeId,
+            CancellationToken cancellationToken)
+        {
+            bool unmounted = await _mediator.Send(
+                new UnmountSharedNodeRequest(User.GetUserId(), nodeId),
+                cancellationToken);
+            return unmounted ? NoContent() : NotFound();
         }
 
         [Authorize]

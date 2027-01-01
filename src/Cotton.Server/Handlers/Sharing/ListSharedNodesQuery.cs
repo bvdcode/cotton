@@ -12,24 +12,26 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cotton.Server.Handlers.Sharing
 {
-    public record ListSharedNodesQuery(Guid UserId) : IRequest<IReadOnlyList<NodeUserShareDto>>;
+    public record ListSharedNodesQuery(Guid UserId) : IRequest<IReadOnlyList<ReceivedNodeShareDto>>;
 
     public class ListSharedNodesQueryHandler(
         CottonDbContext dbContext,
         IDatabaseIntegrityVerifier integrity)
-        : IRequestHandler<ListSharedNodesQuery, IReadOnlyList<NodeUserShareDto>>
+        : IRequestHandler<ListSharedNodesQuery, IReadOnlyList<ReceivedNodeShareDto>>
     {
-        public async Task<IReadOnlyList<NodeUserShareDto>> Handle(
+        public async Task<IReadOnlyList<ReceivedNodeShareDto>> Handle(
             ListSharedNodesQuery request,
             CancellationToken ct)
         {
-            return await dbContext.NodeUserShares
+            List<NodeUserShare> shares = await dbContext.NodeUserShares
+                .Include(item => item.MountParent)
                 .Where(item => item.UserId == request.UserId
                     && item.Node.Type == NodeType.Default
                     && item.Node.Layout.IsActive)
                 .OrderBy(item => item.Node.Name)
                 .ThenBy(item => item.Id)
-                .ToValidDtosAsync(dbContext, integrity, "node-user-shares.list-received", ct);
+                .ToValidListAsync(dbContext, integrity, "node-user-shares.list-received", ct);
+            return [.. shares.Select(NodeShareDtoMapper.ToReceivedDto)];
         }
     }
 }

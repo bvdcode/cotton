@@ -103,6 +103,9 @@ namespace Cotton.Server.IntegrationTests.Helpers
                 new GrantNodeUserShareRequestDto("owner", NodeUserSharePermission.Viewer));
             yield return new(new("DELETE", Node + "/shares/{userId:guid}"),
                 $"{path}/shares/{foreign.UserId}");
+            yield return new(new("PUT", Node + "/mount"), $"/api/v1/layouts/nodes/{foreign.Nested.Id}/mount",
+                new MountSharedNodeRequestDto(ownFolder.Id, Name: null));
+            yield return new(new("DELETE", Node + "/mount"), $"/api/v1/layouts/nodes/{foreign.Nested.Id}/mount");
             yield return new(new("POST", Node + "/sibling-names"), $"{path}/sibling-names",
                 new SiblingNameLookupRequestDto { Names = [foreign.File.Name], IncludeTakenNamesOnConflict = true });
             yield return new(new("PATCH", Node + "/metadata"), $"{path}/metadata", metadata);
