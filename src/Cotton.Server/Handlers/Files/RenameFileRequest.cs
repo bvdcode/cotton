@@ -7,6 +7,8 @@ using Cotton.Database.Models;
 using Cotton.Database.Models.Enums;
 using Cotton.Models.Enums;
 using Cotton.Server.Abstractions;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
 using Cotton.Server.Services;
 using Cotton.Server.Extensions;
 using Cotton.Validators;
@@ -30,7 +32,8 @@ namespace Cotton.Server.Handlers.Files
         ISyncChangeRecorder _syncChanges,
         ILayoutMutationGate _layoutGate,
         IEventNotificationService _notifications,
-        CommittedMutationEffects _effects)
+        CommittedMutationEffects _effects,
+        IMediator _mediator)
         : IRequestHandler<RenameFileRequest, RenameFileResult>
     {
         public async Task<RenameFileResult> Handle(
@@ -46,29 +49,30 @@ namespace Cotton.Server.Handlers.Files
                 return Failure(RenameFileStatus.InvalidName, errorMessage);
             }
 
-            Guid? layoutId = await _dbContext.NodeFiles
+            NodeAccess fileAccess = await _mediator.Send(
+                new RequireNodeFileAccessQuery(request.UserId, request.NodeFileId), ct);
+            Guid layoutId = await _dbContext.NodeFiles
                 .AsNoTracking()
                 .Where(x => x.Id == request.NodeFileId
-                    && x.OwnerId == request.UserId)
+                    && x.OwnerId == fileAccess.OwnerId)
                 .Select(x => (Guid?)x.Node.LayoutId)
-                .SingleOrDefaultAsync(ct);
-            if (layoutId is null)
-            {
-                return Failure(RenameFileStatus.FileNotFound, "File not found.");
-            }
+                .SingleOrDefaultAsync(ct)
+                ?? throw new EntityNotFoundException<NodeFile>("File not found.");
 
             NodeFileManifestDto file;
             await using (IAsyncDisposable layoutGate = await _layoutGate.EnterAsync(
-                layoutId.Value,
+                layoutId,
                 ct))
             await using (IDbContextTransaction tx = await _dbContext.Database
                 .BeginTransactionAsync(ct))
             {
+                fileAccess = await _mediator.Send(
+                    new RequireNodeFileAccessQuery(request.UserId, request.NodeFileId), ct);
                 NodeFile? nodeFile = await _dbContext.NodeFiles
                     .Include(x => x.Node)
                     .Include(x => x.FileManifest)
                     .Where(x => x.Id == request.NodeFileId
-                        && x.OwnerId == request.UserId)
+                        && x.OwnerId == fileAccess.OwnerId)
                     .SingleOrDefaultAsync(ct);
                 if (nodeFile is null || nodeFile.Node.Type != NodeType.Default)
                 {
@@ -85,6 +89,7 @@ namespace Cotton.Server.Handlers.Files
                 string? conflict = await FindNameConflictAsync(
                     nodeFile,
                     request,
+                    fileAccess.OwnerId,
                     nameKey,
                     ct);
                 if (conflict is not null)
@@ -113,12 +118,13 @@ namespace Cotton.Server.Handlers.Files
         private async Task<string?> FindNameConflictAsync(
             NodeFile nodeFile,
             RenameFileRequest request,
+            Guid ownerId,
             string nameKey,
             CancellationToken ct)
         {
             bool fileExists = await _dbContext.NodeFiles.AnyAsync(
                 x => x.NodeId == nodeFile.NodeId
-                    && x.OwnerId == request.UserId
+                    && x.OwnerId == ownerId
                     && x.NameKey == nameKey
                     && x.Id != request.NodeFileId,
                 ct);
@@ -129,7 +135,7 @@ namespace Cotton.Server.Handlers.Files
 
             bool nodeExists = await _dbContext.Nodes.AnyAsync(
                 x => x.ParentId == nodeFile.NodeId
-                    && x.OwnerId == request.UserId
+                    && x.OwnerId == ownerId
                     && x.Type == nodeFile.Node.Type
                     && x.NameKey == nameKey,
                 ct);

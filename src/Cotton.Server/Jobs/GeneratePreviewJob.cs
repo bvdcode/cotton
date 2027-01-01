@@ -5,6 +5,7 @@ using Cotton.Crypto;
 using Cotton.Database;
 using Cotton.Database.Models;
 using Cotton.Previews;
+using Cotton.Server.Handlers.Sharing;
 using Cotton.Server.Helpers;
 using Cotton.Server.Hubs;
 using Cotton.Server.Providers;
@@ -12,6 +13,7 @@ using Cotton.Server.Services;
 using Cotton.Server.Services.Previews;
 using Cotton.Storage.Abstractions;
 using Cotton.Storage.Processors;
+using EasyExtensions.Mediator;
 using EasyExtensions.Quartz.Attributes;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +29,7 @@ namespace Cotton.Server.Jobs
         FilePreviewRenderer _renderer,
         CottonDbContext _dbContext,
         IHubContext<EventHub> _hubContext,
+        IMediator _mediator,
         ILogger<GeneratePreviewJob> _logger) : IJob
     {
         private const int MaxItemsPerRun = 10000;
@@ -199,8 +202,11 @@ namespace Cotton.Server.Jobs
             foreach (NodeFile nodeFile in item.NodeFiles)
             {
                 // Note: a regenerated preview hash can leak that another user already had this file even when cross-user dedup is disabled.
+                IReadOnlyDictionary<Guid, IReadOnlyCollection<Guid>> participants = await _mediator.Send(
+                    new ResolveFolderParticipantsQuery(nodeFile.OwnerId, [nodeFile.NodeId]), cancellationToken);
+                string[] recipients = [nodeFile.OwnerId.ToString(), .. participants.Keys.Select(userId => userId.ToString())];
                 await _hubContext.Clients
-                    .User(nodeFile.OwnerId.ToString())
+                    .Users(recipients)
                     .SendAsync("PreviewGenerated", nodeFile.NodeId, nodeFile.Id, item.GetPreviewHashEncryptedHex(), cancellationToken);
             }
         }

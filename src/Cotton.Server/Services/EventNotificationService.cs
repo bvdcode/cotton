@@ -4,8 +4,10 @@
 using Cotton.Files;
 using Cotton.Nodes;
 using Cotton.Database;
+using Cotton.Server.Handlers.Sharing;
 using Cotton.Server.Hubs;
 using Cotton.Server.Models.Dto;
+using EasyExtensions.Mediator;
 using Mapster;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +17,8 @@ namespace Cotton.Server.Services
 {
     public class EventNotificationService(
         IHubContext<EventHub> _hubContext,
-        CottonDbContext _dbContext) : IEventNotificationService
+        CottonDbContext _dbContext,
+        IMediator _mediator) : IEventNotificationService
     {
         public async Task NotifyFileCreatedAsync(Guid nodeFileId, CancellationToken ct = default)
         {
@@ -31,9 +34,10 @@ namespace Cotton.Server.Services
             }
         }
 
-        public Task NotifyFileCreatedAsync(NodeFileManifestDto file, CancellationToken ct = default)
+        public async Task NotifyFileCreatedAsync(NodeFileManifestDto file, CancellationToken ct = default)
         {
-            return _hubContext.Clients.User(file.OwnerId.ToString()).SendAsync("FileCreated", file, ct);
+            await _hubContext.Clients.User(file.OwnerId.ToString()).SendAsync("FileCreated", file, ct);
+            await NotifyParticipantsAsync(file.OwnerId, [file.NodeId], ct);
         }
 
         public async Task NotifyFileUpdatedAsync(Guid nodeFileId, CancellationToken ct = default)
@@ -50,9 +54,10 @@ namespace Cotton.Server.Services
             }
         }
 
-        public Task NotifyFileUpdatedAsync(NodeFileManifestDto file, CancellationToken ct = default)
+        public async Task NotifyFileUpdatedAsync(NodeFileManifestDto file, CancellationToken ct = default)
         {
-            return _hubContext.Clients.User(file.OwnerId.ToString()).SendAsync("FileUpdated", file, ct);
+            await _hubContext.Clients.User(file.OwnerId.ToString()).SendAsync("FileUpdated", file, ct);
+            await NotifyParticipantsAsync(file.OwnerId, [file.NodeId], ct);
         }
 
         public async Task NotifyFileDeletedAsync(
@@ -63,6 +68,7 @@ namespace Cotton.Server.Services
         {
             NodeFileDeletedEventDto payload = new NodeFileDeletedEventDto(nodeFileId, parentNodeId);
             await _hubContext.Clients.User(userId.ToString()).SendAsync("FileDeleted", payload, ct);
+            await NotifyParticipantsAsync(userId, FolderIds(parentNodeId), ct);
         }
 
         public async Task NotifyFileMovedAsync(Guid nodeFileId, Guid oldParentId, CancellationToken ct = default)
@@ -77,6 +83,7 @@ namespace Cotton.Server.Services
                 NodeFileManifestDto dto = nodeFile.Adapt<NodeFileManifestDto>();
                 NodeFileMovedEventDto payload = new NodeFileMovedEventDto(dto, oldParentId, nodeFile.NodeId);
                 await _hubContext.Clients.User(nodeFile.OwnerId.ToString()).SendAsync("FileMoved", payload, ct);
+                await NotifyParticipantsAsync(nodeFile.OwnerId, [oldParentId, nodeFile.NodeId], ct);
             }
         }
 
@@ -94,12 +101,13 @@ namespace Cotton.Server.Services
             }
         }
 
-        public Task NotifyFileRenamedAsync(NodeFileManifestDto file, CancellationToken ct = default)
+        public async Task NotifyFileRenamedAsync(NodeFileManifestDto file, CancellationToken ct = default)
         {
-            return _hubContext.Clients.User(file.OwnerId.ToString()).SendAsync("FileRenamed", file, ct);
+            await _hubContext.Clients.User(file.OwnerId.ToString()).SendAsync("FileRenamed", file, ct);
+            await NotifyParticipantsAsync(file.OwnerId, [file.NodeId], ct);
         }
 
-        public Task NotifyFileRestoredAsync(
+        public async Task NotifyFileRestoredAsync(
             Guid userId,
             Guid nodeFileId,
             NodeFileManifestDto? file,
@@ -108,7 +116,8 @@ namespace Cotton.Server.Services
             object payload = file is not null
                 ? file
                 : new { id = nodeFileId };
-            return _hubContext.Clients.User(userId.ToString()).SendAsync("FileRestored", payload, ct);
+            await _hubContext.Clients.User(userId.ToString()).SendAsync("FileRestored", payload, ct);
+            await NotifyParticipantsAsync(userId, FolderIds(file?.NodeId), ct);
         }
 
         public async Task NotifyNodeCreatedAsync(Guid nodeId, CancellationToken ct = default)
@@ -124,9 +133,10 @@ namespace Cotton.Server.Services
             }
         }
 
-        public Task NotifyNodeCreatedAsync(Guid userId, NodeDto node, CancellationToken ct = default)
+        public async Task NotifyNodeCreatedAsync(Guid userId, NodeDto node, CancellationToken ct = default)
         {
-            return _hubContext.Clients.User(userId.ToString()).SendAsync("NodeCreated", node, ct);
+            await _hubContext.Clients.User(userId.ToString()).SendAsync("NodeCreated", node, ct);
+            await NotifyParticipantsAsync(userId, FolderIds(node.Id, node.ParentId), ct);
         }
 
         public async Task NotifyNodeDeletedAsync(
@@ -137,6 +147,7 @@ namespace Cotton.Server.Services
         {
             NodeDeletedEventDto payload = new NodeDeletedEventDto(nodeId, parentNodeId);
             await _hubContext.Clients.User(userId.ToString()).SendAsync("NodeDeleted", payload, ct);
+            await NotifyParticipantsAsync(userId, FolderIds(nodeId, parentNodeId), ct);
         }
 
         public async Task NotifyNodeMovedAsync(Guid nodeId, Guid oldParentId, CancellationToken ct = default)
@@ -150,6 +161,7 @@ namespace Cotton.Server.Services
                 NodeDto dto = node.Adapt<NodeDto>();
                 NodeMovedEventDto payload = new NodeMovedEventDto(dto, oldParentId, node.ParentId.Value);
                 await _hubContext.Clients.User(node.OwnerId.ToString()).SendAsync("NodeMoved", payload, ct);
+                await NotifyParticipantsAsync(node.OwnerId, [node.Id, oldParentId, node.ParentId.Value], ct);
             }
         }
 
@@ -166,17 +178,19 @@ namespace Cotton.Server.Services
             }
         }
 
-        public Task NotifyNodeRenamedAsync(Guid userId, NodeDto node, CancellationToken ct = default)
+        public async Task NotifyNodeRenamedAsync(Guid userId, NodeDto node, CancellationToken ct = default)
         {
-            return _hubContext.Clients.User(userId.ToString()).SendAsync("NodeRenamed", node, ct);
+            await _hubContext.Clients.User(userId.ToString()).SendAsync("NodeRenamed", node, ct);
+            await NotifyParticipantsAsync(userId, FolderIds(node.Id, node.ParentId), ct);
         }
 
-        public Task NotifyNodeMetadataUpdatedAsync(Guid userId, NodeDto node, CancellationToken ct = default)
+        public async Task NotifyNodeMetadataUpdatedAsync(Guid userId, NodeDto node, CancellationToken ct = default)
         {
-            return _hubContext.Clients.User(userId.ToString()).SendAsync("NodeMetadataUpdated", node, ct);
+            await _hubContext.Clients.User(userId.ToString()).SendAsync("NodeMetadataUpdated", node, ct);
+            await NotifyParticipantsAsync(userId, FolderIds(node.Id, node.ParentId), ct);
         }
 
-        public Task NotifyNodeRestoredAsync(
+        public async Task NotifyNodeRestoredAsync(
             Guid userId,
             Guid nodeId,
             NodeDto? node,
@@ -185,7 +199,41 @@ namespace Cotton.Server.Services
             object payload = node is not null
                 ? node
                 : new { id = nodeId };
-            return _hubContext.Clients.User(userId.ToString()).SendAsync("NodeRestored", payload, ct);
+            await _hubContext.Clients.User(userId.ToString()).SendAsync("NodeRestored", payload, ct);
+            await NotifyParticipantsAsync(userId, FolderIds(nodeId, node?.ParentId), ct);
         }
+
+        public async Task NotifyFolderContentsChangedAsync(
+            Guid ownerId,
+            IReadOnlyCollection<Guid> folderIds,
+            CancellationToken ct = default)
+        {
+            await SendFolderContentsChangedAsync(ownerId, folderIds, ct);
+            await NotifyParticipantsAsync(ownerId, folderIds, ct);
+        }
+
+        private async Task NotifyParticipantsAsync(
+            Guid ownerId,
+            IReadOnlyCollection<Guid> folderIds,
+            CancellationToken ct)
+        {
+            IReadOnlyDictionary<Guid, IReadOnlyCollection<Guid>> participants = await _mediator.Send(
+                new ResolveFolderParticipantsQuery(ownerId, folderIds), ct);
+            foreach ((Guid userId, IReadOnlyCollection<Guid> visibleFolderIds) in participants)
+            {
+                await SendFolderContentsChangedAsync(userId, visibleFolderIds, ct);
+            }
+        }
+
+        private Task SendFolderContentsChangedAsync(
+            Guid userId,
+            IReadOnlyCollection<Guid> folderIds,
+            CancellationToken ct)
+        {
+            FolderContentsChangedEventDto payload = new(folderIds);
+            return _hubContext.Clients.User(userId.ToString()).SendAsync("FolderContentsChanged", payload, ct);
+        }
+
+        private static Guid[] FolderIds(params Guid?[] ids) => [.. ids.OfType<Guid>()];
     }
 }

@@ -6,6 +6,8 @@ using Cotton.Database.Models;
 using Cotton.Database.Models.Enums;
 using Cotton.Nodes;
 using Cotton.Server.Models.Dto;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
 using Cotton.Topology;
 using Cotton.Topology.Abstractions;
 using Cotton.Validators;
@@ -24,7 +26,8 @@ namespace Cotton.Server.Handlers.Nodes
 
     public class LookupSiblingNamesQueryHandler(
         ILayoutService _layouts,
-        CottonDbContext _dbContext)
+        CottonDbContext _dbContext,
+        IMediator _mediator)
         : IRequestHandler<LookupSiblingNamesQuery, SiblingNameLookupDto>
     {
         private const int MaxNames = 20_000;
@@ -47,9 +50,11 @@ namespace Cotton.Server.Handlers.Nodes
                 requestedKeys.Add(NameValidator.GetNameKey(normalized));
             }
 
-            Layout layout = await _layouts.GetOrCreateLatestUserLayoutAsync(request.UserId, ct);
+            NodeAccess access = await _mediator.Send(
+                new RequireNodeAccessQuery(request.UserId, request.NodeId, NodeAccessRight.Content), ct);
+            Layout layout = await _layouts.GetOrCreateLatestUserLayoutAsync(access.OwnerId, ct);
             Node parent = await _dbContext.Nodes.AsNoTracking()
-                .AccessibleTo(request.UserId)
+                .AccessibleTo(access.OwnerId)
                 .SingleOrDefaultAsync(node => node.Id == request.NodeId
                     && node.LayoutId == layout.Id
                     && node.Type == NodeType.Default, ct)
@@ -64,10 +69,10 @@ namespace Cotton.Server.Handlers.Nodes
             IQueryable<Node> nodes = _dbContext.Nodes.AsNoTracking()
                 .Where(node => node.ParentId == parent.Id
                     && node.LayoutId == layout.Id
-                    && node.OwnerId == request.UserId
+                    && node.OwnerId == access.OwnerId
                     && node.Type == NodeType.Default);
             IQueryable<NodeFile> files = _dbContext.NodeFiles.AsNoTracking()
-                .Where(file => file.NodeId == parent.Id && file.OwnerId == request.UserId);
+                .Where(file => file.NodeId == parent.Id && file.OwnerId == access.OwnerId);
 
             List<NodeDto> matchingNodes = await nodes
                 .Where(node => keys.Contains(node.NameKey))

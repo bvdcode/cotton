@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Server.Models.Requests;
 using Cotton.Routines;
 using Cotton.Server.IntegrationTests.Helpers;
 using System.Net.Http.Headers;
@@ -37,6 +38,33 @@ namespace Cotton.Server.IntegrationTests.Abstractions
 
         private protected async Task<NodeDto> GetRootAsync()
             => (await _client!.GetFromJsonAsync<NodeDto>("/api/v1/layouts/resolver"))!;
+
+        private protected void SetBearerToken(string token)
+        {
+            _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        private protected static Task<HttpResponseMessage> RunWithoutExecutionContextAsync(Func<Task<HttpResponseMessage>> action)
+        {
+            using (ExecutionContext.SuppressFlow())
+            {
+                return Task.Run(action);
+            }
+        }
+
+        private protected async Task GrantAsync(
+            Guid nodeId,
+            string username,
+            NodeUserSharePermission permission = NodeUserSharePermission.Viewer)
+        {
+            using HttpResponseMessage response = await _client!.PutAsJsonAsync(
+                $"/api/v1/layouts/nodes/{nodeId}/shares",
+                new GrantNodeUserShareRequestDto(username, permission));
+            response.EnsureSuccessStatusCode();
+        }
+
+        private protected async Task<NodeContentDto> ReadChildrenAsync(Guid nodeId)
+            => (await _client!.GetFromJsonAsync<NodeContentDto>($"/api/v1/layouts/nodes/{nodeId}/children"))!;
 
         private protected async Task<PrivateUserData> CreatePrivateDataAsync(Guid userId)
         {

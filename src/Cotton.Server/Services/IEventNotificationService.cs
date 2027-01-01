@@ -56,5 +56,10 @@ namespace Cotton.Server.Services
             Guid nodeId,
             NodeDto? node,
             CancellationToken ct = default);
+
+        Task NotifyFolderContentsChangedAsync(
+            Guid ownerId,
+            IReadOnlyCollection<Guid> folderIds,
+            CancellationToken ct = default);
     }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Database.Models.Enums;
 using Cotton.Server.Models.Requests;
 
 namespace Cotton.Server.IntegrationTests.Helpers
@@ -99,7 +100,7 @@ namespace Cotton.Server.IntegrationTests.Helpers
             yield return new(new("GET", Node + "/share-link"), $"{path}/share-link");
             yield return new(new("GET", Node + "/shares"), $"{path}/shares");
             yield return new(new("PUT", Node + "/shares"), $"{path}/shares",
-                new GrantNodeUserShareRequestDto("owner"));
+                new GrantNodeUserShareRequestDto("owner", NodeUserSharePermission.Viewer));
             yield return new(new("DELETE", Node + "/shares/{userId:guid}"),
                 $"{path}/shares/{foreign.UserId}");
             yield return new(new("POST", Node + "/sibling-names"), $"{path}/sibling-names",

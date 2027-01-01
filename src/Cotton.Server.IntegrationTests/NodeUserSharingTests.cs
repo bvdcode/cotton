@@ -8,6 +8,7 @@ using System.Text;
 using Cotton.Files;
 using Cotton.Nodes;
 using Cotton.Database;
+using Cotton.Database.Models.Enums;
 using Cotton.Server.Handlers.Sharing;
 using Cotton.Server.Models;
 using Cotton.Server.Services.DatabaseIntegrity;
@@ -23,11 +24,6 @@ namespace Cotton.Server.IntegrationTests
     [NonParallelizable]
     public class NodeUserSharingTests : UserAccessTestBase
     {
-        private void SetBearerToken(string token)
-        {
-            _client!.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        }
-
         [Test]
         public async Task ViewerCanReadAndRevocationInvalidatesIssuedLinks()
         {
@@ -42,7 +38,7 @@ namespace Cotton.Server.IntegrationTests
 
             using HttpResponseMessage grant = await _client!.PutAsJsonAsync(
                 $"/api/v1/layouts/nodes/{folder.Id}/shares",
-                new { username = " stageviewer " });
+                new { username = " stageviewer ", permission = "Viewer" });
             Assert.That(grant.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
             string recipientToken = await LoginAsync("stageviewer", "UserPass_123");
@@ -103,7 +99,7 @@ namespace Cotton.Server.IntegrationTests
             SetBearerToken(ownerToken);
             using HttpResponseMessage grantAgain = await _client.PutAsJsonAsync(
                 $"/api/v1/layouts/nodes/{folder.Id}/shares",
-                new { username = "stageviewer" });
+                new { username = "stageviewer", permission = "Viewer" });
             Assert.That(grantAgain.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
             SetBearerToken(recipientToken);
@@ -307,9 +303,9 @@ namespace Cotton.Server.IntegrationTests
             NodeDto folder = await CreateFolderAsync(root.Id, "grant-target");
 
             using HttpResponseMessage first = await _client!.PutAsJsonAsync(
-                $"/api/v1/layouts/nodes/{folder.Id}/shares", new { username = "share-rejected" });
+                $"/api/v1/layouts/nodes/{folder.Id}/shares", new { username = "share-rejected", permission = "Viewer" });
             using HttpResponseMessage second = await _client.PutAsJsonAsync(
-                $"/api/v1/layouts/nodes/{folder.Id}/shares", new { username = " SHARE-REJECTED " });
+                $"/api/v1/layouts/nodes/{folder.Id}/shares", new { username = " SHARE-REJECTED ", permission = "Viewer" });
             Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
@@ -318,27 +314,27 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(rows.Count(row => row.UserId == recipient), Is.EqualTo(1));
 
             using HttpResponseMessage self = await _client.PutAsJsonAsync(
-                $"/api/v1/layouts/nodes/{folder.Id}/shares", new { username = "testuser" });
+                $"/api/v1/layouts/nodes/{folder.Id}/shares", new { username = "testuser", permission = "Viewer" });
             using HttpResponseMessage empty = await _client.PutAsJsonAsync(
-                $"/api/v1/layouts/nodes/{folder.Id}/shares", new { username = " " });
+                $"/api/v1/layouts/nodes/{folder.Id}/shares", new { username = " ", permission = "Viewer" });
             Assert.That(self.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             Assert.That(empty.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
 
             using HttpResponseMessage rootGrant = await _client.PutAsJsonAsync(
-                $"/api/v1/layouts/nodes/{root.Id}/shares", new { username = "share-rejected" });
+                $"/api/v1/layouts/nodes/{root.Id}/shares", new { username = "share-rejected", permission = "Viewer" });
             using HttpResponseMessage unknown = await _client.PutAsJsonAsync(
-                $"/api/v1/layouts/nodes/{folder.Id}/shares", new { username = "missing-user" });
+                $"/api/v1/layouts/nodes/{folder.Id}/shares", new { username = "missing-user", permission = "Viewer" });
             NodeDto trashed = await CreateFolderAsync(root.Id, "grant-trashed");
             using HttpResponseMessage trashDelete = await _client.DeleteAsync($"/api/v1/layouts/nodes/{trashed.Id}");
             trashDelete.EnsureSuccessStatusCode();
             using HttpResponseMessage trashGrant = await _client.PutAsJsonAsync(
-                $"/api/v1/layouts/nodes/{trashed.Id}/shares", new { username = "share-rejected" });
+                $"/api/v1/layouts/nodes/{trashed.Id}/shares", new { username = "share-rejected", permission = "Viewer" });
             await CreateMemberAsync("grant-other-owner");
             await SignInAsync("grant-other-owner");
             NodeDto otherFolder = await CreateFolderAsync((await GetRootAsync()).Id, "other-folder");
             await SignInAsync("testuser", "testpassword");
             using HttpResponseMessage otherGrant = await _client.PutAsJsonAsync(
-                $"/api/v1/layouts/nodes/{otherFolder.Id}/shares", new { username = "share-rejected" });
+                $"/api/v1/layouts/nodes/{otherFolder.Id}/shares", new { username = "share-rejected", permission = "Viewer" });
             Assert.Multiple(() =>
             {
                 Assert.That(rootGrant.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -437,7 +433,11 @@ namespace Cotton.Server.IntegrationTests
                 NullLogger<GrantNodeUserShareRequestHandler>.Instance);
 
             NodeUserShareDto share = await handler.Handle(
-                new GrantNodeUserShareRequest(owner, folder.Id, "share-unnotified"),
+                new GrantNodeUserShareRequest(
+                    owner,
+                    folder.Id,
+                    "share-unnotified",
+                    NodeUserSharePermission.Viewer),
                 CancellationToken.None);
 
             Assert.That(share.UserId, Is.EqualTo(recipient));
@@ -588,6 +588,25 @@ namespace Cotton.Server.IntegrationTests
                 new("POST", "api/v1/files/{nodeFileId:guid}/copy"),
                 new("POST", "api/v1/layouts/nodes/{nodeId:guid}/copy"),
             ];
+            HashSet<EndpointKey> editorRoutes =
+            [
+                new("PUT", "api/v1/layouts/nodes"),
+                new("POST", "api/v1/files/from-chunks"),
+                new("PATCH", "api/v1/files/{nodeFileId:guid}/update-content"),
+                new("PATCH", "api/v1/files/{nodeFileId:guid}/rename"),
+                new("PATCH", "api/v1/files/{nodeFileId:guid}/move"),
+                new("PATCH", "api/v1/files/{nodeFileId:guid}/metadata"),
+                new("POST", "api/v1/files/{nodeFileId:guid}/copy"),
+                new("POST", "api/v1/layouts/nodes/{nodeId:guid}/copy"),
+                new("DELETE", "api/v1/files/{nodeFileId:guid}"),
+                new("PATCH", "api/v1/layouts/nodes/{nodeId:guid}/rename"),
+                new("PATCH", "api/v1/layouts/nodes/{nodeId:guid}/move"),
+                new("PATCH", "api/v1/layouts/nodes/{nodeId:guid}/metadata/bulk"),
+                new("PATCH", "api/v1/layouts/nodes/{nodeId:guid}/metadata"),
+                new("DELETE", "api/v1/layouts/nodes/{nodeId:guid}"),
+                new("POST", "api/v1/layouts/nodes/{nodeId:guid}/sibling-names"),
+                new("POST", "api/v1/items/delete"),
+            ];
             string[] sharedPaths =
             [
                 $"/api/v1/layouts/nodes/{foreign.Folder.Id}",
@@ -597,11 +616,46 @@ namespace Cotton.Server.IntegrationTests
                 readableRoutes.Contains(item.Endpoint)
                 && sharedPaths.Any(path => item.Path.StartsWith(path, StringComparison.Ordinal));
 
+            bool TargetsShared(ForeignAccessCase item)
+            {
+                if (sharedPaths.Any(path => item.Path.StartsWith(path, StringComparison.Ordinal)))
+                {
+                    return true;
+                }
+
+                return item.Body switch
+                {
+                    CopyItemRequestDto copy => copy.ParentId == foreign.Folder.Id,
+                    MoveFileRequestDto moveFile => moveFile.ParentId == foreign.Folder.Id,
+                    MoveNodeRequestDto moveNode => moveNode.ParentId == foreign.Folder.Id,
+                    CreateNodeRequestDto createNode => createNode.ParentId == foreign.Folder.Id,
+                    CreateFileFromChunksRequestDto createFile => createFile.NodeId == foreign.Folder.Id,
+                    BatchItemsRequestDto batch => batch.Items.Any(item =>
+                        item.Id == foreign.Folder.Id || item.Id == foreign.File.Id),
+                    _ => false,
+                };
+            }
+
+            HttpStatusCode ExpectedStatus(ForeignAccessCase item)
+            {
+                if (IsAllowed(item))
+                {
+                    return HttpStatusCode.OK;
+                }
+
+                if (TargetsShared(item) && editorRoutes.Contains(item.Endpoint))
+                {
+                    return HttpStatusCode.Forbidden;
+                }
+
+                return item.Expected;
+            }
+
             Assert.That(cases.Where(IsAllowed).Select(item => item.Endpoint).ToHashSet(), Is.EquivalentTo(readableRoutes));
             await AssertForeignAccessCasesAsync(
                 foreign,
                 cases,
-                item => IsAllowed(item) ? HttpStatusCode.OK : item.Expected,
+                ExpectedStatus,
                 IsAllowed);
         }
 
@@ -707,14 +761,6 @@ namespace Cotton.Server.IntegrationTests
                 .Where(notification => notification.UserId == userId)
                 .ToListAsync();
             return notifications.Where(notification => notification.Metadata.ContainsKey("nodeId")).ToList();
-        }
-
-        private async Task GrantAsync(Guid nodeId, string username)
-        {
-            using HttpResponseMessage response = await _client!.PutAsJsonAsync(
-                $"/api/v1/layouts/nodes/{nodeId}/shares",
-                new GrantNodeUserShareRequestDto(username));
-            response.EnsureSuccessStatusCode();
         }
 
         private async Task<NodeFileManifestDto> UploadVideoAsync(NodeDto parent)

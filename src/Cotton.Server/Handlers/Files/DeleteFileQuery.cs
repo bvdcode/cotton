@@ -9,6 +9,8 @@ using Cotton.Models.Enums;
 using Cotton.Server.Abstractions;
 using Cotton.Server.Services;
 using Cotton.Server.Handlers.Nodes;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
 using Cotton.Topology.Abstractions;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Mediator;
@@ -19,7 +21,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace Cotton.Server.Handlers.Files
 {
     public class DeleteFileQuery(Guid userId, Guid nodeFileId, bool skipTrash, string? expectedETag = null)
-        : IRequest<Guid>
+        : IRequest<DeletedItem>
     {
         public Guid UserId { get; } = userId;
 
@@ -39,16 +41,27 @@ namespace Cotton.Server.Handlers.Files
         ISyncChangeRecorder _syncChanges,
         ILayoutMutationGate _layoutGate,
         FileVersionService _versions)
-            : IRequestHandler<DeleteFileQuery, Guid>
+            : IRequestHandler<DeleteFileQuery, DeletedItem>
     {
-        public async Task<Guid> Handle(DeleteFileQuery request, CancellationToken ct)
+        public async Task<DeletedItem> Handle(DeleteFileQuery request, CancellationToken ct)
         {
-            NodeFile original = await LoadFileAsync(_dbContext.NodeFiles.AsNoTracking(), request, ct);
+            NodeAccess access = await _mediator.Send(
+                new RequireNodeFileAccessQuery(request.UserId, request.NodeFileId), ct);
+            if (request.SkipTrash && !access.IsOwner)
+            {
+                throw new AccessDeniedException<NodeFile>("Only the owner can permanently delete a file.");
+            }
+
+            NodeFile original = await LoadFileAsync(
+                _dbContext.NodeFiles.AsNoTracking(),
+                request,
+                access.OwnerId,
+                ct);
             if (request.SkipTrash && FileVersionService.IsHistoricalVersion(original))
             {
                 EnsureETagPrecondition(request, original);
                 await _versions.DeleteHistoricalVersionAsync(request.UserId, original.Id, ct);
-                return original.NodeId;
+                return new DeletedItem(original.OwnerId, original.NodeId);
             }
 
             await using IAsyncDisposable layoutGate = await _layoutGate.EnterAsync(original.Node.LayoutId, ct);
@@ -56,7 +69,9 @@ namespace Cotton.Server.Handlers.Files
                 ? await _dbContext.Database.BeginTransactionAsync(ct)
                 : null;
 
-            NodeFile nodeFile = await LoadFileAsync(_dbContext.NodeFiles, request, ct);
+            access = await _mediator.Send(
+                new RequireNodeFileAccessQuery(request.UserId, request.NodeFileId), ct);
+            NodeFile nodeFile = await LoadFileAsync(_dbContext.NodeFiles, request, access.OwnerId, ct);
             EnsureETagPrecondition(request, nodeFile);
             Guid parentNodeId = nodeFile.NodeId;
             long removedBytes = 0;
@@ -74,28 +89,29 @@ namespace Cotton.Server.Handlers.Files
                 await tx.CommitAsync(ct);
             }
 
-            _quota.RecordLogicalBytesRemoved(request.UserId, removedBytes);
+            _quota.RecordLogicalBytesRemoved(access.OwnerId, removedBytes);
             _logger.LogInformation("User {UserId} deleted file {NodeFileId}, skip trash: {SkipTrash}.",
                 request.UserId, request.NodeFileId, request.SkipTrash);
-            return parentNodeId;
+            return new DeletedItem(access.OwnerId, parentNodeId);
         }
 
         private static async Task<NodeFile> LoadFileAsync(
             IQueryable<NodeFile> files,
             DeleteFileQuery request,
+            Guid ownerId,
             CancellationToken ct)
         {
             return await files
                 .Include(x => x.Node)
                 .Include(x => x.FileManifest)
-                .SingleOrDefaultAsync(x => x.Id == request.NodeFileId && x.OwnerId == request.UserId, ct)
+                .SingleOrDefaultAsync(x => x.Id == request.NodeFileId && x.OwnerId == ownerId, ct)
                 ?? throw new EntityNotFoundException(nameof(FileManifest), "File not found.");
         }
 
         private async Task<long> DeletePermanentlyAsync(DeleteFileQuery command, NodeFile nodeFile, CancellationToken ct)
         {
-            long removedVersionBytes = await _versions.DeleteLineageVersionsAsync(command.UserId, nodeFile.Id, ct);
-            await _dbContext.DownloadTokens.DeleteUserDownloadTokensForFileAsync(command.UserId, nodeFile.Id, ct);
+            long removedVersionBytes = await _versions.DeleteLineageVersionsAsync(nodeFile.OwnerId, nodeFile.Id, ct);
+            await _dbContext.DownloadTokens.DeleteUserDownloadTokensForFileAsync(nodeFile.OwnerId, nodeFile.Id, ct);
             if (nodeFile.Node.Type == NodeType.Default)
             {
                 _syncChanges.StageFileChange(SyncChangeKind.FileDeleted, nodeFile, nodeFile.Node.LayoutId);
@@ -113,10 +129,10 @@ namespace Cotton.Server.Handlers.Files
             }
 
             IReadOnlyList<TrashParent> parents = await _mediator.Send(
-                new CaptureTrashParentsQuery(command.UserId, nodeFile.NodeId), ct);
+                new CaptureTrashParentsQuery(nodeFile.OwnerId, nodeFile.NodeId), ct);
             nodeFile.Metadata = TrashParentMetadata.Write(nodeFile.Metadata, parents);
 
-            Node trashItem = await _layouts.CreateTrashItemAsync(command.UserId, ct);
+            Node trashItem = await _layouts.CreateTrashItemAsync(nodeFile.OwnerId, ct);
             _syncChanges.StageFileChange(SyncChangeKind.FileDeleted, nodeFile, nodeFile.Node.LayoutId);
             nodeFile.NodeId = trashItem.Id;
             DateTime now = DateTime.UtcNow;

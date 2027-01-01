@@ -9,6 +9,8 @@ using Cotton.Models.Enums;
 using Cotton.Server.Abstractions;
 using Cotton.Server.Services;
 using Cotton.Topology.Abstractions;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
@@ -17,7 +19,8 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Cotton.Server.Handlers.Nodes
 {
-    public class DeleteNodeQuery(Guid userId, Guid nodeId, bool skipTrash, bool onlyIfEmpty = false) : IRequest<Guid>
+    public class DeleteNodeQuery(Guid userId, Guid nodeId, bool skipTrash, bool onlyIfEmpty = false)
+        : IRequest<DeletedItem>
     {
         public Guid UserId { get; } = userId;
 
@@ -38,12 +41,14 @@ namespace Cotton.Server.Handlers.Nodes
         ISyncChangeRecorder _syncChanges,
         ILayoutMutationGate _layoutGate,
         FileVersionService _versions)
-            : IRequestHandler<DeleteNodeQuery, Guid>
+            : IRequestHandler<DeleteNodeQuery, DeletedItem>
     {
-        public async Task<Guid> Handle(DeleteNodeQuery request, CancellationToken ct)
+        public async Task<DeletedItem> Handle(DeleteNodeQuery request, CancellationToken ct)
         {
+            NodeAccess access = await _mediator.Send(
+                new RequireNodeAccessQuery(request.UserId, request.NodeId, NodeAccessRight.Item), ct);
             Node node = await _dbContext.Nodes.AsNoTracking()
-                .Where(x => x.Id == request.NodeId && x.OwnerId == request.UserId)
+                .Where(x => x.Id == request.NodeId && x.OwnerId == access.OwnerId)
                 .SingleOrDefaultAsync(cancellationToken: ct)
                     ?? throw new EntityNotFoundException(nameof(Node), "Folder not found.");
             if (node.ParentId is null)
@@ -54,6 +59,10 @@ namespace Cotton.Server.Handlers.Nodes
             Guid parentNodeId = node.ParentId.Value;
             if (request.SkipTrash && !request.OnlyIfEmpty)
             {
+                if (!access.IsOwner)
+                {
+                    throw new AccessDeniedException<Node>("Only the owner can permanently delete a folder.");
+                }
                 await DeletePermanentlyAsync(request, node, ct);
             }
             else
@@ -61,7 +70,7 @@ namespace Cotton.Server.Handlers.Nodes
                 await RemoveFromLayoutAsync(request, node, ct);
             }
 
-            return parentNodeId;
+            return new DeletedItem(access.OwnerId, parentNodeId);
         }
 
         private async Task RemoveFromLayoutAsync(DeleteNodeQuery command, Node original, CancellationToken ct)
@@ -71,8 +80,10 @@ namespace Cotton.Server.Handlers.Nodes
                 ? await _dbContext.Database.BeginTransactionAsync(ct)
                 : null;
 
+            NodeAccess access = await _mediator.Send(
+                new RequireNodeAccessQuery(command.UserId, command.NodeId, NodeAccessRight.Item), ct);
             Node node = await _dbContext.Nodes
-                    .Where(x => x.Id == command.NodeId && x.OwnerId == command.UserId && x.LayoutId == original.LayoutId)
+                    .Where(x => x.Id == command.NodeId && x.OwnerId == access.OwnerId && x.LayoutId == original.LayoutId)
                     .SingleOrDefaultAsync(ct)
                 ?? throw new EntityNotFoundException(nameof(Node), "Folder not found.");
 
@@ -105,11 +116,11 @@ namespace Cotton.Server.Handlers.Nodes
             else
             {
                 IReadOnlyList<TrashParent> parents = await _mediator.Send(
-                    new CaptureTrashParentsQuery(command.UserId, node.ParentId.Value), ct);
+                    new CaptureTrashParentsQuery(access.OwnerId, node.ParentId.Value), ct);
                 node.Metadata = TrashParentMetadata.Write(node.Metadata, parents);
-                Node trashItem = await _layouts.CreateTrashItemAsync(command.UserId, ct);
+                Node trashItem = await _layouts.CreateTrashItemAsync(access.OwnerId, ct);
                 node.SetParent(trashItem, NodeType.Trash);
-                await MoveDescendantsToTrashAsync(command.UserId, node.Id, ct);
+                await MoveDescendantsToTrashAsync(access.OwnerId, node.Id, ct);
             }
 
             await _dbContext.SaveChangesAsync(ct);

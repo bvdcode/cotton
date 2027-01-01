@@ -10,6 +10,7 @@ using Cotton.Topology;
 using EasyExtensions.Mediator.Contracts;
 using EasyExtensions.Mediator;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Cotton.Server.Handlers.Sharing
 {
@@ -27,7 +28,15 @@ namespace Cotton.Server.Handlers.Sharing
             Dictionary<Guid, NodeAccess> accesses = await dbContext.Nodes
                 .AsNoTracking()
                 .Where(node => request.NodeIds.Contains(node.Id) && node.OwnerId == request.ActorId)
-                .ToDictionaryAsync(node => node.Id, node => new NodeAccess(request.ActorId, node.OwnerId, null), ct);
+                .ToDictionaryAsync(
+                    node => node.Id,
+                    node => new NodeAccess(
+                        request.ActorId,
+                        node.OwnerId,
+                        SharedRootId: null,
+                        CanChangeContent: true,
+                        CanChangeItem: true),
+                    ct);
             if (accesses.Count == request.NodeIds.Count)
             {
                 return accesses;
@@ -57,26 +66,51 @@ namespace Cotton.Server.Handlers.Sharing
         {
             Dictionary<Guid, NodeLineageEntry> lineage = await NodeHierarchy.LoadLineageAsync(
                 dbContext.Nodes.Where(node => node.Type == NodeType.Default), nodeIds, ct);
+            DetachLoadedShares(actorId);
             Dictionary<Guid, NodeUserShare> shares = await dbContext.NodeUserShares
                 .Where(share => share.UserId == actorId && lineage.Keys.Contains(share.NodeId))
                 .ToDictionaryAsync(share => share.NodeId, ct);
             foreach (Guid nodeId in nodeIds)
             {
-                Guid? sharedRootId = FindSharedRoot(lineage, shares, nodeId);
-                if (sharedRootId.HasValue)
+                List<NodeUserShare> granted = [.. ReadLineage(lineage, nodeId)
+                    .Where(entry => shares.ContainsKey(entry.Id))
+                    .Select(entry => shares[entry.Id])];
+                if (granted.Count == 0)
                 {
-                    integrity.RequireValid(dbContext, shares[sharedRootId.Value], "node.access");
-                    accesses[nodeId] = new NodeAccess(actorId, lineage[nodeId].OwnerId, sharedRootId);
+                    continue;
                 }
+
+                foreach (NodeUserShare share in granted)
+                {
+                    integrity.RequireValid(dbContext, share, "node.access");
+                }
+
+                List<NodeUserShare> editable = [.. granted
+                    .Where(share => share.Permission == NodeUserSharePermission.Editor)];
+                accesses[nodeId] = new NodeAccess(
+                    actorId,
+                    lineage[nodeId].OwnerId,
+                    SharedRootId: granted[^1].NodeId,
+                    CanChangeContent: editable.Count > 0,
+                    CanChangeItem: editable.Any(share => share.NodeId != nodeId));
             }
         }
 
-        private static Guid? FindSharedRoot(
+        private void DetachLoadedShares(Guid actorId)
+        {
+            List<EntityEntry<NodeUserShare>> loaded = [.. dbContext.ChangeTracker.Entries<NodeUserShare>()
+                .Where(entry => entry.State == EntityState.Unchanged && entry.Entity.UserId == actorId)];
+            foreach (EntityEntry<NodeUserShare> entry in loaded)
+            {
+                entry.State = EntityState.Detached;
+            }
+        }
+
+        private static List<NodeLineageEntry> ReadLineage(
             Dictionary<Guid, NodeLineageEntry> lineage,
-            Dictionary<Guid, NodeUserShare> shares,
             Guid nodeId)
         {
-            Guid? sharedRootId = null;
+            List<NodeLineageEntry> result = [];
             HashSet<Guid> visited = [];
             NodeLineageEntry? start = lineage.GetValueOrDefault(nodeId);
             NodeLineageEntry? current = start;
@@ -90,13 +124,10 @@ namespace Cotton.Server.Handlers.Sharing
                 {
                     throw new NodeHierarchyException("Maximum node hierarchy depth exceeded.");
                 }
-                if (shares.ContainsKey(current.Id))
-                {
-                    sharedRootId = current.Id;
-                }
+                result.Add(current);
                 current = current.ParentId.HasValue ? lineage.GetValueOrDefault(current.ParentId.Value) : null;
             }
-            return sharedRootId;
+            return result;
         }
     }
 }

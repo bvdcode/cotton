@@ -71,7 +71,11 @@ namespace Cotton.Server.Controllers
             CancellationToken cancellationToken)
         {
             NodeUserShareDto share = await _mediator.Send(
-                new GrantNodeUserShareRequest(User.GetUserId(), nodeId, request.Username),
+                new GrantNodeUserShareRequest(
+                    User.GetUserId(),
+                    nodeId,
+                    request.Username,
+                    request.Permission!.Value),
                 cancellationToken);
             return Ok(share);
         }

@@ -10,6 +10,8 @@ using Cotton.Server.Abstractions;
 using Cotton.Server.Extensions;
 using Cotton.Server.Jobs;
 using Cotton.Server.Handlers.Layouts;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
 using Cotton.Server.Models.Dto;
 using Cotton.Server.Notifications;
 using Cotton.Server.Providers;
@@ -70,11 +72,19 @@ namespace Cotton.Server.Handlers.Files
     {
         public async Task<NodeFileManifestDto> Handle(CreateFileRequest request, CancellationToken cancellationToken)
         {
-            Layout layout = await _layouts.GetOrCreateLatestUserLayoutAsync(request.UserId, cancellationToken);
+            NodeAccess parentAccess = await _mediator.Send(
+                new RequireNodeAccessQuery(request.UserId, request.NodeId, NodeAccessRight.Content),
+                cancellationToken);
+            Layout layout = await _layouts.GetOrCreateLatestUserLayoutAsync(parentAccess.OwnerId, cancellationToken);
 
             // Resolve once before expensive manifest/hash work so invalid targets fail fast.
             // The target is re-read inside the transaction before the namespace write.
-            Node preTransactionNode = await GetTargetNodeAsync(request, layout.Id, tracking: false, cancellationToken);
+            Node preTransactionNode = await GetTargetNodeAsync(
+                request,
+                layout.Id,
+                parentAccess.OwnerId,
+                tracking: false,
+                cancellationToken);
             string nameKey = ValidateNameAndGetKey(request.Name);
 
             List<Chunk> chunks = await _fileManifestService.GetChunksAsync(request.ChunkHashes, request.UserId, cancellationToken, request.ForceDisableDeduplication);
@@ -94,11 +104,14 @@ namespace Cotton.Server.Handlers.Files
                 preTransactionNode.LayoutId,
                 cancellationToken))
             await using (IAsyncDisposable quotaGate = await _quota.EnterMutationAsync(
-                request.UserId,
+                parentAccess.OwnerId,
                 cancellationToken))
             await using (IDbContextTransaction tx = await _dbContext.Database.BeginTransactionAsync(
                 cancellationToken))
             {
+                parentAccess = await _mediator.Send(
+                    new RequireNodeAccessQuery(request.UserId, request.NodeId, NodeAccessRight.Content),
+                    cancellationToken);
                 if (request.PublicShareToken is not null)
                 {
                     SharedNodeAccess access = await _mediator.Send(
@@ -114,15 +127,16 @@ namespace Cotton.Server.Handlers.Files
                 Node node = await GetTargetNodeAsync(
                     request,
                     preTransactionNode.LayoutId,
+                    parentAccess.OwnerId,
                     tracking: true,
                     cancellationToken);
                 await EnsureNoDuplicatesAsync(
                     node.Id,
-                    request.UserId,
+                    parentAccess.OwnerId,
                     nameKey,
                     cancellationToken);
                 addedBytes = await _quota.EnsureCanAddFileReferenceAsync(
-                    request.UserId,
+                    parentAccess.OwnerId,
                     fileManifest.Id,
                     cancellationToken);
 
@@ -130,12 +144,13 @@ namespace Cotton.Server.Handlers.Files
                     node,
                     fileManifest,
                     request,
+                    parentAccess.OwnerId,
                     fileName,
                     cancellationToken);
                 await tx.CommitAsync(cancellationToken);
             }
 
-            _quota.RecordLogicalBytesAdded(request.UserId, addedBytes);
+            _quota.RecordLogicalBytesAdded(parentAccess.OwnerId, addedBytes);
 
             NodeFileManifestDto file = nodeFile.Adapt<NodeFileManifestDto>();
             await _effects.RunAsync(nameof(ComputeManifestHashesJob), () => _scheduler.TriggerJobAsync<ComputeManifestHashesJob>());
@@ -145,7 +160,7 @@ namespace Cotton.Server.Handlers.Files
             await _effects.RunAsync(nameof(IEventNotificationService.NotifyFileCreatedAsync),
                 () => _notifications.NotifyFileCreatedAsync(file, CancellationToken.None));
             await _effects.RunAsync(nameof(FileUploadedNotification), () => _mediator.Publish(
-                new FileUploadedNotification(request.UserId, nodeFile.NodeId, nodeFile.Id, shareId), CancellationToken.None));
+                new FileUploadedNotification(parentAccess.OwnerId, nodeFile.NodeId, nodeFile.Id, shareId), CancellationToken.None));
             return file;
         }
 
@@ -161,12 +176,17 @@ namespace Cotton.Server.Handlers.Files
             }
         }
 
-        private async Task<Node> GetTargetNodeAsync(CreateFileRequest request, Guid layoutId, bool tracking, CancellationToken ct)
+        private async Task<Node> GetTargetNodeAsync(
+            CreateFileRequest request,
+            Guid layoutId,
+            Guid ownerId,
+            bool tracking,
+            CancellationToken ct)
         {
             IQueryable<Node> query = _dbContext.Nodes
                 .Where(x => x.Id == request.NodeId
                     && x.Type == NodeType.Default
-                    && x.OwnerId == request.UserId
+                    && x.OwnerId == ownerId
                     && x.LayoutId == layoutId);
 
             if (!tracking)
@@ -288,6 +308,7 @@ namespace Cotton.Server.Handlers.Files
             Node node,
             FileManifest fileManifest,
             CreateFileRequest request,
+            Guid ownerId,
             string fileName,
             CancellationToken ct)
         {
@@ -295,7 +316,7 @@ namespace Cotton.Server.Handlers.Files
             {
                 Node = node,
                 NodeId = node.Id,
-                OwnerId = request.UserId,
+                OwnerId = ownerId,
                 FileManifest = fileManifest,
                 FileManifestId = fileManifest.Id,
                 Metadata = CopyMetadata(request.Metadata),

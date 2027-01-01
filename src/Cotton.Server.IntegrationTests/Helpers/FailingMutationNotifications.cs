@@ -34,5 +34,6 @@ namespace Cotton.Server.IntegrationTests.Helpers
         public Task NotifyNodeRenamedAsync(Guid userId, NodeDto node, CancellationToken ct = default) => Fail();
         public Task NotifyNodeMetadataUpdatedAsync(Guid userId, NodeDto node, CancellationToken ct = default) => Task.CompletedTask;
         public Task NotifyNodeRestoredAsync(Guid userId, Guid nodeId, NodeDto? node, CancellationToken ct = default) => Task.CompletedTask;
+        public Task NotifyFolderContentsChangedAsync(Guid ownerId, IReadOnlyCollection<Guid> folderIds, CancellationToken ct = default) => Fail();
     }
 }

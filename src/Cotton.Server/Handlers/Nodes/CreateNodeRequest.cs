@@ -7,6 +7,8 @@ using Cotton.Database.Models.Enums;
 using Cotton.Models.Enums;
 using Cotton.Nodes;
 using Cotton.Server.Abstractions;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
 using Cotton.Server.Services;
 using Cotton.Topology.Abstractions;
 using Cotton.Validators;
@@ -30,7 +32,8 @@ namespace Cotton.Server.Handlers.Nodes
         ISyncChangeRecorder _syncChanges,
         ILayoutMutationGate _layoutGate,
         IEventNotificationService _notifications,
-        CommittedMutationEffects _effects)
+        CommittedMutationEffects _effects,
+        IMediator _mediator)
         : IRequestHandler<CreateNodeRequest, CreateNodeResult>
     {
         public async Task<CreateNodeResult> Handle(
@@ -46,13 +49,16 @@ namespace Cotton.Server.Handlers.Nodes
                 return Failure(CreateNodeStatus.InvalidName, errorMessage);
             }
 
+            NodeAccess parentAccess = await _mediator.Send(
+                new RequireNodeAccessQuery(request.UserId, request.ParentId, NodeAccessRight.Content),
+                ct);
             Layout layout = await _layouts.GetOrCreateLatestUserLayoutAsync(
-                request.UserId,
+                parentAccess.OwnerId,
                 ct);
             bool parentExists = await _dbContext.Nodes
                 .AsNoTracking()
                 .AnyAsync(x => x.Id == request.ParentId
-                    && x.OwnerId == request.UserId
+                    && x.OwnerId == parentAccess.OwnerId
                     && x.LayoutId == layout.Id
                     && x.Type == NodeType.Default,
                     ct);
@@ -71,9 +77,12 @@ namespace Cotton.Server.Handlers.Nodes
             await using (IDbContextTransaction tx = await _dbContext.Database
                 .BeginTransactionAsync(ct))
             {
+                parentAccess = await _mediator.Send(
+                    new RequireNodeAccessQuery(request.UserId, request.ParentId, NodeAccessRight.Content),
+                    ct);
                 Node? parentNode = await _dbContext.Nodes
                     .Where(x => x.Id == request.ParentId
-                        && x.OwnerId == request.UserId
+                        && x.OwnerId == parentAccess.OwnerId
                         && x.LayoutId == layout.Id
                         && x.Type == NodeType.Default)
                     .SingleOrDefaultAsync(ct);
@@ -86,7 +95,7 @@ namespace Cotton.Server.Handlers.Nodes
 
                 string? conflict = await FindNameConflictAsync(
                     parentNode,
-                    request,
+                    parentAccess.OwnerId,
                     nameKey,
                     ct);
                 if (conflict is not null)
@@ -96,7 +105,7 @@ namespace Cotton.Server.Handlers.Nodes
 
                 Node node = new()
                 {
-                    OwnerId = request.UserId,
+                    OwnerId = parentAccess.OwnerId,
                     Type = NodeType.Default,
                     LayoutId = layout.Id,
                     Metadata = NodeMetadataPatch.Apply(null,
@@ -115,7 +124,7 @@ namespace Cotton.Server.Handlers.Nodes
             }
 
             await _effects.RunAsync(nameof(IEventNotificationService.NotifyNodeCreatedAsync),
-                () => _notifications.NotifyNodeCreatedAsync(request.UserId, nodeDto, CancellationToken.None));
+                () => _notifications.NotifyNodeCreatedAsync(parentAccess.OwnerId, nodeDto, CancellationToken.None));
             return new CreateNodeResult(
                 CreateNodeStatus.Created,
                 nodeDto);
@@ -123,13 +132,13 @@ namespace Cotton.Server.Handlers.Nodes
 
         private async Task<string?> FindNameConflictAsync(
             Node parentNode,
-            CreateNodeRequest request,
+            Guid ownerId,
             string nameKey,
             CancellationToken ct)
         {
             bool nodeExists = await _dbContext.Nodes.AnyAsync(
                 x => x.ParentId == parentNode.Id
-                    && x.OwnerId == request.UserId
+                    && x.OwnerId == ownerId
                     && x.NameKey == nameKey
                     && x.LayoutId == parentNode.LayoutId
                     && x.Type == NodeType.Default,
@@ -141,7 +150,7 @@ namespace Cotton.Server.Handlers.Nodes
 
             bool fileExists = await _dbContext.NodeFiles.AnyAsync(
                 x => x.NodeId == parentNode.Id
-                    && x.OwnerId == request.UserId
+                    && x.OwnerId == ownerId
                     && x.NameKey == nameKey,
                 ct);
             return fileExists

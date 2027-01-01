@@ -37,28 +37,34 @@ namespace Cotton.Server.Handlers.Nodes
             NodeAccess sourceAccess = await _mediator.Send(
                 new ResolveNodeAccessQuery(request.UserId, request.NodeId), ct)
                 ?? throw new EntityNotFoundException<Node>("Source folder not found.");
+            NodeAccess destinationAccess = await _mediator.Send(
+                new RequireNodeAccessQuery(request.UserId, request.ParentId, NodeAccessRight.Content), ct);
             Node sourceSnapshot = await LoadSourceAsync(request, sourceAccess.OwnerId, ct);
-            Guid destinationLayoutId = sourceAccess.OwnerId == request.UserId
+            Guid destinationLayoutId = sourceAccess.OwnerId == destinationAccess.OwnerId
                 ? sourceSnapshot.LayoutId
-                : (await _layouts.GetOrCreateLatestUserLayoutAsync(request.UserId, ct)).Id;
+                : (await _layouts.GetOrCreateLatestUserLayoutAsync(destinationAccess.OwnerId, ct)).Id;
             Guid[] layoutIds = [sourceSnapshot.LayoutId, destinationLayoutId];
             Array.Sort(layoutIds);
             await using IAsyncDisposable firstLayoutGate = await _layoutGate.EnterAsync(layoutIds[0], ct);
             await using IAsyncDisposable secondLayoutGate = await _layoutGate.EnterAsync(layoutIds[1], ct);
             Node copy;
-            await using (IAsyncDisposable quotaGate = await _quota.EnterMutationAsync(request.UserId, ct))
+            await using (IAsyncDisposable quotaGate = await _quota.EnterMutationAsync(
+                destinationAccess.OwnerId,
+                ct))
             await using (IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(ct))
             {
                 sourceAccess = await _mediator.Send(
                     new ResolveNodeAccessQuery(request.UserId, request.NodeId), ct)
                     ?? throw new EntityNotFoundException<Node>("Source folder not found.");
+                destinationAccess = await _mediator.Send(
+                    new RequireNodeAccessQuery(request.UserId, request.ParentId, NodeAccessRight.Content), ct);
                 Node source = await LoadSourceAsync(request, sourceAccess.OwnerId, ct);
                 Node parent = await _mediator.Send(new PrepareCopyDestinationRequest(
-                    request.UserId, destinationLayoutId, request.ParentId, request.Name ?? source.Name), ct);
+                    destinationAccess.OwnerId, destinationLayoutId, request.ParentId, request.Name ?? source.Name), ct);
                 (copy, long addedBytes) = await _mediator.Send(new DuplicateFolderRequest(
                     source, parent, request.Name ?? source.Name, request.Metadata), ct);
                 await transaction.CommitAsync(ct);
-                _quota.RecordLogicalBytesAdded(request.UserId, addedBytes);
+                _quota.RecordLogicalBytesAdded(destinationAccess.OwnerId, addedBytes);
             }
             try
             {

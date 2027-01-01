@@ -7,11 +7,14 @@ using Cotton.Database.Models;
 using Cotton.Database.Models.Enums;
 using Cotton.Models.Enums;
 using Cotton.Server.Abstractions;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
 using Cotton.Server.Services;
 using EasyExtensions.Mediator;
 using EasyExtensions.Mediator.Contracts;
 using Mapster;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Cotton.Server.Handlers.Files
 {
@@ -24,7 +27,9 @@ namespace Cotton.Server.Handlers.Files
         CottonDbContext _dbContext,
         ISyncChangeRecorder _syncChanges,
         IEventNotificationService _notifications,
-        ILogger<UpdateFileMetadataRequestHandler> _logger)
+        ILogger<UpdateFileMetadataRequestHandler> _logger,
+        ILayoutMutationGate _layoutGate,
+        IMediator _mediator)
         : IRequestHandler<UpdateFileMetadataRequest, UpdateFileMetadataResult>
     {
         public async Task<UpdateFileMetadataResult> Handle(
@@ -39,11 +44,31 @@ namespace Cotton.Server.Handlers.Files
                     validationError);
             }
 
+            NodeAccess fileAccess = await _mediator.Send(
+                new RequireNodeFileAccessQuery(request.UserId, request.NodeFileId), ct);
+            Guid? layoutId = await _dbContext.NodeFiles
+                .AsNoTracking()
+                .Where(x => x.Id == request.NodeFileId
+                    && x.OwnerId == fileAccess.OwnerId
+                    && x.Node.Type == NodeType.Default)
+                .Select(x => (Guid?)x.Node.LayoutId)
+                .SingleOrDefaultAsync(ct);
+            if (layoutId is null)
+            {
+                return Failure(
+                    UpdateFileMetadataStatus.FileNotFound,
+                    "File not found.");
+            }
+
+            await using IAsyncDisposable gate = await _layoutGate.EnterAsync(layoutId.Value, ct);
+            await using IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(ct);
+            fileAccess = await _mediator.Send(
+                new RequireNodeFileAccessQuery(request.UserId, request.NodeFileId), ct);
             NodeFile? nodeFile = await _dbContext.NodeFiles
                 .Include(x => x.Node)
                 .Include(x => x.FileManifest)
                 .Where(x => x.Id == request.NodeFileId
-                    && x.OwnerId == request.UserId)
+                    && x.OwnerId == fileAccess.OwnerId)
                 .SingleOrDefaultAsync(ct);
             if (nodeFile is null || nodeFile.Node.Type != NodeType.Default)
             {
@@ -66,6 +91,7 @@ namespace Cotton.Server.Handlers.Files
                 nodeFile,
                 nodeFile.Node.LayoutId);
             await _dbContext.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
 
             NodeFileManifestDto file = nodeFile.Adapt<NodeFileManifestDto>();
             try

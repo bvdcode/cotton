@@ -114,7 +114,7 @@ namespace Cotton.Server.IntegrationTests
             using HttpResponseMessage sharedDestination = await _client.PostAsJsonAsync(
                 $"/api/v1/files/{source.File.Id}/copy", new { parentId = source.Folder.Id });
             Assert.That(quotaFailure.StatusCode, Is.EqualTo(HttpStatusCode.InsufficientStorage));
-            Assert.That(sharedDestination.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+            Assert.That(sharedDestination.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
             NodeContentDto recipientRootContents = (await _client.GetFromJsonAsync<NodeContentDto>(
                 $"/api/v1/layouts/nodes/{root.Id}/children"))!;
             Assert.That(recipientRootContents.Files, Is.Empty);
@@ -362,13 +362,6 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(unrelated.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         }
 
-        private async Task GrantAsync(Guid nodeId, string username)
-        {
-            using HttpResponseMessage response = await _client!.PutAsJsonAsync(
-                $"/api/v1/layouts/nodes/{nodeId}/shares", new { username });
-            response.EnsureSuccessStatusCode();
-        }
-
         private async Task RevokeAsync(Guid nodeId, string username)
         {
             Guid userId;
@@ -396,9 +389,6 @@ namespace Cotton.Server.IntegrationTests
             return await database.NodeFiles.Where(file => file.Id == fileId).Select(file => file.FileManifest.SizeBytes).SingleAsync();
         }
 
-        private async Task<NodeContentDto> ReadChildrenAsync(Guid nodeId)
-            => (await _client!.GetFromJsonAsync<NodeContentDto>($"/api/v1/layouts/nodes/{nodeId}/children"))!;
-
         private static async Task<List<Node>> ReadDescendantNodesAsync(CottonDbContext database, Guid rootId)
         {
             List<Node> result = [];
@@ -412,14 +402,6 @@ namespace Cotton.Server.IntegrationTests
                 pending.AddRange(children.Select(node => node.Id));
             }
             return result;
-        }
-
-        private static Task<HttpResponseMessage> RunWithoutExecutionContextAsync(Func<Task<HttpResponseMessage>> action)
-        {
-            using (ExecutionContext.SuppressFlow())
-            {
-                return Task.Run(action);
-            }
         }
 
         private static async Task<string> LoginViaClientAsync(HttpClient client, string username)

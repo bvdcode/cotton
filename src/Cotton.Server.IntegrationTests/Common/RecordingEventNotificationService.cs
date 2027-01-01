@@ -117,6 +117,12 @@ namespace Cotton.Server.IntegrationTests.Common
             CancellationToken ct = default)
             => Record(ref _nodeRestoredCount);
 
+        public Task NotifyFolderContentsChangedAsync(
+            Guid ownerId,
+            IReadOnlyCollection<Guid> folderIds,
+            CancellationToken ct = default)
+            => Task.CompletedTask;
+
         private static Task Record(ref int count)
         {
             Interlocked.Increment(ref count);

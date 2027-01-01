@@ -20,7 +20,8 @@ namespace Cotton.Server.Handlers.Sharing
     public record GrantNodeUserShareRequest(
         Guid OwnerUserId,
         Guid NodeId,
-        string Username) : IRequest<NodeUserShareDto>;
+        string Username,
+        NodeUserSharePermission Permission) : IRequest<NodeUserShareDto>;
 
     public class GrantNodeUserShareRequestHandler(
         CottonDbContext dbContext,
@@ -101,7 +102,7 @@ namespace Cotton.Server.Handlers.Sharing
                 {
                     NodeId = currentNode.Id,
                     UserId = recipient.Id,
-                    Permission = NodeUserSharePermission.Viewer,
+                    Permission = request.Permission,
                     Node = currentNode,
                     User = recipient,
                 };
@@ -110,6 +111,7 @@ namespace Cotton.Server.Handlers.Sharing
             else
             {
                 integrity.RequireValid(dbContext, share, "node-user-shares.grant-existing");
+                share.Permission = request.Permission;
             }
 
             await dbContext.SaveChangesAsync(ct);

@@ -7,6 +7,8 @@ using Cotton.Database.Models;
 using Cotton.Database.Models.Enums;
 using Cotton.Server.Abstractions;
 using Cotton.Server.Handlers.Moves;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
 using Cotton.Server.Services;
 using EasyExtensions.AspNetCore.Exceptions;
 using EasyExtensions.Mediator;
@@ -47,15 +49,31 @@ namespace Cotton.Server.Handlers.Nodes
             {
                 throw new BadRequestException<Node>("Cannot move a node into itself.");
             }
+            NodeAccess sourceAccess = await mediator.Send(
+                new RequireNodeAccessQuery(request.UserId, request.NodeId, NodeAccessRight.Item), ct);
+            NodeAccess destinationAccess = await mediator.Send(
+                new RequireNodeAccessQuery(request.UserId, request.ParentId, NodeAccessRight.Content), ct);
+            if (sourceAccess.OwnerId != destinationAccess.OwnerId)
+            {
+                throw new BadRequestException<Node>("Source and destination must belong to the same owner.");
+            }
             Guid layoutId = await db.Nodes.AsNoTracking()
-                .Where(node => node.Id == request.NodeId && node.OwnerId == request.UserId)
+                .Where(node => node.Id == request.NodeId && node.OwnerId == sourceAccess.OwnerId)
                 .Select(node => (Guid?)node.LayoutId).SingleOrDefaultAsync(ct)
                 ?? throw new EntityNotFoundException<Node>("Source folder not found.");
 
             await using IAsyncDisposable gate = await layoutGate.EnterAsync(layoutId, ct);
             await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(ct);
+            sourceAccess = await mediator.Send(
+                new RequireNodeAccessQuery(request.UserId, request.NodeId, NodeAccessRight.Item), ct);
+            destinationAccess = await mediator.Send(
+                new RequireNodeAccessQuery(request.UserId, request.ParentId, NodeAccessRight.Content), ct);
+            if (sourceAccess.OwnerId != destinationAccess.OwnerId)
+            {
+                throw new BadRequestException<Node>("Source and destination must belong to the same owner.");
+            }
             Node folder = await db.Nodes.SingleOrDefaultAsync(node => node.Id == request.NodeId
-                && node.OwnerId == request.UserId, ct)
+                && node.OwnerId == sourceAccess.OwnerId, ct)
                 ?? throw new EntityNotFoundException<Node>("Source folder not found.");
             if (folder.Type != NodeType.Default)
             {
@@ -70,7 +88,7 @@ namespace Cotton.Server.Handlers.Nodes
                 return folder.Adapt<NodeDto>();
             }
             Node parent = await db.Nodes.SingleOrDefaultAsync(node => node.Id == request.ParentId
-                && node.OwnerId == request.UserId, ct)
+                && node.OwnerId == destinationAccess.OwnerId, ct)
                 ?? throw new EntityNotFoundException<Node>("Destination folder not found.");
             Guid oldParentId = folder.ParentId.Value;
             await mediator.Send(new RelocateFolderRequest(folder, parent, request.Name, request.Metadata), ct);

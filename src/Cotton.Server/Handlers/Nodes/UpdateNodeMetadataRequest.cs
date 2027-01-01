@@ -6,6 +6,8 @@ using Cotton.Database.Models;
 using Cotton.Database.Models.Enums;
 using Cotton.Nodes;
 using Cotton.Server.Abstractions;
+using Cotton.Server.Handlers.Sharing;
+using Cotton.Server.Models;
 using Cotton.Server.Services;
 using Cotton.Topology;
 using EasyExtensions.Mediator;
@@ -26,7 +28,8 @@ namespace Cotton.Server.Handlers.Nodes
         CottonDbContext _dbContext,
         ILayoutMutationGate _layoutGate,
         IEventNotificationService _notifications,
-        ILogger<UpdateNodeMetadataRequestHandler> _logger)
+        ILogger<UpdateNodeMetadataRequestHandler> _logger,
+        IMediator _mediator)
         : IRequestHandler<UpdateNodeMetadataRequest, UpdateNodeMetadataResult>
     {
         private const int BatchSize = 256;
@@ -41,23 +44,25 @@ namespace Cotton.Server.Handlers.Nodes
                 return Failure(UpdateNodeMetadataStatus.InvalidPatch, validationError);
             }
 
+            NodeAccess nodeAccess = await _mediator.Send(
+                new RequireNodeAccessQuery(request.UserId, request.NodeId, NodeAccessRight.Item), ct);
             Node? node = await _dbContext.Nodes.AsNoTracking()
                 .Where(x => x.Id == request.NodeId
-                    && x.OwnerId == request.UserId
+                    && x.OwnerId == nodeAccess.OwnerId
                     && x.Type == NodeType.Default)
                 .SingleOrDefaultAsync(ct);
             if (node is null)
             {
-                return Failure(
-                    UpdateNodeMetadataStatus.NodeNotFound,
-                    "Node not found.");
+                return Failure(UpdateNodeMetadataStatus.NodeNotFound, "Node not found.");
             }
 
             List<NodeDto> updatedNodes;
             await using (IAsyncDisposable gate = await _layoutGate.EnterAsync(node.LayoutId, ct))
             await using (IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(ct))
             {
-                updatedNodes = await ApplyPatchAsync(node, request, ct);
+                nodeAccess = await _mediator.Send(
+                    new RequireNodeAccessQuery(request.UserId, request.NodeId, NodeAccessRight.Item), ct);
+                updatedNodes = await ApplyPatchAsync(node, request, nodeAccess.OwnerId, ct);
                 if (updatedNodes.Count == 0)
                 {
                     return Failure(UpdateNodeMetadataStatus.NodeNotFound, "Node not found.");
@@ -69,7 +74,7 @@ namespace Cotton.Server.Handlers.Nodes
             {
                 try
                 {
-                    await _notifications.NotifyNodeMetadataUpdatedAsync(request.UserId, updatedNode, ct);
+                    await _notifications.NotifyNodeMetadataUpdatedAsync(nodeAccess.OwnerId, updatedNode, ct);
                 }
                 catch (Exception ex)
                 {
@@ -84,10 +89,13 @@ namespace Cotton.Server.Handlers.Nodes
         }
 
         private async Task<List<NodeDto>> ApplyPatchAsync(
-            Node root, UpdateNodeMetadataRequest request, CancellationToken ct)
+            Node root,
+            UpdateNodeMetadataRequest request,
+            Guid ownerId,
+            CancellationToken ct)
         {
             NodeDirectory directory = new(_dbContext, root);
-            IQueryable<Node> scope = _dbContext.Nodes.Where(node => node.OwnerId == request.UserId
+            IQueryable<Node> scope = _dbContext.Nodes.Where(node => node.OwnerId == ownerId
                 && node.LayoutId == root.LayoutId && node.Type == NodeType.Default);
             Queue<Guid> pending = new([root.Id]);
             HashSet<Guid> visited = [root.Id];

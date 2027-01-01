@@ -9,6 +9,7 @@ using Cotton.Models.Enums;
 using Cotton.Server.Abstractions;
 using Cotton.Server.Jobs;
 using Cotton.Server.Models;
+using Cotton.Server.Handlers.Sharing;
 using Cotton.Server.Notifications;
 using Cotton.Server.Services;
 using Cotton.Server.Extensions;
@@ -60,13 +61,11 @@ namespace Cotton.Server.Handlers.Files
                 return Failure(UpdateFileContentStatus.InvalidName, errorMessage);
             }
 
-            Guid? layoutId = await GetOwnedFileLayoutIdAsync(request, ct);
-            if (layoutId is null)
-            {
-                return Failure(
-                    UpdateFileContentStatus.FileNotFound,
-                    "Node file not found.");
-            }
+            NodeAccess fileAccess = await _mediator.Send(
+                new RequireNodeFileAccessQuery(request.UserId, request.NodeFileId), ct);
+
+            Guid layoutId = await GetOwnedFileLayoutIdAsync(fileAccess.OwnerId, request.NodeFileId, ct)
+                ?? throw new EntityNotFoundException<NodeFile>("Node file not found.");
 
             byte[] proposedHash = Hasher.FromHexStringHash(request.Hash);
             FileManifest newFile = await ResolveUpdateManifestAsync(
@@ -78,15 +77,20 @@ namespace Cotton.Server.Handlers.Files
             long addedBytes;
             FileVersionCaptureResult capture;
             await using (IAsyncDisposable layoutGate = await _layoutGate.EnterAsync(
-                layoutId.Value,
+                layoutId,
                 ct))
             await using (IAsyncDisposable quotaGate = await _quota.EnterMutationAsync(
-                request.UserId,
+                fileAccess.OwnerId,
                 ct))
             await using (IDbContextTransaction tx = await _dbContext.Database
                 .BeginTransactionAsync(ct))
             {
-                NodeFile? loadedNodeFile = await LoadEditableNodeFileAsync(request, ct);
+                fileAccess = await _mediator.Send(
+                    new RequireNodeFileAccessQuery(request.UserId, request.NodeFileId), ct);
+                NodeFile? loadedNodeFile = await LoadEditableNodeFileAsync(
+                    request,
+                    fileAccess.OwnerId,
+                    ct);
                 if (loadedNodeFile is null)
                 {
                     return Failure(
@@ -106,6 +110,7 @@ namespace Cotton.Server.Handlers.Files
                 string? conflictMessage = await FindNameConflictAsync(
                     nodeFile,
                     request,
+                    fileAccess.OwnerId,
                     nameKey,
                     ct);
                 if (conflictMessage is not null)
@@ -116,7 +121,7 @@ namespace Cotton.Server.Handlers.Files
                 }
 
                 addedBytes = await _quota.EnsureCanChangeFileManifestAsync(
-                    request.UserId,
+                    fileAccess.OwnerId,
                     nodeFile.Id,
                     newFile.Id,
                     ct);
@@ -126,22 +131,22 @@ namespace Cotton.Server.Handlers.Files
                     proposedHash,
                     normalizedName,
                     request.Metadata,
-                    request.UserId,
+                    fileAccess.OwnerId,
                     ct);
 
                 _syncChanges.StageFileChange(
                     SyncChangeKind.FileContentUpdated,
                     nodeFile,
-                    layoutId.Value);
+                    layoutId);
                 await _dbContext.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
             }
 
-            _quota.RecordLogicalBytesAdded(request.UserId, addedBytes);
+            _quota.RecordLogicalBytesAdded(fileAccess.OwnerId, addedBytes);
             if (capture.RemovedBytes > 0)
             {
                 _quota.RecordLogicalBytesRemoved(
-                    request.UserId,
+                    fileAccess.OwnerId,
                     capture.RemovedBytes);
             }
 
@@ -154,20 +159,21 @@ namespace Cotton.Server.Handlers.Files
                 () => _notifications.NotifyFileUpdatedAsync(file, CancellationToken.None));
 
             await _effects.RunAsync(nameof(FileUploadedNotification), () => _mediator.Publish(
-                new FileUploadedNotification(request.UserId, file.NodeId, file.Id), CancellationToken.None));
+                new FileUploadedNotification(fileAccess.OwnerId, file.NodeId, file.Id), CancellationToken.None));
             return new UpdateFileContentResult(
                 UpdateFileContentStatus.Updated,
                 file);
         }
 
         private async Task<Guid?> GetOwnedFileLayoutIdAsync(
-            UpdateFileContentRequest request,
+            Guid ownerId,
+            Guid nodeFileId,
             CancellationToken ct)
         {
             return await _dbContext.NodeFiles
                 .AsNoTracking()
-                .Where(x => x.Id == request.NodeFileId
-                    && x.OwnerId == request.UserId)
+                .Where(x => x.Id == nodeFileId
+                    && x.OwnerId == ownerId)
                 .Select(x => (Guid?)x.Node.LayoutId)
                 .SingleOrDefaultAsync(ct);
         }
@@ -194,13 +200,14 @@ namespace Cotton.Server.Handlers.Files
 
         private async Task<NodeFile?> LoadEditableNodeFileAsync(
             UpdateFileContentRequest request,
+            Guid ownerId,
             CancellationToken ct)
         {
             return await _dbContext.NodeFiles
                 .Include(x => x.Node)
                 .Include(x => x.FileManifest)
                 .Where(x => x.Id == request.NodeFileId
-                    && x.OwnerId == request.UserId
+                    && x.OwnerId == ownerId
                     && x.Node.Type == NodeType.Default)
                 .SingleOrDefaultAsync(ct);
         }
@@ -208,6 +215,7 @@ namespace Cotton.Server.Handlers.Files
         private async Task<string?> FindNameConflictAsync(
             NodeFile nodeFile,
             UpdateFileContentRequest request,
+            Guid ownerId,
             string nameKey,
             CancellationToken ct)
         {
@@ -218,7 +226,7 @@ namespace Cotton.Server.Handlers.Files
 
             bool fileExists = await _dbContext.NodeFiles.AnyAsync(
                 x => x.NodeId == nodeFile.NodeId
-                    && x.OwnerId == request.UserId
+                    && x.OwnerId == ownerId
                     && x.NameKey == nameKey
                     && x.Id != request.NodeFileId,
                 ct);
@@ -229,7 +237,7 @@ namespace Cotton.Server.Handlers.Files
 
             bool nodeExists = await _dbContext.Nodes.AnyAsync(
                 x => x.ParentId == nodeFile.NodeId
-                    && x.OwnerId == request.UserId
+                    && x.OwnerId == ownerId
                     && x.Type == nodeFile.Node.Type
                     && x.NameKey == nameKey,
                 ct);
