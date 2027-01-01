@@ -35,6 +35,7 @@ it("keeps a revoked link in history when the browser clock lags behind the serve
     hideFolderContent: false,
     deleteAfterUse: false,
     name: "Revoked link",
+    sharedName: "Revoked link",
     token: "revoked",
     createdAt: expiredAt,
     updatedAt: expiredAt,

@@ -3,15 +3,15 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isAxiosError } from "@shared/api/httpClient";
 import { queryKeys } from "@shared/api/queries/queryKeys";
-import {
-  selectShareLinkExpireAfterMinutes,
-  useUserPreferencesStore,
-} from "@shared/store/userPreferencesStore";
 import type { ShareLinkTarget } from "@shared/types/share";
 import {
   createShareLink,
-  type ShareLinkSettings,
+  getDefaultShareLinkSettings,
 } from "@shared/utils/createShareLink";
+import {
+  obtainShareLink,
+  type ObtainedShareLink,
+} from "@shared/utils/obtainShareLink";
 import {
   canOpenSystemShare,
   copyShareLink,
@@ -27,18 +27,10 @@ import {
 } from "@shared/utils/shareLinkOptions";
 import { useCopyFeedback } from "./useCopyFeedback";
 
-const getInitialSettings = (): ShareLinkSettings => ({
-  minutes: selectShareLinkExpireAfterMinutes(
-    useUserPreferencesStore.getState(),
-  ),
-  name: "",
-  allowUpload: false,
-  hideFolderContent: false,
-});
-
 export const useShareLinkForm = (target: ShareLinkTarget) => {
   const { t } = useTranslation(["files", "common"]);
-  const [applied, setApplied] = useState(getInitialSettings);
+  const [initial] = useState(getDefaultShareLinkSettings);
+  const [applied, setApplied] = useState(initial);
   const [replacedToken, setReplacedToken] = useState<string>();
   const [initialDuration] = useState(() =>
     getShareLinkDuration(applied.minutes),
@@ -54,7 +46,13 @@ export const useShareLinkForm = (target: ShareLinkTarget) => {
   const [copied, markCopied] = useCopyFeedback();
   const request = useQuery({
     queryKey: queryKeys.shareLink(target, applied, replacedToken),
-    queryFn: () => createShareLink(target, applied, replacedToken),
+    queryFn: async (): Promise<ObtainedShareLink> =>
+      applied === initial
+        ? obtainShareLink(target, applied)
+        : {
+            url: await createShareLink(target, applied, replacedToken),
+            existing: false,
+          },
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
@@ -70,7 +68,7 @@ export const useShareLinkForm = (target: ShareLinkTarget) => {
     allowUpload !== applied.allowUpload ||
     hideFolderContent !== applied.hideFolderContent;
   const pending = request.isFetching;
-  const link = changed ? "" : (request.data ?? "");
+  const link = changed ? "" : (request.data?.url ?? "");
 
   const createLink = () => {
     if (minutes === undefined || !validName || pending) {
@@ -78,9 +76,10 @@ export const useShareLinkForm = (target: ShareLinkTarget) => {
     }
     setCopyFailed(false);
     if (changed) {
-      if (request.data) {
+      if (request.data && !request.data.existing) {
         setReplacedToken(
-          shareLinks.tryExtractTokenFromDownloadUrl(request.data) ?? undefined,
+          shareLinks.tryExtractTokenFromDownloadUrl(request.data.url) ??
+            undefined,
         );
       }
       setApplied({

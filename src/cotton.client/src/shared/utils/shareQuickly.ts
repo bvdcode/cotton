@@ -1,11 +1,8 @@
 import type { TFunction } from "i18next";
 import { toast } from "@shared/ui/notifications";
-import {
-  selectShareLinkExpireAfterMinutes,
-  useUserPreferencesStore,
-} from "../store/userPreferencesStore";
 import type { ShareLinkTarget } from "../types/share";
-import { createShareLink } from "./createShareLink";
+import { getDefaultShareLinkSettings } from "./createShareLink";
+import { obtainShareLink } from "./obtainShareLink";
 import { copyShareLink, openSystemShare } from "./shareLinkAction";
 import { showShareLinkExpirationNotice } from "./shareLinkExpirationNotice";
 
@@ -33,18 +30,11 @@ export const shareQuickly = async (
   target: ShareLinkTarget,
   t: TFunction,
 ): Promise<void> => {
-  const minutes = selectShareLinkExpireAfterMinutes(
-    useUserPreferencesStore.getState(),
-  );
+  const settings = getDefaultShareLinkSettings();
   const toastId = `share-${target.kind}-${target.id}`;
   let url: string;
   try {
-    url = await createShareLink(target, {
-      minutes,
-      name: "",
-      allowUpload: false,
-      hideFolderContent: false,
-    });
+    ({ url } = await obtainShareLink(target, settings));
   } catch {
     toast.error(t("files:share.errors.link"), { toastId });
     return;
@@ -63,7 +53,7 @@ export const shareQuickly = async (
     url,
   });
   if (copied || outcome === "shared") {
-    showShareLinkExpirationNotice(minutes, t);
+    showShareLinkExpirationNotice(settings.minutes, t);
   } else if (outcome === "unavailable") {
     toast.error(t("files:share.errors.copy"), { toastId });
   }

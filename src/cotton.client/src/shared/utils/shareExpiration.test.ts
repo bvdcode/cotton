@@ -15,6 +15,11 @@ import { toast } from "../ui/notifications";
 import { shareQuickly } from "./shareQuickly";
 import { copyShareLink, openSystemShare } from "./shareLinkAction";
 
+vi.mock("@shared/api/sharedLinksApi", () => ({
+  sharedLinksApi: {
+    list: async () => ({ links: [], serverTime: 0, receivedAt: 0 }),
+  },
+}));
 vi.mock("./shareLinkAction", () => ({
   copyShareLink: vi.fn(),
   openSystemShare: vi.fn(),

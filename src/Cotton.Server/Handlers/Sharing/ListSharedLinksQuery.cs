@@ -54,6 +54,7 @@ namespace Cotton.Server.Handlers.Sharing
                 DeleteAfterUse = link.DeleteAfterUse,
                 Token = link.Token,
                 Name = link.NodeFile.Name,
+                SharedName = link.FileName,
                 ExpiresAt = link.ExpiresAt,
                 ContentType = link.NodeFile.ContentType,
                 Metadata = link.NodeFile.Metadata,
@@ -75,6 +76,7 @@ namespace Cotton.Server.Handlers.Sharing
                 HideFolderContent = link.HideFolderContent,
                 Token = link.Token,
                 Name = link.Node.Name,
+                SharedName = link.Name,
                 ExpiresAt = link.ExpiresAt,
                 Metadata = link.Node.Metadata,
             };

@@ -6,6 +6,7 @@ const sharedLinkFields = baseDtoSchema.extend({
   targetId: z.string().min(1),
   token: z.string().min(1),
   name: z.string(),
+  sharedName: z.string(),
   expiresAt: z.iso.datetime({ offset: true }).nullable(),
   allowUpload: z.boolean(),
   hideFolderContent: z.boolean(),

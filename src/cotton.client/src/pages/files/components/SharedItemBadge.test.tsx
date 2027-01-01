@@ -30,6 +30,7 @@ const link: SharedLink = {
   targetId: "folder-1",
   token: "holiday",
   name: "Holiday",
+  sharedName: "Holiday",
   createdAt: timestamp,
   updatedAt: timestamp,
   expiresAt: null,

@@ -2,6 +2,10 @@ import { filesApi } from "../api/filesApi";
 import { layoutsApi } from "../api/layoutsApi";
 import { queryClient } from "../api/queries/queryClient";
 import { invalidateSharedLinksQueries } from "../api/queries/sharedLinks";
+import {
+  selectShareLinkExpireAfterMinutes,
+  useUserPreferencesStore,
+} from "../store/userPreferencesStore";
 import type { ShareLinkTarget } from "../types/share";
 import { shareLinks } from "./shareLinks";
 
@@ -11,6 +15,15 @@ export interface ShareLinkSettings {
   allowUpload: boolean;
   hideFolderContent: boolean;
 }
+
+export const getDefaultShareLinkSettings = (): ShareLinkSettings => ({
+  minutes: selectShareLinkExpireAfterMinutes(
+    useUserPreferencesStore.getState(),
+  ),
+  name: "",
+  allowUpload: false,
+  hideFolderContent: false,
+});
 
 const requestShareLink = (
   target: ShareLinkTarget,

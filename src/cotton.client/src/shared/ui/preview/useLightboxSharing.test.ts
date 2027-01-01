@@ -11,6 +11,11 @@ import { useLightboxSharing } from "./useLightboxSharing";
 vi.mock("@shared/api/filesApi", () => ({
   filesApi: { getShareLink: vi.fn() },
 }));
+vi.mock("@shared/api/sharedLinksApi", () => ({
+  sharedLinksApi: {
+    list: async () => ({ links: [], serverTime: 0, receivedAt: 0 }),
+  },
+}));
 vi.mock("@shared/ui/notifications", () => ({
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
 }));

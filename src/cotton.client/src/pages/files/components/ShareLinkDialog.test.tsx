@@ -26,6 +26,11 @@ vi.mock("@shared/api/filesApi", () => ({
 vi.mock("@shared/api/layoutsApi", () => ({
   layoutsApi: { getNodeShareLink: vi.fn() },
 }));
+vi.mock("@shared/api/sharedLinksApi", () => ({
+  sharedLinksApi: {
+    list: async () => ({ links: [], serverTime: 0, receivedAt: 0 }),
+  },
+}));
 vi.mock("@shared/api/queries/nodeSharing", () => ({
   useNodeSharesQuery: () => ({
     isPending: false,

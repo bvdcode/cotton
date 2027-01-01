@@ -376,6 +376,10 @@ namespace Cotton.Server.IntegrationTests
             await _client!.GetStringAsync($"/api/v1/layouts/nodes/{folder.Id}/share-link?allowUpload=true&hideFolderContent=true");
             await _client.GetStringAsync($"/api/v1/files/{file.Id}/download-link?deleteAfterUse=true");
 
+            using HttpResponseMessage rename = await _client.PatchAsJsonAsync(
+                $"/api/v1/files/{file.Id}/rename", new { name = "renamed.txt" });
+            rename.EnsureSuccessStatusCode();
+
             using JsonDocument response = JsonDocument.Parse(await _client.GetStringAsync("/api/v1/share-links"));
             Dictionary<Guid, JsonElement> links = response.RootElement.GetProperty("links").EnumerateArray()
                 .ToDictionary(link => link.GetProperty("targetId").GetGuid());
@@ -386,6 +390,9 @@ namespace Cotton.Server.IntegrationTests
                 Assert.That(links[folder.Id].GetProperty("deleteAfterUse").GetBoolean(), Is.False);
                 Assert.That(links[file.Id].GetProperty("deleteAfterUse").GetBoolean(), Is.True);
                 Assert.That(links[file.Id].GetProperty("allowUpload").GetBoolean(), Is.False);
+                Assert.That(links[file.Id].GetProperty("name").GetString(), Is.EqualTo("renamed.txt"));
+                Assert.That(links[file.Id].GetProperty("sharedName").GetString(), Is.EqualTo("described.txt"));
+                Assert.That(links[folder.Id].GetProperty("sharedName").GetString(), Is.EqualTo(folder.Name));
             });
         }
 
