@@ -25,23 +25,12 @@ namespace Cotton.Server.IntegrationTests
             await using AsyncServiceScope scope = _factory!.Services.CreateAsyncScope();
             CottonDbContext source = scope.ServiceProvider.GetRequiredService<CottonDbContext>();
             Guid ownerId = await source.Nodes.Where(node => node.Id == root.Id).Select(node => node.OwnerId).SingleAsync();
-            NpgsqlConnectionStringBuilder connection = new()
-            {
-                Host = TestPostgresHost,
-                Port = TestPostgresPort,
-                Database = CurrentDatabaseName,
-                Username = TestPostgresUsername,
-                Password = TestPostgresPassword,
-                Pooling = false,
-            };
-            string connectionString = connection.ConnectionString;
             IMediator mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
             async Task<(Guid? OwnerId, int Commands)> CountAsync(Guid[] fileIds)
             {
                 List<string> commands = [];
-                DbContextOptionsBuilder<CottonDbContext> options = new();
-                options.UseNpgsql(connectionString).LogTo(commands.Add, [RelationalEventId.CommandExecuted]);
-                await using CottonDbContext counted = new(options.Options);
+                await using CottonDbContext counted = CreateIsolatedDbContext(
+                    options => options.LogTo(commands.Add, [RelationalEventId.CommandExecuted]));
                 ResolveArchiveResourceOwnerQueryHandler handler = new(counted, mediator);
                 Guid? resolved = await handler.Handle(
                     new ResolveArchiveResourceOwnerQuery(ownerId, fileIds, [root.Id]),

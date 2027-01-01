@@ -76,7 +76,7 @@ namespace Cotton.Server.IntegrationTests
             HttpResponseMessage delete = await _client!.DeleteAsync($"/api/v1/files/{file.Id}");
             Assert.That(delete.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
 
-            await using (CottonDbContext db = NewReadOnlyDbContext())
+            await using (CottonDbContext db = CreateIsolatedDbContext())
             {
                 var trashed = await db.NodeFiles
                     .AsNoTracking()
@@ -93,7 +93,7 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(outcome.OriginalParentPath, Is.EqualTo("docs"));
             Assert.That(outcome.RestoredFile?.Id, Is.EqualTo(file.Id));
 
-            await using (CottonDbContext db = NewReadOnlyDbContext())
+            await using (CottonDbContext db = CreateIsolatedDbContext())
             {
                 var restored = await db.NodeFiles
                     .AsNoTracking()
@@ -130,7 +130,7 @@ namespace Cotton.Server.IntegrationTests
 
             NodeDto? newDocs = await ResolveDefaultNodeAsync("docs");
             Assert.That(newDocs, Is.Not.Null);
-            await using CottonDbContext db = NewReadOnlyDbContext();
+            await using CottonDbContext db = CreateIsolatedDbContext();
             var restoredFile = await db.NodeFiles
                 .AsNoTracking()
                 .Where(x => x.Id == file.Id)
@@ -157,7 +157,7 @@ namespace Cotton.Server.IntegrationTests
             RestoreOutcomeDto restored = await RestoreFileAsync(original.Id, overwrite: true);
             Assert.That(restored.Status, Is.EqualTo(RestoreStatus.Restored));
 
-            await using CottonDbContext db = NewReadOnlyDbContext();
+            await using CottonDbContext db = CreateIsolatedDbContext();
             var restoredFile = await db.NodeFiles
                 .AsNoTracking()
                 .Where(x => x.Id == original.Id)
@@ -185,7 +185,7 @@ namespace Cotton.Server.IntegrationTests
 
             (await _client!.DeleteAsync($"/api/v1/layouts/nodes/{folder.Id}")).EnsureSuccessStatusCode();
 
-            await using (CottonDbContext db = NewReadOnlyDbContext())
+            await using (CottonDbContext db = CreateIsolatedDbContext())
             {
                 var trashedFolder = await db.Nodes
                     .AsNoTracking()
@@ -207,7 +207,7 @@ namespace Cotton.Server.IntegrationTests
             Assert.That(restored.Status, Is.EqualTo(RestoreStatus.Restored));
             Assert.That(restored.RestoredNode?.Id, Is.EqualTo(folder.Id));
 
-            await using (CottonDbContext db = NewReadOnlyDbContext())
+            await using (CottonDbContext db = CreateIsolatedDbContext())
             {
                 var restoredFolder = await db.Nodes
                     .AsNoTracking()
@@ -354,7 +354,7 @@ namespace Cotton.Server.IntegrationTests
 
         private async Task AssertNoMixedNodeTypesAsync()
         {
-            await using CottonDbContext db = NewReadOnlyDbContext();
+            await using CottonDbContext db = CreateIsolatedDbContext();
             var mismatches = await db.Nodes
                 .AsNoTracking()
                 .Where(child => child.ParentId != null)
@@ -407,17 +407,6 @@ namespace Cotton.Server.IntegrationTests
                     tableName,
                     "Unsupported metadata table."),
             };
-        }
-
-        private CottonDbContext NewReadOnlyDbContext()
-        {
-            DbContextOptionsBuilder<CottonDbContext> optionsBuilder = new DbContextOptionsBuilder<CottonDbContext>();
-            NpgsqlConnectionStringBuilder csb = new(DbContext.Database.GetConnectionString())
-            {
-                Pooling = false,
-            };
-            optionsBuilder.UseNpgsql(csb.ConnectionString);
-            return new CottonDbContext(optionsBuilder.Options);
         }
     }
 }

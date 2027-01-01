@@ -749,19 +749,9 @@ namespace Cotton.Server.IntegrationTests
             Guid actorId,
             IReadOnlyCollection<Guid> nodeIds)
         {
-            NpgsqlConnectionStringBuilder connection = new()
-            {
-                Host = TestPostgresHost,
-                Port = TestPostgresPort,
-                Database = CurrentDatabaseName,
-                Username = TestPostgresUsername,
-                Password = TestPostgresPassword,
-                Pooling = false,
-            };
             List<string> commands = [];
-            DbContextOptionsBuilder<CottonDbContext> options = new();
-            options.UseNpgsql(connection.ConnectionString).LogTo(commands.Add, [RelationalEventId.CommandExecuted]);
-            await using CottonDbContext counted = new(options.Options);
+            await using CottonDbContext counted = CreateIsolatedDbContext(
+                options => options.LogTo(commands.Add, [RelationalEventId.CommandExecuted]));
             IDatabaseIntegrityVerifier verifier = _factory!.Services
                 .GetRequiredService<IDatabaseIntegrityVerifier>();
             ResolveNodesAccessQueryHandler handler = new(counted, verifier);

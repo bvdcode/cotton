@@ -151,32 +151,9 @@ namespace Cotton.Server.IntegrationTests
                 "Notification failure must not turn a committed move into a failed response.");
 
             // Verify the move actually happened in DB.
-            await using CottonDbContext db = NewReadOnlyDbContext();
+            await using CottonDbContext db = CreateIsolatedDbContext();
             NodeFile moved = await db.NodeFiles.AsNoTracking().SingleAsync(x => x.Id == file.Id);
             Assert.That(moved.NodeId, Is.EqualTo(dst.Id));
-        }
-
-        // ---------------------------------------------------------------------
-        // Helpers
-        // ---------------------------------------------------------------------
-
-        private CottonDbContext NewReadOnlyDbContext()
-        {
-            DbContextOptionsBuilder<CottonDbContext> optionsBuilder = new DbContextOptionsBuilder<CottonDbContext>();
-            NpgsqlConnectionStringBuilder csb = new NpgsqlConnectionStringBuilder
-            {
-                Host = TestPostgresHost,
-                Port = TestPostgresPort,
-                Database = CurrentDatabaseName,
-                Username = TestPostgresUsername,
-                Password = TestPostgresPassword,
-                // Disable pooling so each test sees a fresh connection — between tests we
-                // recreate the schema (EnsureDeleted + Create + migrations) and Postgres
-                // type OIDs may change, which trips cached type lookups otherwise.
-                Pooling = false,
-            };
-            optionsBuilder.UseNpgsql(csb.ConnectionString);
-            return new CottonDbContext(optionsBuilder.Options);
         }
     }
 }

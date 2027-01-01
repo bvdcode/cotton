@@ -9,6 +9,7 @@ namespace Cotton.Server.IntegrationTests.Abstractions
 {
     public abstract class IntegrationTestBase : IDisposable
     {
+        private readonly List<NpgsqlDataSource> _isolatedDataSources = [];
         private NpgsqlDataSource? _testDataSource;
 
         public const string DatabaseName = "cotton_dev_tests";
@@ -61,6 +62,17 @@ namespace Cotton.Server.IntegrationTests.Abstractions
             DbContext = new(options.Options);
         }
 
+        protected CottonDbContext CreateIsolatedDbContext(
+            Action<DbContextOptionsBuilder<CottonDbContext>>? configure = null)
+        {
+            NpgsqlDataSource dataSource = NpgsqlDataSource.Create(DbContext.Database.GetConnectionString()!);
+            _isolatedDataSources.Add(dataSource);
+            DbContextOptionsBuilder<CottonDbContext> options = new();
+            options.UseNpgsql(dataSource);
+            configure?.Invoke(options);
+            return new(options.Options);
+        }
+
         protected static string TestPostgresHost => GetTestSetting("COTTON_TEST_PG_HOST", "localhost");
 
         protected static int TestPostgresPort
@@ -82,6 +94,7 @@ namespace Cotton.Server.IntegrationTests.Abstractions
         {
             DbContext?.Dispose();
             _testDataSource?.Dispose();
+            _isolatedDataSources.ForEach(dataSource => dataSource.Dispose());
             GC.SuppressFinalize(this);
         }
     }
