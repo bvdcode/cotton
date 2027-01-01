@@ -4,6 +4,7 @@ import {
   Delete,
   Download,
   Edit,
+  FolderOffOutlined,
   InfoOutlined,
   LockOpenOutlined,
   LockOutlined,
@@ -23,11 +24,12 @@ import {
 import { RenamableItemCard } from "./RenamableItemCard";
 import { useCachedFolderSize } from "@shared/api/queries/folderInfo";
 import { formatBytes } from "@shared/utils/formatBytes";
-import { getFolderIcon } from "@shared/utils/icons";
+import { getFolderIcon, getMountedFolderIcon } from "@shared/utils/icons";
 
 interface FolderCardProps {
   folder: NodeDto;
   cornerAdornment?: React.ReactNode;
+  mountedFrom?: string;
   isRenaming: boolean;
   renamingName: string;
   onRenamingNameChange: (name: string) => void;
@@ -36,6 +38,7 @@ interface FolderCardProps {
   onStartRename?: () => void;
   onRestore?: () => void;
   onDelete?: () => void;
+  onUnmount?: () => void;
   onDownload?: () => void;
   onShare?: ShareHandler;
   onCut?: () => void;
@@ -60,6 +63,7 @@ type FolderActionOptions = Pick<
   | "onCut"
   | "onCopy"
   | "onDelete"
+  | "onUnmount"
   | "onDownload"
   | "onRestore"
   | "onShare"
@@ -110,6 +114,7 @@ const buildFolderActions = (options: FolderActionOptions): FolderAction[] => {
   addEncryptionPolicyAction(actions, options);
   addRestoreAction(actions, options);
   addDeleteAction(actions, options);
+  addUnmountAction(actions, options);
   return actions;
 };
 
@@ -237,9 +242,23 @@ const addDeleteAction = (
   }
 };
 
+const addUnmountAction = (
+  actions: FolderAction[],
+  options: FolderActionOptions,
+) => {
+  if (options.onUnmount) {
+    actions.push({
+      icon: <FolderOffOutlined />,
+      onClick: options.onUnmount,
+      tooltip: options.t("sharedLinks:sharedWithMe.unmount"),
+    });
+  }
+};
+
 export const FolderCard = ({
   folder,
   cornerAdornment,
+  mountedFrom,
   isRenaming,
   renamingName,
   onRenamingNameChange,
@@ -248,6 +267,7 @@ export const FolderCard = ({
   onStartRename,
   onRestore,
   onDelete,
+  onUnmount,
   onDownload,
   onShare,
   onCut,
@@ -261,7 +281,7 @@ export const FolderCard = ({
   variant = "default",
   readOnly = false,
 }: FolderCardProps) => {
-  const { t, i18n } = useTranslation(["files", "common"]);
+  const { t, i18n } = useTranslation(["files", "common", "sharedLinks"]);
   const size = useCachedFolderSize(folder.id);
   const explicitEncryptionPolicyEnabled =
     encryptionPolicy?.explicitEnabled ??
@@ -277,6 +297,7 @@ export const FolderCard = ({
         onCut,
         onCopy,
         onDelete,
+        onUnmount,
         onDownload,
         onRestore,
         onShare,
@@ -295,6 +316,7 @@ export const FolderCard = ({
       onCut,
       onCopy,
       onDelete,
+      onUnmount,
       onDownload,
       onRestore,
       onShare,
@@ -308,10 +330,17 @@ export const FolderCard = ({
     ],
   );
 
+  const icon =
+    mountedFrom === undefined
+      ? getFolderIcon()
+      : getMountedFolderIcon(
+          t("sharedLinks:sharedWithMe.ownerLine", { owner: mountedFrom }),
+        );
+
   return (
     <RenamableItemCard
-      icon={getFolderIcon()}
-      renamingIcon={getFolderIcon()}
+      icon={icon}
+      renamingIcon={icon}
       title={folder.name}
       cornerAdornment={cornerAdornment}
       subtitle={new Date(folder.createdAt).toLocaleDateString(

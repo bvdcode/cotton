@@ -3820,6 +3820,9 @@
       "leaveTitle": "Uscire dalla cartella?",
       "leaveConfirm": "Perderai l’accesso a «{{name}}».",
       "leaveError": "Impossibile uscire dalla cartella.",
+      "mount": "Aggiungi ai miei file",
+      "unmount": "Rimuovi dai miei file",
+      "mountError": "Impossibile cambiare la posizione della cartella.",
       "ownerLine": "Proprietario: {{owner}}",
       "sharedAt": "Condivisa il {{date}}",
       "leaveFor": "Esci dalla cartella {{name}}"

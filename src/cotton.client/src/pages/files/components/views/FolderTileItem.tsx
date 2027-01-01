@@ -9,6 +9,7 @@ import type {
   FileSystemTile,
   FolderOperations,
 } from "@shared/types/FileListViewTypes";
+import { getTileFolderOperations } from "@shared/utils/operationsAdapters";
 import { TileFrame, SelectionCheckbox } from "./TileSelectionFrame";
 import { getShiftKey, type TileLongPressHandlers } from "./tileSelection";
 
@@ -18,7 +19,7 @@ export const FolderTileItem = ({
   dimmed,
   draggable,
   dropActive,
-  folderOperations,
+  folderOperations: sharedOperations,
   longPressHandlers,
   onMoveDragLeave,
   onMoveDragOver,
@@ -46,10 +47,12 @@ export const FolderTileItem = ({
   onMoveDrop?: (event: React.DragEvent<HTMLDivElement>) => void;
 }): React.ReactElement => {
   const { t } = useTranslation(["common", "home"]);
+  const folderOperations = getTileFolderOperations(sharedOperations, tile);
+  const mounted = tile.mountedFrom !== undefined;
   const isRenamingFolder = folderOperations.isRenaming(tile.node.id);
-  const folderEncryptionPolicy = folderOperations.getEncryptionPolicyState?.(
-    tile.node,
-  );
+  const folderEncryptionPolicy = mounted
+    ? undefined
+    : folderOperations.getEncryptionPolicyState?.(tile.node);
   const folderEncrypted =
     folderEncryptionPolicy?.explicitEnabled ??
     isFolderEncryptionPolicyEnabled(tile.node.metadata);
@@ -79,6 +82,7 @@ export const FolderTileItem = ({
     >
       <FolderCard
         folder={tile.node}
+        mountedFrom={tile.mountedFrom}
         cornerAdornment={
           (effectiveEncryption || isPinned || !readOnly) && (
             <>
@@ -113,6 +117,10 @@ export const FolderTileItem = ({
           folderOperations,
           tile.node.id,
           tile.node.name,
+        )}
+        onUnmount={folderOperations.onUnmount?.bind(
+          folderOperations,
+          tile.node.id,
         )}
         onDownload={folderOperations.onDownload?.bind(
           folderOperations,

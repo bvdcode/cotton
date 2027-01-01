@@ -3827,6 +3827,9 @@
       "leaveTitle": "离开文件夹？",
       "leaveConfirm": "您将失去对“{{name}}”的访问权限。",
       "leaveError": "无法离开文件夹。",
+      "mount": "添加到我的文件",
+      "unmount": "从我的文件中移除",
+      "mountError": "无法更改文件夹的位置。",
       "ownerLine": "所有者：{{owner}}",
       "sharedAt": "共享于 {{date}}",
       "leaveFor": "离开文件夹 {{name}}"

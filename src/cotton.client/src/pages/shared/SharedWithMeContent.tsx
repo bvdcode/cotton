@@ -1,4 +1,9 @@
-import { FolderOutlined, RemoveCircleOutlined } from "@mui/icons-material";
+import {
+  CreateNewFolderOutlined,
+  FolderOffOutlined,
+  FolderOutlined,
+  RemoveCircleOutlined,
+} from "@mui/icons-material";
 import {
   Alert,
   Button,
@@ -14,11 +19,18 @@ import {
 import { useConfirm } from "material-ui-confirm";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import type { NodeUserShareDto } from "@shared/api/layoutsApi";
+import { useState } from "react";
+import type { ReceivedNodeShareDto } from "@shared/api/layoutsApi";
 import {
   useLeaveNodeShareMutation,
   useReceivedNodeSharesQuery,
 } from "@shared/api/queries/nodeSharing";
+import {
+  mountSharedFolder,
+  unmountSharedFolder,
+} from "@shared/store/mountedFolders";
+import { FolderPickerDialog } from "@shared/ui/FolderPickerDialog";
+import { reportClientError } from "@shared/utils/clientDiagnostics";
 import { destructiveConfirmOptions } from "@shared/ui/confirmOptions";
 import { getNodeSharePermissionKey } from "@shared/utils/nodeSharePermission";
 
@@ -28,11 +40,30 @@ export function SharedWithMeContent() {
   const confirm = useConfirm();
   const query = useReceivedNodeSharesQuery();
   const leave = useLeaveNodeShareMutation();
+  const [mounting, setMounting] = useState<ReceivedNodeShareDto | null>(null);
+  const [moving, setMoving] = useState(false);
+  const [mountFailed, setMountFailed] = useState(false);
   const dateFormatter = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
     dateStyle: "long",
   });
 
-  const confirmLeave = async (share: NodeUserShareDto) => {
+  const mountLabel = (share: ReceivedNodeShareDto) =>
+    t(share.mountParentId ? "sharedWithMe.unmount" : "sharedWithMe.mount");
+
+  const changePlace = async (change: Promise<void>) => {
+    setMoving(true);
+    setMountFailed(false);
+    try {
+      await change;
+    } catch (error) {
+      reportClientError("Failed to change the place of a shared folder", error);
+      setMountFailed(true);
+    } finally {
+      setMoving(false);
+    }
+  };
+
+  const confirmLeave = async (share: ReceivedNodeShareDto) => {
     const result = await confirm({
       ...destructiveConfirmOptions,
       title: t("sharedWithMe.leaveTitle"),
@@ -73,6 +104,18 @@ export function SharedWithMeContent() {
       {leave.isError && (
         <Alert severity="error">{t("sharedWithMe.leaveError")}</Alert>
       )}
+      {mountFailed && (
+        <Alert severity="error">{t("sharedWithMe.mountError")}</Alert>
+      )}
+      {mounting && (
+        <FolderPickerDialog
+          title={t("sharedWithMe.mount")}
+          onClose={() => setMounting(null)}
+          onSelect={(folder) =>
+            void changePlace(mountSharedFolder(mounting.nodeId, folder.id))
+          }
+        />
+      )}
       <List disablePadding aria-label={t("tabs.sharedWithMe")}>
         {query.data.map((share, index) => (
           <ListItem
@@ -104,19 +147,42 @@ export function SharedWithMeContent() {
                 </Typography>
               </Stack>
             </ListItemButton>
-            <Tooltip title={t("sharedWithMe.leave")}>
-              <span>
-                <IconButton
-                  aria-label={t("sharedWithMe.leaveFor", {
-                    name: share.nodeName,
-                  })}
-                  disabled={leave.isPending}
-                  onClick={() => void confirmLeave(share)}
-                >
-                  <RemoveCircleOutlined />
-                </IconButton>
-              </span>
-            </Tooltip>
+            <Stack direction={{ xs: "column", sm: "row" }}>
+              <Tooltip title={mountLabel(share)}>
+                <span>
+                  <IconButton
+                    aria-label={`${mountLabel(share)}: ${share.nodeName}`}
+                    disabled={moving}
+                    onClick={() => {
+                      if (share.mountParentId) {
+                        void changePlace(unmountSharedFolder(share.nodeId));
+                      } else {
+                        setMounting(share);
+                      }
+                    }}
+                  >
+                    {share.mountParentId ? (
+                      <FolderOffOutlined />
+                    ) : (
+                      <CreateNewFolderOutlined />
+                    )}
+                  </IconButton>
+                </span>
+              </Tooltip>
+              <Tooltip title={t("sharedWithMe.leave")}>
+                <span>
+                  <IconButton
+                    aria-label={t("sharedWithMe.leaveFor", {
+                      name: share.nodeName,
+                    })}
+                    disabled={leave.isPending}
+                    onClick={() => void confirmLeave(share)}
+                  >
+                    <RemoveCircleOutlined />
+                  </IconButton>
+                </span>
+              </Tooltip>
+            </Stack>
           </ListItem>
         ))}
       </List>

@@ -1,6 +1,7 @@
 import { reportClientError } from "@shared/utils/clientDiagnostics";
 import * as React from "react";
 import { batchItemsApi, toBatchItem } from "../../../shared/api/batchItemsApi";
+import { unmountSharedFolder } from "@shared/store/mountedFolders";
 import type { FileSystemTile } from "@shared/types/FileListViewTypes";
 import type { FileSelectionState } from "@shared/hooks/useFileSelection";
 import { destructiveConfirmOptions } from "@shared/ui/confirmOptions";
@@ -53,12 +54,30 @@ export const useDeleteSelectedItems = ({
     }
 
     const selected = fileSelection.selectedIds;
-    const selectedTiles = tiles.filter((tile) => {
+    const allSelected = tiles.filter((tile) => {
       const id = tile.kind === "folder" ? tile.node.id : tile.file.id;
       return selected.has(id);
     });
+    const mountedIds = allSelected.flatMap((tile) =>
+      tile.kind === "folder" && tile.mountedFrom !== undefined
+        ? [tile.node.id]
+        : [],
+    );
+    const selectedTiles = allSelected.filter(
+      (tile) => tile.kind === "file" || tile.mountedFrom === undefined,
+    );
+    const unmountSelected = async () => {
+      try {
+        await Promise.all(mountedIds.map(unmountSharedFolder));
+      } catch (error) {
+        reportClientError("Failed to unmount selected folders", error);
+        showToast(t("sharedLinks:sharedWithMe.mountError"), "error");
+      }
+    };
 
     if (selectedTiles.length === 0) {
+      await unmountSelected();
+      fileSelection.deselectAll();
       return;
     }
 
@@ -77,6 +96,7 @@ export const useDeleteSelectedItems = ({
       return;
     }
 
+    await unmountSelected();
     try {
       const results = await batchItemsApi.delete(
         selectedTiles.map((tile) =>

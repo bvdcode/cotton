@@ -232,6 +232,7 @@ export const RoutineDialog = ({
       </Dialog>
       {picking && (
         <FolderPickerDialog
+          title={t("chooseFolder")}
           initialNodeId={draft.targetNodeId || undefined}
           onClose={() => setPicking(false)}
           onSelect={(selected) => {

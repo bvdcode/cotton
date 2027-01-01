@@ -15,6 +15,7 @@ import {
   getTileKeyboardAction,
   runTileOperation,
 } from "./tileKeyboardUtils";
+import { getTileFolderOperations } from "@shared/utils/operationsAdapters";
 
 const FOCUS_RETRY_LIMIT = 8;
 
@@ -288,7 +289,11 @@ export const useTilesKeyboard = (options: {
 
       runTileOperation(
         tiles[index],
-        (tile) => folderOperations.onDelete?.(tile.node.id, tile.node.name),
+        (tile) => {
+          const operations = getTileFolderOperations(folderOperations, tile);
+          operations.onDelete?.(tile.node.id, tile.node.name);
+          operations.onUnmount?.(tile.node.id);
+        },
         (tile) => fileOperations.onDelete?.(tile.file.id, tile.file.name),
       );
     },

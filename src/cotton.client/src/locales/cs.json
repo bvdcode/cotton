@@ -3859,6 +3859,9 @@
       "leaveTitle": "Opustit složku?",
       "leaveConfirm": "Ztratíte přístup ke složce „{{name}}“.",
       "leaveError": "Složku se nepodařilo opustit.",
+      "mount": "Přidat do mých souborů",
+      "unmount": "Odebrat z mých souborů",
+      "mountError": "Umístění složky se nepodařilo změnit.",
       "ownerLine": "Vlastník: {{owner}}",
       "sharedAt": "Sdíleno {{date}}",
       "leaveFor": "Opustit složku {{name}}"

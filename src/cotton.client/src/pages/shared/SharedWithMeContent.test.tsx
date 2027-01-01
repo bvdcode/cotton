@@ -21,6 +21,16 @@ vi.mock("react-i18next", () => ({
 vi.mock("@shared/api/layoutsApi", () => ({
   layoutsApi: { listSharedWithMe: vi.fn(), removeNodeShare: vi.fn() },
 }));
+const places = vi.hoisted(() => ({
+  mountSharedFolder: vi.fn().mockResolvedValue(undefined),
+  unmountSharedFolder: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("@shared/store/mountedFolders", () => places);
+vi.mock("@shared/ui/FolderPickerDialog", () => ({
+  FolderPickerDialog: (props: {
+    onSelect: (folder: { id: string }) => void;
+  }) => <button onClick={() => props.onSelect({ id: "target" })}>pick</button>,
+}));
 vi.mock("@shared/store/authStore", () => ({
   useAuthStore: (selector: (state: AuthState) => string) =>
     selector({ user: { id: "user-1" } }),
@@ -37,6 +47,10 @@ const share = {
   nodeName: "Shared folder",
   ownerId: "owner",
   ownerUsername: "owner",
+  nodeCreatedAt: "2025-05-01T00:00:00Z",
+  nodeUpdatedAt: "2025-06-01T00:00:00Z",
+  mountParentId: null,
+  mountName: null,
 };
 
 const renderPage = () =>
@@ -54,7 +68,7 @@ describe("SharedWithMeContent", () => {
     });
     renderPage();
     await screen.findByText("Shared folder");
-    fireEvent.click(screen.getByRole("button", { name: /Shared folder/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Shared folder/ }));
     expect(navigate).toHaveBeenCalledWith("/files/folder-1");
     fireEvent.click(
       screen.getByRole("button", { name: "sharedWithMe.leaveFor" }),
@@ -68,5 +82,33 @@ describe("SharedWithMeContent", () => {
     await waitFor(() =>
       expect(screen.queryByText("Shared folder")).not.toBeInTheDocument(),
     );
+  });
+
+  it("places a received folder into the chosen own folder", async () => {
+    vi.mocked(layoutsApi.listSharedWithMe).mockResolvedValue([share]);
+    renderPage();
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^sharedWithMe.mount:/ }),
+    );
+    fireEvent.click(screen.getByText("pick"));
+    await waitFor(() =>
+      expect(places.mountSharedFolder).toHaveBeenCalledWith(
+        "folder-1",
+        "target",
+      ),
+    );
+  });
+
+  it("removes a placed folder and reports a failure", async () => {
+    vi.mocked(layoutsApi.listSharedWithMe).mockResolvedValue([
+      { ...share, mountParentId: "target", mountName: "Shared folder" },
+    ]);
+    places.unmountSharedFolder.mockRejectedValueOnce(new Error("offline"));
+    renderPage();
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^sharedWithMe.unmount:/ }),
+    );
+    await screen.findByText("sharedWithMe.mountError");
+    expect(places.unmountSharedFolder).toHaveBeenCalledWith("folder-1");
   });
 });

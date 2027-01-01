@@ -3819,6 +3819,9 @@
       "leaveTitle": "Map verlaten?",
       "leaveConfirm": "Je verliest de toegang tot “{{name}}”.",
       "leaveError": "De map kon niet worden verlaten.",
+      "mount": "Toevoegen aan mijn bestanden",
+      "unmount": "Uit mijn bestanden verwijderen",
+      "mountError": "De plaats van de map kon niet worden gewijzigd.",
       "ownerLine": "Eigenaar: {{owner}}",
       "sharedAt": "Gedeeld op {{date}}",
       "leaveFor": "Map {{name}} verlaten"

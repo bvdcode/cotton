@@ -3821,6 +3821,9 @@
       "leaveTitle": "Sair da pasta?",
       "leaveConfirm": "Você perderá o acesso a “{{name}}”.",
       "leaveError": "Não foi possível sair da pasta.",
+      "mount": "Adicionar aos meus arquivos",
+      "unmount": "Remover dos meus arquivos",
+      "mountError": "Não foi possível alterar o local da pasta.",
       "ownerLine": "Proprietário: {{owner}}",
       "sharedAt": "Compartilhado em {{date}}",
       "leaveFor": "Sair da pasta {{name}}"

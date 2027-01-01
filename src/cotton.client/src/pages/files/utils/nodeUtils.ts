@@ -1,4 +1,7 @@
-import type { NodeDto } from "../../../shared/api/layoutsApi";
+import type {
+  NodeDto,
+  ReceivedNodeShareDto,
+} from "../../../shared/api/layoutsApi";
 import type {
   FileBreadcrumb,
   FileSizeEntry,
@@ -17,14 +20,25 @@ export const buildBreadcrumbs = (
 export const buildSharedBreadcrumbs = (
   ancestors: NodeDto[],
   currentNode: NodeDto | null,
-  sharedRootId: string | null,
+  sharedRoot: Pick<ReceivedNodeShareDto, "nodeId" | "mountName"> | null,
+  mountParents: NodeDto[] = [],
 ): FileBreadcrumb[] => {
   const breadcrumbs = buildBreadcrumbs(ancestors, currentNode);
-  if (!sharedRootId) {
+  if (!sharedRoot) {
     return breadcrumbs;
   }
-  const rootIndex = breadcrumbs.findIndex((item) => item.id === sharedRootId);
-  return rootIndex >= 0 ? breadcrumbs.slice(rootIndex) : breadcrumbs;
+  const rootIndex = breadcrumbs.findIndex(
+    (item) => item.id === sharedRoot.nodeId,
+  );
+  if (rootIndex < 0) {
+    return breadcrumbs;
+  }
+  const root = breadcrumbs[rootIndex];
+  return [
+    ...mountParents.map(({ id, name }) => ({ id, name })),
+    { id: root.id, name: sharedRoot.mountName ?? root.name },
+    ...breadcrumbs.slice(rootIndex + 1),
+  ];
 };
 
 export const calculateFolderStats = (

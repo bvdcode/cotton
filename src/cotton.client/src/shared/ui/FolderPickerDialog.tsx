@@ -29,6 +29,7 @@ import {
 import { useAuthStore } from "../store/authStore";
 
 interface Props {
+  title: string;
   initialNodeId?: string;
   onSelect: (folder: NodeDto) => void;
   onClose: () => void;
@@ -36,6 +37,7 @@ interface Props {
 const EMPTY_FOLDERS: NodeDto[] = [];
 
 export const FolderPickerDialog = ({
+  title,
   initialNodeId,
   onSelect,
   onClose,
@@ -73,7 +75,7 @@ export const FolderPickerDialog = ({
       fullScreen={mobile}
       slotProps={{ paper: { elevation: 8 }, transition: { onExited: onClose } }}
     >
-      <DialogTitle>{t("chooseFolder")}</DialogTitle>
+      <DialogTitle>{title}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>

@@ -3818,6 +3818,9 @@
       "leaveTitle": "Quitter le dossier ?",
       "leaveConfirm": "Vous perdrez l’accès à « {{name}} ».",
       "leaveError": "Impossible de quitter le dossier.",
+      "mount": "Ajouter à mes fichiers",
+      "unmount": "Retirer de mes fichiers",
+      "mountError": "Impossible de modifier l’emplacement du dossier.",
       "ownerLine": "Propriétaire : {{owner}}",
       "sharedAt": "Partagé le {{date}}",
       "leaveFor": "Quitter le dossier {{name}}"

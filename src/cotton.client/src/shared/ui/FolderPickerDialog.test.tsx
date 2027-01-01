@@ -42,6 +42,7 @@ it("settles while the folder request is pending with the vault unlocked", async 
           }}
         >
           <FolderPickerDialog
+            title="Folder"
             initialNodeId="folder-1"
             onSelect={vi.fn()}
             onClose={vi.fn()}
@@ -83,6 +84,7 @@ it("offers a folder created since the dialog was last open", async () => {
       <ThemeProvider theme={darkTheme}>
         <QueryClientProvider client={client}>
           <FolderPickerDialog
+            title="Folder"
             initialNodeId="folder-1"
             onSelect={vi.fn()}
             onClose={vi.fn()}

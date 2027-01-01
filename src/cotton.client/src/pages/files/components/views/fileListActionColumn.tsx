@@ -6,6 +6,7 @@ import {
   Delete,
   Download,
   Edit,
+  FolderOffOutlined,
   History,
   InfoOutlined,
   LockOpenOutlined,
@@ -23,6 +24,7 @@ import {
   isFileEncrypted,
   isFolderEncryptionPolicyEnabled,
 } from "@shared/crypto";
+import { getTileFolderOperations } from "@shared/utils/operationsAdapters";
 import type { ColumnOptions, FileListRow } from "./fileListColumnTypes";
 
 type RowActionButton = {
@@ -122,7 +124,8 @@ const buildFolderActionButtons = (
   row: FileListRow,
   options: FolderActionOptions,
 ): RowActionButton[] => {
-  const operations = options.folderOperations;
+  const tile = row.tile?.kind === "folder" ? row.tile : undefined;
+  const operations = getTileFolderOperations(options.folderOperations, tile);
   const actions: RowActionButton[] = [];
   if (operations.onDownload) {
     actions.push({
@@ -133,7 +136,7 @@ const buildFolderActionButtons = (
     });
   }
 
-  const folder = row.tile?.kind === "folder" ? row.tile.node : null;
+  const folder = tile?.node;
   if (operations.onShowInfo && folder) {
     actions.push({
       key: "info",
@@ -155,7 +158,9 @@ const buildFolderActionButtons = (
     return actions;
   }
 
-  const pinAction = buildFolderPinAction(row, options);
+  const pinAction = operations.onTogglePin
+    ? buildFolderPinAction(row, options)
+    : null;
   if (pinAction) {
     actions.push(pinAction);
   }
@@ -199,7 +204,9 @@ const buildFolderActionButtons = (
       onClick: () => operations.onCut?.(row.id),
     });
   }
-  const encryptionAction = buildFolderEncryptionAction(row, options);
+  const encryptionAction = operations.onToggleEncryptionPolicy
+    ? buildFolderEncryptionAction(row, options)
+    : null;
   if (encryptionAction) {
     actions.push(encryptionAction);
   }
@@ -217,6 +224,14 @@ const buildFolderActionButtons = (
       icon: <Delete fontSize="small" />,
       title: options.labels.delete,
       onClick: () => operations.onDelete?.(row.id, row.name),
+    });
+  }
+  if (operations.onUnmount) {
+    actions.push({
+      key: "unmount",
+      icon: <FolderOffOutlined fontSize="small" />,
+      title: options.labels.unmount,
+      onClick: () => operations.onUnmount?.(row.id),
     });
   }
 

@@ -56,6 +56,7 @@ export const queryKeys = {
   },
   nodeSharing: {
     all: () => nodeSharingRoot,
+    receivedAll: () => [...nodeSharingRoot, "received"] as const,
     received: (userId: string) =>
       [...nodeSharingRoot, "received", userId] as const,
     granted: (userId: string) =>

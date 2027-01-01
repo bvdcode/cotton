@@ -16,6 +16,7 @@ import {
 } from "./folderRefresh";
 import { invalidateLayoutOverview, updateRecentFilePreviews } from "./layouts";
 import { invalidateNavigationThrough } from "./nodeNavigation";
+import { queryKeys } from "./queryKeys";
 
 export const useFileTreeCacheSync = (enabled: boolean): void => {
   const client = useQueryClient();
@@ -62,6 +63,9 @@ export const useFileTreeCacheSync = (enabled: boolean): void => {
         )) {
           invalidateNavigationThrough(client, nodeId);
         }
+        void client.invalidateQueries({
+          queryKey: queryKeys.nodeSharing.receivedAll(),
+        });
       }),
       subscribeToPreviewGenerated((previews) => {
         updateRecentFilePreviews(client, previews);

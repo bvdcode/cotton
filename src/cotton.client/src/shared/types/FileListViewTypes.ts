@@ -29,6 +29,7 @@ export interface FileSizeEntry {
 export interface FolderTile {
   kind: "folder";
   node: NodeDto;
+  mountedFrom?: string;
   path?: string;
 }
 
@@ -73,6 +74,7 @@ export interface FolderOperations {
   onStartRename?: (folderId: string, name: string) => void;
   onRestore?: (folderId: string, name: string) => void;
   onDelete?: (folderId: string, name: string) => void;
+  onUnmount?: (folderId: string) => void;
   onDownload?: (folderId: string, name: string) => void;
   onShare?: ShareHandler;
   onCopy?: (folderId: string) => void;

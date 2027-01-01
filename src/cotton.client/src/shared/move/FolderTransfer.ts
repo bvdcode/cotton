@@ -10,6 +10,11 @@ import type {
   FileTransferOperation,
   MoveClipboardItem,
 } from "../store/moveClipboardStore";
+import {
+  getFoldersMountedIn,
+  isMountedIn,
+  mountSharedFolder,
+} from "../store/mountedFolders";
 import { createConflictResolver } from "../types/createConflictResolver";
 import { ConflictAction } from "../types/nameConflict";
 import { FolderTransferNames } from "./FolderTransferNames";
@@ -73,6 +78,14 @@ export class FolderTransfer {
       this.namesByParent.set(targetParentId, names);
     }
     try {
+      if (
+        this.operation === "move" &&
+        isMountedIn(item.id, item.sourceParentId)
+      ) {
+        await mountSharedFolder(item.id, targetParentId);
+        this.result.sourceParents.add(item.sourceParentId);
+        return { kind: "completed", item };
+      }
       const outcome = await moveItemWithConflictResolution({
         operation: this.operation,
         item,
@@ -193,6 +206,9 @@ export class FolderTransfer {
       return incomplete;
     }
     if (this.operation === "move") {
+      for (const share of getFoldersMountedIn(item.id)) {
+        await mountSharedFolder(share.nodeId, targetId);
+      }
       await nodesApi.deleteNode(item.id, true, true);
       removeMergedFolderFromCache(item);
       this.result.sourceParents.delete(item.id);

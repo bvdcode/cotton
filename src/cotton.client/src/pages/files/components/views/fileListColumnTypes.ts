@@ -44,6 +44,8 @@ export interface ColumnOptions {
     pin: string;
     unpin: string;
     info: string;
+    unmount: string;
+    ownerLine: (owner: string) => string;
   };
   newFolderName: string;
   onNewFolderNameChange: (value: string) => void;
@@ -68,6 +70,7 @@ export interface ColumnOptions {
     onStartRename?: (id: string, name: string) => void;
     onRestore?: (id: string, name: string) => void;
     onDelete?: (id: string, name: string) => void;
+    onUnmount?: (id: string) => void;
     onDownload?: (id: string, name: string) => void;
     onShare?: ShareHandler;
     onCopy?: (id: string) => void;

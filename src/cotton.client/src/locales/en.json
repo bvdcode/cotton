@@ -3615,6 +3615,9 @@
       "leaveTitle": "Leave folder?",
       "leaveConfirm": "You will lose access to “{{name}}”.",
       "leaveError": "Could not leave the folder.",
+      "mount": "Add to my files",
+      "unmount": "Remove from my files",
+      "mountError": "Could not change where the folder is shown.",
       "ownerLine": "Owner: {{owner}}",
       "sharedAt": "Shared on {{date}}",
       "leaveFor": "Leave folder {{name}}"

@@ -12,7 +12,7 @@ import {
   type FileListRow,
 } from "./fileListColumns";
 import type { ColumnOptions } from "./fileListColumnTypes";
-import { createFile } from "../../../../test/fileFixtures";
+import { createFile, createFolder } from "../../../../test/fileFixtures";
 
 const labels = {
   name: "Name",
@@ -36,6 +36,8 @@ const labels = {
   pin: "Pin",
   unpin: "Unpin",
   info: "Information",
+  unmount: "Remove from my files",
+  ownerLine: (owner: string) => `Owner: ${owner}`,
 };
 
 const fileOperations = {
@@ -74,7 +76,9 @@ function PreviewGrid({ hash }: { hash: string }) {
   return (
     <DataGrid
       rows={[row]}
-      columns={[createIconColumn({ failedPreviews, setFailedPreviews })]}
+      columns={[
+        createIconColumn({ failedPreviews, setFailedPreviews, labels }),
+      ]}
       disableVirtualization
       hideFooter
     />
@@ -317,4 +321,51 @@ describe("folder list actions", () => {
       true,
     );
   });
+});
+
+it("offers only safe actions for a mounted folder", () => {
+  const operations = {
+    ...createFolderOperations(),
+    onDelete: vi.fn(),
+    onUnmount: vi.fn(),
+    onCut: vi.fn(),
+  };
+  const node = createFolder({ id: "shared", name: "Photos" });
+  const row: FileListRow = {
+    id: node.id,
+    type: "folder",
+    name: node.name,
+    sizeBytes: null,
+    tile: { kind: "folder", node, mountedFrom: "alice" },
+  };
+  renderActions(row, { folderOperations: operations });
+  for (const title of [labels.delete, labels.share, labels.unpin]) {
+    expect(screen.queryByTitle(title)).not.toBeInTheDocument();
+  }
+  expect(screen.getByTitle(labels.cut)).toBeInTheDocument();
+  fireEvent.click(screen.getByTitle(labels.unmount));
+  expect(operations.onUnmount).toHaveBeenCalledWith("shared");
+  expect(operations.onDelete).not.toHaveBeenCalled();
+});
+
+it("does not offer removal from my files for an own folder", () => {
+  const node = createFolder({ id: "own", name: "Own" });
+  renderActions(
+    {
+      id: node.id,
+      type: "folder",
+      name: node.name,
+      sizeBytes: null,
+      tile: { kind: "folder", node },
+    },
+    {
+      folderOperations: {
+        ...createFolderOperations(),
+        onDelete: vi.fn(),
+        onUnmount: vi.fn(),
+      },
+    },
+  );
+  expect(screen.getByTitle(labels.delete)).toBeInTheDocument();
+  expect(screen.queryByTitle(labels.unmount)).not.toBeInTheDocument();
 });

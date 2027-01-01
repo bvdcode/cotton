@@ -71,7 +71,10 @@ export const ListView: React.FC<IFileListView> = ({
           location: tile.path ?? null,
           sizeBytes: folderSizes.get(tile.node.id) ?? null,
           metadata: tile.node.metadata,
-          encryptionPolicy: getFolderEncryptionPolicyState?.(tile.node),
+          encryptionPolicy:
+            tile.mountedFrom === undefined
+              ? getFolderEncryptionPolicyState?.(tile.node)
+              : undefined,
           tile,
         };
       }
@@ -188,6 +191,9 @@ export const ListView: React.FC<IFileListView> = ({
           pin: t("home:dashboard.pinnedFolders.pin"),
           unpin: t("home:dashboard.pinnedFolders.unpin"),
           info: t("folderInfo.action"),
+          unmount: t("sharedLinks:sharedWithMe.unmount"),
+          ownerLine: (owner) =>
+            t("sharedLinks:sharedWithMe.ownerLine", { owner }),
         },
         folderIds,
         newFolderName,

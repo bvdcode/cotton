@@ -1,16 +1,21 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import type { NodeDto, NodeUserShareDto } from "@shared/api/layoutsApi";
+import type { NodeDto, ReceivedNodeShareDto } from "@shared/api/layoutsApi";
 import { FOLDER_ENCRYPTION_POLICY_KEY } from "@shared/crypto";
 import { useFilesPageNavigation } from "./useFilesPageNavigation";
 
 const navigate = vi.hoisted(() => vi.fn());
 const access = vi.hoisted(() => ({
   isShared: true as boolean | undefined,
-  sharedRoot: null as Pick<NodeUserShareDto, "nodeId"> | null,
+  sharedRoot: null as Pick<
+    ReceivedNodeShareDto,
+    "nodeId" | "mountParentId" | "mountName"
+  > | null,
   canEdit: false,
 }));
 vi.mock("react-router-dom", () => ({ useNavigate: () => navigate }));
+const mountParents = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock("./useMountParents", () => ({ useMountParents: mountParents.get }));
 vi.mock("./useSharedFolderAccess", () => ({
   useSharedFolderAccess: () => access,
 }));
@@ -37,8 +42,13 @@ const goUp = (current: NodeDto, ancestors: NodeDto[]) => {
 
 beforeEach(() => {
   navigate.mockClear();
+  mountParents.get.mockReturnValue([]);
   access.isShared = true;
-  access.sharedRoot = { nodeId: "shared" };
+  access.sharedRoot = {
+    nodeId: "shared",
+    mountParentId: null,
+    mountName: null,
+  };
   access.canEdit = false;
 });
 
@@ -83,4 +93,23 @@ it("keeps own folders writable and unknown ones read-only", () => {
   expect(goUp(node("root", null), []).canGoUp).toBe(false);
   access.isShared = undefined;
   expect(goUp(node("own", null), []).readOnly).toBe(true);
+});
+
+it("shows a mounted folder under its own path", () => {
+  access.sharedRoot = {
+    nodeId: "shared",
+    mountParentId: "mine",
+    mountName: "Family photos",
+  };
+  mountParents.get.mockReturnValue([node("root", null), node("mine", "root")]);
+  const navigation = goUp(shared, []);
+  expect(mountParents.get).toHaveBeenCalledWith("mine");
+  expect(navigate).toHaveBeenCalledWith("/files/mine");
+  expect(navigation.breadcrumbs.map((item) => item.name)).toEqual([
+    "root",
+    "mine",
+    "Family photos",
+  ]);
+  expect(goUp(nested, [shared]).breadcrumbs.at(-1)?.name).toBe("nested");
+  expect(navigate).toHaveBeenLastCalledWith("/files/shared");
 });

@@ -8,6 +8,7 @@ import {
   layoutsApi,
   type NodeSharePermission,
   type NodeUserShareDto,
+  type ReceivedNodeShareDto,
 } from "../layoutsApi";
 import { queryKeys } from "./queryKeys";
 import { useAuthStore } from "../../store/authStore";
@@ -22,7 +23,7 @@ export const invalidateNodeSharingQueries = (
 
 export const useReceivedNodeSharesQuery = () => {
   const userId = useAuthStore((state) => state.user?.id ?? "");
-  return useQuery<NodeUserShareDto[]>({
+  return useQuery<ReceivedNodeShareDto[]>({
     queryKey: queryKeys.nodeSharing.received(userId),
     queryFn: ({ signal }) => layoutsApi.listSharedWithMe(signal),
     enabled: userId.length > 0,
@@ -99,7 +100,7 @@ export const useLeaveNodeShareMutation = () => {
       layoutsApi.removeNodeShare(share.nodeId, share.userId),
     onSuccess: async (_, share) => {
       const key = queryKeys.nodeSharing.received(userId);
-      queryClient.setQueryData<NodeUserShareDto[]>(key, (current) =>
+      queryClient.setQueryData<ReceivedNodeShareDto[]>(key, (current) =>
         current?.filter((item) => item.id !== share.id),
       );
       await queryClient.invalidateQueries({ queryKey: key });

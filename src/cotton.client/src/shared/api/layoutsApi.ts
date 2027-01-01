@@ -60,6 +60,15 @@ const nodeUserShareSchema = baseDtoSchema.extend({
 
 export type NodeUserShareDto = z.infer<typeof nodeUserShareSchema>;
 
+const receivedNodeShareSchema = nodeUserShareSchema.extend({
+  nodeCreatedAt: z.string(),
+  nodeUpdatedAt: z.string(),
+  mountParentId: z.string().nullable(),
+  mountName: z.string().nullable(),
+});
+
+export type ReceivedNodeShareDto = z.infer<typeof receivedNodeShareSchema>;
+
 const joinResolverPath = (path: string): string => {
   // Backend has two routes:
   //  - GET /layouts/resolver
@@ -189,10 +198,26 @@ export const layoutsApi = {
     return response.data;
   },
 
-  listSharedWithMe: async (signal?: AbortSignal): Promise<NodeUserShareDto[]> =>
-    getValidated("/layouts/shared-with-me", z.array(nodeUserShareSchema), {
+  listSharedWithMe: async (
+    signal?: AbortSignal,
+  ): Promise<ReceivedNodeShareDto[]> =>
+    getValidated("/layouts/shared-with-me", z.array(receivedNodeShareSchema), {
       signal,
     }),
+
+  mountSharedNode: async (
+    nodeId: Guid,
+    parentId: Guid,
+    name?: string,
+  ): Promise<ReceivedNodeShareDto> => {
+    const url = `/layouts/nodes/${nodeId}/mount`;
+    const response = await httpClient.put(url, { parentId, name });
+    return parseValidated(url, response.data, receivedNodeShareSchema);
+  },
+
+  unmountSharedNode: async (nodeId: Guid): Promise<void> => {
+    await httpClient.delete(`/layouts/nodes/${nodeId}/mount`);
+  },
 
   listGrantedShares: async (
     signal?: AbortSignal,

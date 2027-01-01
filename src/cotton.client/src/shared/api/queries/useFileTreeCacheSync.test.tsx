@@ -144,6 +144,18 @@ describe("cached folders and overview", () => {
     expect(isInvalidated(otherListingKey)).toBe(true);
   });
 
+  it("reloads received folders when a place of one changes", () => {
+    const receivedKey = queryKeys.nodeSharing.received("user-1");
+    client.setQueryData(receivedKey, []);
+    renderHook(() => useFileTreeCacheSync(true), { wrapper });
+    act(() => hub.emit(HUB_METHODS.NodeRenamed, { id: folderId }));
+    expect(isInvalidated(receivedKey)).toBe(false);
+    act(() =>
+      hub.emit(HUB_METHODS.FolderContentsChanged, { nodeIds: [folderId] }),
+    );
+    expect(isInvalidated(receivedKey)).toBe(true);
+  });
+
   it.each([
     [HUB_METHODS.NodeRenamed, { id: folderId, name: "Renamed" }],
     [HUB_METHODS.NodeMetadataUpdated, { id: folderId }],

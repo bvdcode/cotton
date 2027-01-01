@@ -4,6 +4,7 @@ import { Box, ButtonBase, Typography } from "@mui/material";
 import {
   Article,
   Folder,
+  FolderShared,
   Image as ImageIcon,
   InsertDriveFile,
   LockOutlined,
@@ -51,7 +52,10 @@ const getSmallFileIcon = (fileName: string) => {
 };
 
 export const createIconColumn = (
-  options: Pick<ColumnOptions, "failedPreviews" | "setFailedPreviews">,
+  options: Pick<
+    ColumnOptions,
+    "failedPreviews" | "setFailedPreviews" | "labels"
+  >,
 ): GridColDef<FileListRow> => ({
   field: "icon",
   headerName: "",
@@ -66,11 +70,21 @@ export const createIconColumn = (
           : null
         : null;
 
+    const mountedFrom =
+      params.row.tile?.kind === "folder"
+        ? params.row.tile.mountedFrom
+        : undefined;
     const showPreview = previewUrl && !options.failedPreviews.has(previewUrl);
 
     return (
       <Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
-        {params.row.type === "folder" || params.row.type === "new-folder" ? (
+        {mountedFrom !== undefined ? (
+          <FolderShared
+            color="primary"
+            titleAccess={options.labels.ownerLine(mountedFrom)}
+            sx={{ fontSize: 32 }}
+          />
+        ) : params.row.type === "folder" || params.row.type === "new-folder" ? (
           <Folder color="primary" sx={{ fontSize: 32 }} />
         ) : showPreview ? (
           <Box

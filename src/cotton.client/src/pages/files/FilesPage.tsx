@@ -31,6 +31,7 @@ import { usePageTitle } from "../../shared/hooks/usePageTitle";
 import { usePinnedFolders } from "@shared/dashboard/usePinnedFolders";
 import { useFileMoveController } from "./hooks/useFileMoveController";
 import { useFileListPageLogic } from "./hooks/useFileListPageLogic";
+import { useMountedFolderTiles } from "./hooks/useMountedFolderTiles";
 import { useFilesContentOperations } from "./hooks/useFilesContentOperations";
 import { useSharedFileUpload } from "./hooks/useSharedFileUpload";
 import { useFilesEncryptionController } from "./hooks/useFilesEncryptionController";
@@ -126,7 +127,7 @@ export const FilesPage: React.FC = () => {
   }, [isHugeFolder, layoutType, setLayoutType]);
 
   const pageTitle = useMemo(() => {
-    const folderName = currentNode?.name;
+    const folderName = breadcrumbs.at(-1)?.name;
     const isRoot = !routeNodeId || !canGoUp;
 
     if (isRoot) {
@@ -134,7 +135,7 @@ export const FilesPage: React.FC = () => {
     }
 
     return folderName ?? null;
-  }, [currentNode?.name, routeNodeId, canGoUp, t]);
+  }, [breadcrumbs, routeNodeId, canGoUp, t]);
 
   usePageTitle(pageTitle);
 
@@ -152,7 +153,16 @@ export const FilesPage: React.FC = () => {
     sourceKind: "nodes",
   });
 
-  const { tiles } = fileListLogic;
+  const {
+    tiles,
+    pagination: listPagination,
+    mountedCount,
+  } = useMountedFolderTiles({
+    nodeId,
+    ready: content !== undefined && !fileListLogic.isContentTransitioning,
+    tiles: fileListLogic.tiles,
+    pagination,
+  });
 
   const setScanRootNodeId = useAudioPlayerStore((s) => s.setScanRootNodeId);
 
@@ -192,17 +202,17 @@ export const FilesPage: React.FC = () => {
 
   const folderPagination = useMemo(
     () =>
-      pagination && {
-        ...pagination,
+      listPagination && {
+        ...listPagination,
         onPaginationModelChange: (model: {
           page: number;
           pageSize: number;
         }) => {
           deselectAll();
-          pagination.onPaginationModelChange(model);
+          listPagination.onPaginationModelChange(model);
         },
       },
-    [deselectAll, pagination],
+    [deselectAll, listPagination],
   );
 
   const move = useFileMoveController({
@@ -278,7 +288,7 @@ export const FilesPage: React.FC = () => {
           <FilesPageHeader
             breadcrumbs={breadcrumbs}
             canGoUp={canGoUp}
-            stats={stats}
+            stats={{ ...stats, folders: stats.folders + mountedCount }}
             contentOperations={contentOperations}
             cycleViewMode={cycleViewMode}
             fileSelection={fileSelection}

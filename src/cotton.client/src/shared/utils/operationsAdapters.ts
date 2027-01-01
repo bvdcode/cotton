@@ -1,5 +1,6 @@
 import type {
   FolderOperations,
+  FolderTile,
   FileOperations,
 } from "@shared/types/FileListViewTypes";
 import type { FolderEncryptionPolicyState } from "@shared/crypto";
@@ -102,3 +103,26 @@ export const buildFileOperations = (
     onMediaClick: handlers.onMediaClick,
   };
 };
+
+type MountSensitiveOperations = Pick<
+  FolderOperations,
+  | "onDelete"
+  | "onUnmount"
+  | "onShare"
+  | "onTogglePin"
+  | "onToggleEncryptionPolicy"
+>;
+
+export const getTileFolderOperations = <T extends MountSensitiveOperations>(
+  operations: T,
+  tile: FolderTile | undefined,
+): T =>
+  tile?.mountedFrom === undefined
+    ? { ...operations, onUnmount: undefined }
+    : {
+        ...operations,
+        onDelete: undefined,
+        onShare: undefined,
+        onTogglePin: undefined,
+        onToggleEncryptionPolicy: undefined,
+      };

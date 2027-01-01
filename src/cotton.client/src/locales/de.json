@@ -3814,6 +3814,9 @@
       "leaveTitle": "Ordner verlassen?",
       "leaveConfirm": "Sie verlieren den Zugriff auf „{{name}}“.",
       "leaveError": "Der Ordner konnte nicht verlassen werden.",
+      "mount": "Zu meinen Dateien hinzufügen",
+      "unmount": "Aus meinen Dateien entfernen",
+      "mountError": "Der Ort des Ordners konnte nicht geändert werden.",
       "ownerLine": "Besitzer: {{owner}}",
       "sharedAt": "Geteilt am {{date}}",
       "leaveFor": "Ordner {{name}} verlassen"

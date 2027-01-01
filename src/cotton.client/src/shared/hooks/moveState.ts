@@ -1,13 +1,10 @@
-import type { NodeDto, NodeUserShareDto } from "../api/layoutsApi";
+import type { NodeDto, ReceivedNodeShareDto } from "../api/layoutsApi";
 import { queryClient } from "../api/queries/queryClient";
 import { queryKeys } from "../api/queries/queryKeys";
 import { useAuthStore } from "../store/authStore";
 import { nodesApi } from "../api/nodesApi";
 import { isAxiosError } from "../api/httpClient";
-import {
-  getFolderEncryptionPolicyState,
-  isFileEncrypted,
-} from "../crypto";
+import { getFolderEncryptionPolicyState, isFileEncrypted } from "../crypto";
 import type { MoveClipboardItem } from "../store/moveClipboardStore";
 import { isJsonObject, type JsonValue } from "../types/json";
 
@@ -23,7 +20,7 @@ export const extractErrorMessage = <T>(error: T): string | null => {
 };
 
 const isReceivedFolder = (lineage: readonly NodeDto[]): boolean => {
-  const received = queryClient.getQueryData<NodeUserShareDto[]>(
+  const received = queryClient.getQueryData<ReceivedNodeShareDto[]>(
     queryKeys.nodeSharing.received(useAuthStore.getState().user?.id ?? ""),
   );
   return lineage.some((folder) =>
@@ -31,7 +28,9 @@ const isReceivedFolder = (lineage: readonly NodeDto[]): boolean => {
   );
 };
 
-export const getMoveTarget = async (nodeId: string): Promise<{
+export const getMoveTarget = async (
+  nodeId: string,
+): Promise<{
   node: NodeDto;
   encryptsNewFiles: boolean;
   ancestors: NodeDto[];

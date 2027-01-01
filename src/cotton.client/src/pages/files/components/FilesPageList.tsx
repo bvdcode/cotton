@@ -113,6 +113,9 @@ export const FilesPageList: React.FC<FilesPageListProps> = ({
     ),
     onShowInfo: setInfoFolder,
     onCopy: move.handleCopyFolder,
+    onUnmount: (folderId: string) => {
+      void contentOperations.folderOps.handleUnmountFolder(folderId);
+    },
     ...(received && {
       onShare: undefined,
       onToggleEncryptionPolicy: undefined,

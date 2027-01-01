@@ -3862,6 +3862,9 @@
       "leaveTitle": "Opuścić folder?",
       "leaveConfirm": "Utracisz dostęp do „{{name}}”.",
       "leaveError": "Nie udało się opuścić folderu.",
+      "mount": "Dodaj do moich plików",
+      "unmount": "Usuń z moich plików",
+      "mountError": "Nie udało się zmienić miejsca folderu.",
       "ownerLine": "Właściciel: {{owner}}",
       "sharedAt": "Udostępniono {{date}}",
       "leaveFor": "Opuść folder {{name}}"

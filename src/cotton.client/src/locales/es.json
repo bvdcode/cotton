@@ -3817,6 +3817,9 @@
       "leaveTitle": "¿Salir de la carpeta?",
       "leaveConfirm": "Perderás el acceso a «{{name}}».",
       "leaveError": "No se pudo salir de la carpeta.",
+      "mount": "Añadir a mis archivos",
+      "unmount": "Quitar de mis archivos",
+      "mountError": "No se pudo cambiar la ubicación de la carpeta.",
       "ownerLine": "Propietario: {{owner}}",
       "sharedAt": "Compartido el {{date}}",
       "leaveFor": "Salir de la carpeta {{name}}"

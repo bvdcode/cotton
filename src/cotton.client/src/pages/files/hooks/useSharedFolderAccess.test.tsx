@@ -1,9 +1,9 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { NodeDto, NodeUserShareDto } from "@shared/api/layoutsApi";
+import type { NodeDto, ReceivedNodeShareDto } from "@shared/api/layoutsApi";
 import { useSharedFolderAccess } from "./useSharedFolderAccess";
 
-const share: NodeUserShareDto = {
+const share: ReceivedNodeShareDto = {
   id: "share-1",
   createdAt: "2026-01-01T00:00:00Z",
   updatedAt: "2026-01-01T00:00:00Z",
@@ -14,12 +14,16 @@ const share: NodeUserShareDto = {
   nodeName: "Shared",
   ownerId: "owner",
   ownerUsername: "owner",
+  nodeCreatedAt: "2025-05-01T00:00:00Z",
+  nodeUpdatedAt: "2025-06-01T00:00:00Z",
+  mountParentId: null,
+  mountName: null,
 };
 
 interface ReceivedState {
   isPending: boolean;
   isError: boolean;
-  data: NodeUserShareDto[] | undefined;
+  data: ReceivedNodeShareDto[] | undefined;
 }
 
 const received = vi.hoisted(() => ({
@@ -98,7 +102,7 @@ describe("useSharedFolderAccess", () => {
   });
 
   it("allows editing only inside a folder shared for editing", () => {
-    const editable: NodeUserShareDto = {
+    const editable: ReceivedNodeShareDto = {
       ...share,
       id: "share-2",
       nodeId: "nested",

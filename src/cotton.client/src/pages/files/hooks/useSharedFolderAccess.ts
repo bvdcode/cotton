@@ -1,10 +1,10 @@
 import { useEffect, useMemo } from "react";
-import type { NodeDto, NodeUserShareDto } from "@shared/api/layoutsApi";
+import type { NodeDto, ReceivedNodeShareDto } from "@shared/api/layoutsApi";
 import { useReceivedNodeSharesQuery } from "@shared/api/queries/nodeSharing";
 
 interface SharedFolderAccess {
   isShared: boolean | undefined;
-  sharedRoot: NodeUserShareDto | null;
+  sharedRoot: ReceivedNodeShareDto | null;
   canEdit: boolean;
 }
 
